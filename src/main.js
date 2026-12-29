@@ -1,0 +1,289 @@
+/* Midnight Snack Club - screens, saving and the main loop. */
+(function (root) {
+  'use strict';
+  const { Data, Game, Art, Render, Audio, Input, World, Drive: { Drive, STOPS } } = root.MSC;
+  const STEP = 1 / 60, KEY = 'midnight-snack-club.v1';
+  const stage = document.getElementById('stage'), ui = document.getElementById('ui'), ctx = stage.getContext('2d');
+  const save = { best: {}, chefs: ['flan', 'mochi'], cozy: false, solo: false, music: 0.5, sfx: 0.7, input: null, look: 'auto', blur: false, sharp: 1, camera: !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY)) || {};
+    if (!s.sharp) delete s.blur; /* saved while motion blur was on by default */
+    for (const k of Object.keys(save)) if (s[k] !== undefined && s[k] !== null) save[k] = s[k];
+    if (!Array.isArray(save.chefs) || !save.chefs.every(c => Art.CHEFS.some(d => d.id === c))) save.chefs = ['flan', 'mochi'];
+  } catch (e) { /* damaged or blocked storage: start fresh */ }
+  Input.load(save.input); Audio.setVolume('music', save.music); Audio.setVolume('sfx', save.sfx);
+  function store() { save.input = Input.save(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* playing still works */ } }
+
+  /* ---------- 3D, with the flat drawing as a safety net ---------- */
+  let world = null, trouble = '';
+  const speed = new root.MSC.Engine.Pace(), repace = () => speed.reset(), pace = dt => { if (!document.hidden) speed.tick(dt, world.engine, save.look === 'auto'); };
+  const LOOKS = { auto: 'Automatic', high: 'High', medium: 'Medium', low: 'Low', flat: 'Flat' };
+  function chip() { const g = world.engine.gl, d = g.getExtension('WEBGL_debug_renderer_info'); return d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; }
+  function setLook() {
+    if (save.look === 'flat') { Render.setIcons(null); return; }
+    try {
+      if (!world) { /* a canvas whose context died cannot be used again, so start from a fresh one */
+        const old = document.getElementById('world'), fresh = old.cloneNode(); old.replaceWith(fresh); world = new World(fresh);
+      }
+      world.blur = save.blur; world.cinematic = save.camera; world.engine.scale = 1; repace();
+      world.engine.setQuality(save.look !== 'auto' ? save.look : /NVIDIA|GeForce|Radeon (RX|Pro)|Apple M|Arc/i.test(chip()) ? 'high' : 'medium');
+      if (world.icons) Render.setIcons(world.icons);
+    } catch (e) { fail(e); }
+  }
+  function fail(e) { trouble = 'This computer could not start 3D, so the flat look is on.'; console.warn('3D is off:', e.message); Render.setIcons(null); if (world) { const x = world.engine.gl.getExtension('WEBGL_lose_context'); if (x && !world.lost) x.loseContext(); } world = null; }
+  /* 'on', 'wait' while shaders compile, or 'off' */
+  function solid() {
+    if (!world || save.look === 'flat' || trouble) return 'off';
+    if (world.lost) { fail(new Error('the graphics driver restarted')); return 'off'; }
+    try { if (!world.icons) { if (!world.ready()) return 'wait'; Render.setIcons(world.icons); } return world.engine.ready() ? 'on' : 'wait'; } catch (e) { fail(e); return 'off'; }
+  }
+  let game = null, paused = false, active = 0, W = 0, H = 0, ratio = 1, last = 0, acc = 0, t = 0, onFrame = null, back = null, finished = 0, lock = 0;
+  let trip = null, fresh = false, tapped = false, noDrive = false, card = ''; /* the bus on the night route; fresh: Grab was let go since arriving */
+  const App = root.MSC.App = { get game() { return game; }, get world() { return world; }, get trip() { return trip; }, get solid() { return solid(); }, save, get screen() { return ui.firstElementChild && ui.firstElementChild.dataset.name; } };
+
+  function el(html) { const d = document.createElement('template'); d.innerHTML = html.trim(); return d.content.firstElementChild; }
+  function show(name, html, o = {}) {
+    Input.cancelCapture(); onFrame = o.frame || null; back = o.back || null; trip = o.trip || null; Input.playing = !!trip;
+    ui.classList.toggle('dim', !!o.dim);
+    ui.replaceChildren(el('<section class="screen" data-name="' + name + '">' + html + '</section>'));
+    ui.scrollTop = 0;
+    const first = !trip && (ui.querySelector('[autofocus]') || ui.querySelector('button'));
+    if (first) first.focus({ preventScroll: true });
+    return ui.firstElementChild;
+  }
+  const on = (s, f) => ui.querySelectorAll(s).forEach(b => b.addEventListener('click', () => { Audio.unlock(); Audio.play('click'); f(b); }));
+  const starsHtml = n => [0, 1, 2].map(i => i < n ? '<b>★</b>' : '★').join('');
+
+  /* ---------- screens ---------- */
+  function title() {
+    game = null; Input.playing = false; Audio.music('menu');
+    show('title', '<h1><span>Midnight</span><span>Snack Club</span></h1><p class="light">Four small spirits, one borrowed kitchen, and a very hungry night.</p><button class="big" autofocus data-a="play">Play</button><div class="row"><button data-a="how">How to play</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button></div>');
+    on('[data-a]', b => ({ play: chefs, how: how, keys: () => keys(title), gfx: () => graphics(title), sound: () => sound(title) })[b.dataset.a]());
+  }
+  function chefs() {
+    const side = i => '<div class="panel p' + (i + 1) + '"><strong>' + (save.solo ? (i ? 'Your second chef' : 'Your chef') : 'Player ' + (i + 1)) + '</strong><canvas width="380" height="380"></canvas><strong data-n style="font-size:24px"></strong><span class="muted" data-b></span><div class="row"><button data-turn="' + i + ',-1" aria-label="Previous chef">◀</button><button data-turn="' + i + ',1" aria-label="Next chef">▶</button></div><span class="muted" data-pad></span></div>';
+    const s = show('chefs', '<h2>Pick your spirits</h2><div class="pick">' + side(0) + side(1) + '</div><div class="row"><button data-solo>One person</button><button data-cozy>Cozy mode</button></div><p class="light" data-note></p><div class="row"><button data-back>Back</button><button class="big" autofocus data-go>To the kitchens</button></div>', {
+      back: title,
+      frame: () => {
+        if (solid() !== 'on') s.querySelectorAll('.pick canvas').forEach((cv, i) => {
+          const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 380, 380); c.translate(190, 330); c.scale(300, 300);
+          Art.chef(c, save.chefs[i], { fx: Math.sin(t + i * 2) * 0.5, fy: 0.6, t: t + i, walk: 0, scarf: Render.TEAM[i], cheer: (t + i * 2) % 5 > 4 });
+        });
+        const list = Input.pads();
+        s.querySelectorAll('[data-pad]').forEach((e, i) => { e.textContent = (Input.padFor(i, list) ? 'Gamepad, or ' : '') + 'keys ' + ['up', 'left', 'down', 'right'].map(a => Input.keysFor(i, a)).join(' '); });
+      }
+    });
+    const paint = () => {
+      s.querySelectorAll('.pick .panel').forEach((p, i) => { const d = Art.CHEFS.find(q => q.id === save.chefs[i]); p.querySelector('[data-n]').textContent = d.name; p.querySelector('[data-b]').textContent = d.blurb; });
+      s.querySelector('[data-solo]').classList.toggle('on', save.solo); s.querySelector('[data-cozy]').classList.toggle('on', save.cozy);
+      s.querySelector('[data-note]').textContent = save.solo ? 'One person: you run both chefs. Press the Heart button to swap.' : save.cozy ? 'Cozy mode: more time, patient customers, slow burning, no penalties.' : 'Two people, one kitchen. Try Cozy mode for a calmer first night.';
+    };
+    paint();
+    on('[data-turn]', b => { const [i, d] = b.dataset.turn.split(',').map(Number), n = Art.CHEFS.length; save.chefs[i] = Art.CHEFS[(Art.CHEFS.findIndex(q => q.id === save.chefs[i]) + d + n) % n].id; store(); paint(); });
+    on('[data-solo]', () => { save.solo = !save.solo; store(); chefs(); });
+    on('[data-cozy]', () => { save.cozy = !save.cozy; store(); paint(); });
+    on('[data-back]', title); on('[data-go]', levels);
+  }
+  const photos = [];
+  function open(i) { return i === 0 || !!save.best[Data.LEVELS[i].id] || !!save.best[Data.LEVELS[i - 1].id]; }
+  const next = () => Math.max(0, Data.LEVELS.findIndex((l, i) => open(i) && !save.best[l.id])), state = i => !open(i) ? 0 : save.best[Data.LEVELS[i].id] ? 2 : 1;
+  function levels() { if (noDrive || solid() === 'off') list(); else drive(); }
+  /* the night route: drive the bus to a kitchen and press Grab or Use there */
+  function drive() {
+    const from = game ? game.index : -1; game = null; Audio.music('menu'); fresh = tapped = false; card = ''; acc = 0;
+    if (document.activeElement) document.activeElement.blur();
+    show('drive', '<div class="row"><button tabindex="-1" data-back>Back <small>Esc</small></button><button tabindex="-1" data-list>Level list <small>Tab</small></button></div><div class="panel sign" aria-live="polite"></div>', { back: chefs, trip: new Drive(from < 0 ? next() : from, from >= 0) });
+    on('[data-back]', chefs); on('[data-list]', list); ui.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault())); /* Enter and Space stay with the bus */
+  }
+  function road(dt) {
+    acc += dt; const raw = Input.readAll(), wheel = Drive.wheel(raw), press = tapped || raw.some(p => p.grab || p.use); tapped = false;
+    while (acc >= STEP) { acc -= STEP; trip.step(STEP, wheel); }
+    for (const e of trip.events) Audio.play(e.type);
+    const i = trip.stop; if (!press) fresh = true; else if (fresh) { fresh = false; if (i >= 0 && open(i)) return start(i); if (i >= 0) Audio.play('wrong'); }
+    try { world.drive(trip, W, H, ratio, dt, { chefs: save.chefs, k: acc / STEP, state, wide: raw.some(p => p.heart) }); } catch (e) { console.warn('The night route is off:', e.message); noDrive = true; return list(); }
+    trip.events.length = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, stage.width, stage.height); ctx.scale(ratio, ratio);
+    STOPS.forEach((s, k) => { const p = world.spot(s.mark.x, 4.4, s.mark.z); if (!p || k === i) return; const z = Math.max(17, Math.min(30, H * 0.62 / p[2])), b = save.best[s.id]; Render.text(ctx, (k + 1) + '. ' + Data.LEVELS[k].name, p[0], p[1], z, open(k) ? '#fff0d8' : '#cfc6e2'); if (b) Render.text(ctx, '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars), p[0], p[1] + z * 1.25, z, '#ffd35c'); });
+    const key = i + ' ' + (i < 0 ? '' : state(i)); if (key === card) return; card = key;
+    const kbd = a => '<kbd>' + Input.keysFor(0, a) + '</kbd> or <kbd>' + Input.keysFor(1, a) + '</kbd>', l = Data.LEVELS[i], b = l && save.best[l.id];
+    ui.querySelector('.sign').innerHTML = i < 0 ? 'Drive into a glowing circle. ' + kbd('dash') + ' to dash, hold ' + kbd('heart') + ' to see the whole map.' : '<strong>' + (i + 1) + '. ' + l.name + '</strong> <span class="stars" aria-label="' + (b ? b.stars : 0) + ' of 3 stars">' + starsHtml(b ? b.stars : 0) + '</span><div>' + (open(i) ? (b ? 'Best ' + b.score + '. ' : 'New! ') + 'Press ' + kbd('grab') + ' to cook here.' : 'Closed for now. Finish ' + Data.LEVELS[i - 1].name + ' first.') + '</div>';
+    if (i >= 0) Audio.play(open(i) ? 'ding' : 'warn');
+  }
+  function list() {
+    game = null; Audio.music('menu');
+    const first = next();
+    const s = show('levels', '<h2>Tonight’s kitchens</h2><div class="levels">' + Data.LEVELS.map((l, i) => {
+      const b = save.best[l.id];
+      return '<button class="level" data-l="' + i + '"' + (open(i) ? '' : ' disabled') + (i === first ? ' autofocus' : '') + '><canvas width="400" height="240"></canvas><span>' + (i + 1) + '. ' + l.name + '</span><span class="stars" aria-label="' + (b ? b.stars : 0) + ' of 3 stars">' + starsHtml(b ? b.stars : 0) + '</span><small>' + (open(i) ? (b ? 'Best ' + b.score : 'New!') : 'Finish the kitchen before it') + '</small></button>';
+    }).join('') + '</div><div class="row"><button data-back>Back</button>' + (noDrive || solid() === 'off' ? '' : '<button data-drive>Drive there</button>') + '</div>', { back: chefs });
+    const pics = [...s.querySelectorAll('canvas')]; pics.forEach((cv, i) => { if (photos[i] && solid() === 'on') cv.getContext('2d').drawImage(photos[i], 0, 0); else Render.thumb(cv, Data.LEVELS[i]); });
+    onFrame = () => { /* one 3D picture per frame, kept for next time */
+      const i = Data.LEVELS.findIndex((_, k) => !photos[k]); if (i < 0 || solid() !== 'on') return;
+      try { photos[i] = world.thumb(Data.LEVELS[i], 400, 240); } catch (e) { fail(e); return; }
+      const c = pics[i].getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(photos[i], 0, 0);
+    };
+    on('[data-l]', b => start(+b.dataset.l)); on('[data-back]', chefs); on('[data-drive]', drive);
+  }
+  function how() {
+    const k = a => '<kbd>' + Input.keysFor(0, a) + '</kbd> or <kbd>' + Input.keysFor(1, a) + '</kbd>';
+    show('how', '<h2>How to play</h2><div class="panel how">' + [
+      ['Pick a kitchen', 'Drive the snack bus with your move keys; it goes the way you push. Dash works too, and holding Heart shows the whole map. Stop in a glowing circle and press Grab or Use.'],
+      ['Grab ' + k('grab'), 'Pick up, put down, take a plate, scoop from a pot, serve at the purple moon hatch.'],
+      ['Use ' + k('use'), 'Empty hands at a board: chop. At the sink: wash. Holding food: aim, let go to throw. Holding the extinguisher: spray.'],
+      ['Dash ' + k('dash'), 'A quick burst. Mind the edges, and each other.'],
+      ['Heart ' + k('heart'), 'Send some love. Do it together, close by, for a surprise.'],
+      ['Orders', 'Cards along the top show each dish and how to make its parts. Serve the left one first to build a combo, up to x4.'],
+      ['Cooking', 'Soup takes three chopped pieces, rice takes one scoop. Take food off when the warning flashes, or it catches fire.'],
+      ['Burnt it?', 'Put out the flames, then empty the pot into the bin. You keep the pot.'],
+      ['Plates', 'Dirty plates come back by the hatch. Wash them in the sink.']
+    ].map(r => '<div><h3>' + r[0] + '</h3>' + r[1] + '</div>').join('') + '</div><button data-back autofocus>Got it</button>', { back: title });
+    on('[data-back]', title);
+  }
+  const ACTION_NAMES = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', grab: 'Grab', use: 'Use / throw', dash: 'Dash', heart: 'Heart' };
+  function keys(from) {
+    let shown = '';
+    const s = show('keys', '<h2>Controls</h2><div class="panel"><table><tr><th></th><th style="color:#d8483b">Player 1</th><th style="color:#11857b">Player 2</th><th>Gamepad</th></tr>' + Input.ACTIONS.map(a => '<tr><td>' + ACTION_NAMES[a] + '</td>' + [0, 1].map(i => '<td><button data-k="' + i + ',' + a + '">' + Input.keysFor(i, a) + '</button></td>').join('') + '<td>' + ({ grab: 'A', use: 'X', dash: 'B', heart: 'Y' }[a] || 'Stick or D-pad') + '</td></tr>').join('') + '</table><p class="muted" style="margin-top:12px">Click a key to change it. <strong>Key tester:</strong> hold what you both would hold. If a key does not light up, your keyboard cannot send that many at once, so pick others or use a gamepad.</p><p data-test style="min-height:44px;margin-top:6px"></p></div><div class="row"><button data-swap>Swap gamepads</button><button data-reset>Reset keys</button><button data-back autofocus>Done</button></div>', {
+      back: from,
+      frame: () => { const now = [...Input.down].map(k => '<kbd class="lit">' + Input.label(k).replace(/[<&]/g, '') + '</kbd>').join(''); if (now !== shown) s.querySelector('[data-test]').innerHTML = shown = now; }
+    });
+    s.querySelector('[data-swap]').classList.toggle('on', Input.swapped);
+    on('[data-k]', b => { const [i, a] = b.dataset.k.split(','); b.textContent = 'Press…'; b.classList.add('on'); Input.capture(code => { if (code !== 'Escape') Input.rebind(+i, a, code); store(); keys(from); }); });
+    on('[data-swap]', b => { Input.swapped = !Input.swapped; b.classList.toggle('on', Input.swapped); store(); });
+    on('[data-reset]', () => { Input.reset(); store(); keys(from); }); on('[data-back]', from);
+  }
+  function graphics(from) {
+    const pick = (k, v, label) => '<button data-set="' + k + '" data-v="' + v + '"' + (String(save[k]) === String(v) ? ' class="on"' : '') + '>' + label + '</button>';
+    const s = show('graphics', '<h2>Graphics</h2><div class="panel" style="max-width:640px"><strong>Quality</strong><div class="choice">' + Object.keys(LOOKS).map(k => pick('look', k, LOOKS[k])).join('') + '</div><strong>Motion blur and soft backgrounds (High only)</strong><div class="choice">' + pick('blur', true, 'On') + pick('blur', false, 'Off') + '</div><strong>Cinematic camera</strong><div class="choice">' + pick('camera', true, 'On') + pick('camera', false, 'Off') + '</div><p class="muted" data-info></p></div><button data-back autofocus>Done</button>', { back: from, dim: !!game, frame: () => {
+      const m = solid(), txt = trouble || (m === 'off' ? 'Flat look: lightest on the computer.' : m === 'wait' ? 'Preparing 3D…' : 'Running on ' + chip().replace(/^ANGLE \(([^,]+, )?/, '').replace(/ Direct3D.*| \(0x.*/, '') + ', ' + LOOKS[world.engine.quality].toLowerCase() + ' quality, drawing at ' + (world.engine.targets ? world.engine.targets.w + ' × ' + world.engine.targets.h : '') + '.');
+      const e = s.querySelector('[data-info]'); if (e.textContent !== txt) e.textContent = txt;
+    } });
+    on('[data-set]', b => { const v = b.dataset.v; save[b.dataset.set] = v === 'true' ? true : v === 'false' ? false : v; trouble = ''; setLook(); store(); graphics(from); const again = ui.querySelector('[data-set="' + b.dataset.set + '"][data-v="' + v + '"]'); if (again) again.focus(); });
+    on('[data-back]', from);
+  }
+  function sound(from) {
+    show('sound', '<h2>Sound</h2><div class="panel" style="max-width:420px"><p><label>Music <input type="range" min="0" max="1" step="0.05" data-v="music" value="' + save.music + '"></label></p><p style="margin-top:14px"><label>Effects <input type="range" min="0" max="1" step="0.05" data-v="sfx" value="' + save.sfx + '"></label></p></div><button data-back autofocus>Done</button>', { back: from, dim: !!game });
+    ui.querySelectorAll('[data-v]').forEach(r => r.addEventListener('input', () => { save[r.dataset.v] = +r.value; Audio.unlock(); Audio.setVolume(r.dataset.v, +r.value); if (r.dataset.v === 'sfx') Audio.play('pick'); store(); }));
+    on('[data-back]', from);
+  }
+
+  /* ---------- playing ---------- */
+  function start(i) {
+    game = new Game(Data.LEVELS[i], { cozy: save.cozy }); game.index = i;
+    if (world && world.engine.scale < 1) { world.engine.scale = Math.min(1, world.engine.scale / 0.86); repace(); } /* a new round gets another chance at sharper */
+    hearts[0] = true; /* Heart may still be held from the map: it swaps chefs only after being let go */
+    paused = false; active = 0; acc = 0; finished = 0; Render.reset(); ui.replaceChildren(); ui.classList.remove('dim');
+    back = null; onFrame = null; trip = null; Input.playing = true; Input.down.clear(); Audio.music('play');
+    if (document.activeElement) document.activeElement.blur();
+  }
+  function pause() {
+    if (!game || game.phase === 'over') return;
+    paused = true; Input.playing = false;
+    show('pause', '<h2>Paused</h2><button class="big" autofocus data-a="go">Keep cooking</button><div class="row"><button data-a="again">Start over</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button><button data-a="quit">Leave kitchen</button></div>', { dim: true, back: resume });
+    on('[data-a]', b => ({ go: resume, again: () => start(game.index), keys: () => keys(pause), gfx: () => graphics(pause), sound: () => sound(pause), quit: levels })[b.dataset.a]());
+  }
+  function resume() { paused = false; game.settleInput(); ui.replaceChildren(); ui.classList.remove('dim'); back = null; onFrame = null; Input.playing = true; Input.down.clear(); if (document.activeElement) document.activeElement.blur(); }
+  function results() {
+    const g = game, l = g.level, n = g.stars(), old = save.best[l.id], record = !old || g.score > old.score;
+    save.best[l.id] = { score: Math.max(g.score, old ? old.score : 0), stars: Math.max(n, old ? old.stars : 0) }; store();
+    Input.playing = false; Audio.music('menu');
+    const more = g.index + 1 < Data.LEVELS.length;
+    show('results', '<h2>' + ['A messy night!', 'Tummies filled!', 'Delicious work!', 'Legends of the night!'][n] + '</h2><div class="stars huge" aria-label="' + n + ' of 3 stars">' + starsHtml(n) + '</div><div class="panel" style="max-width:480px;text-align:center"><div class="score">' + g.score + '</div>' + (record && g.score ? '<div style="color:#d8483b">New best!</div>' : '<div class="muted">Best ' + save.best[l.id].score + '</div>') + '<table style="margin-top:10px"><tr><td>Dishes served</td><td>' + g.stats.served + '</td></tr><tr><td>Tips</td><td>' + g.stats.tips + '</td></tr><tr><td>Best combo</td><td>x' + g.stats.best + '</td></tr><tr><td>Customers who left</td><td>' + g.stats.expired + '</td></tr></table>' + (n < 3 ? '<p class="muted" style="margin-top:10px">Next star at ' + l.stars[n] + '</p>' : '') + '</div><div class="row"><button data-a="again">Cook again</button>' + (more ? '<button class="big" autofocus data-a="next">Next kitchen</button>' : '') + '<button data-a="list">All kitchens</button></div>', { dim: true, back: () => { if (t > lock) levels(); } });
+    lock = t + 0.9; /* someone is still mashing buttons */
+    for (let i = 0; i < n; i++) setTimeout(() => Audio.play('star'), 200 + i * 350);
+    on('[data-a]', b => t > lock && ({ again: () => start(g.index), next: () => start(g.index + 1), list: levels })[b.dataset.a]());
+  }
+
+  /* menus with arrows or a gamepad */
+  function move(dx, dy) {
+    const list = [...ui.querySelectorAll('button:not(:disabled), input')], cur = document.activeElement;
+    if (!list.length) return;
+    if (!list.includes(cur)) { list[0].focus(); return; }
+    if (cur.type === 'range' && dx) { cur.value = +cur.value + dx * 0.1; cur.dispatchEvent(new Event('input')); return; }
+    const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, top = Infinity;
+    for (const e of list) {
+      if (e === cur) continue;
+      const r = e.getBoundingClientRect(), x = r.left + r.width / 2 - ax, y = r.top + r.height / 2 - ay, along = x * dx + y * dy, off = Math.abs(x * dy) + Math.abs(y * dx);
+      if (along > 6 && along + off * 2 < top) { top = along + off * 2; best = e; }
+    }
+    if (best) best.focus();
+  }
+  let padHeld = {};
+  function padMenu() {
+    const list = Input.pads(), now = {};
+    for (const g of list) {
+      const b = n => g.buttons[n] && g.buttons[n].pressed, ax = g.axes[0] || 0, ay = g.axes[1] || 0;
+      now.up = now.up || b(12) || ay < -0.6; now.down = now.down || b(13) || ay > 0.6; now.left = now.left || b(14) || ax < -0.6; now.right = now.right || b(15) || ax > 0.6;
+      now.ok = now.ok || b(0); now.back = now.back || b(1); now.start = now.start || b(9); now.select = now.select || b(8);
+    }
+    const hit = k => now[k] && !padHeld[k];
+    if (trip) { if (hit('start')) back(); else if (hit('select')) list(); } /* the pad drives the bus here */
+    else if (ui.firstElementChild) {
+      if (hit('up')) move(0, -1); if (hit('down')) move(0, 1); if (hit('left')) move(-1, 0); if (hit('right')) move(1, 0);
+      if (hit('ok') && document.activeElement && ui.contains(document.activeElement)) document.activeElement.click();
+      else if ((hit('back') || (hit('start') && paused)) && back) back();
+    } else if (hit('start')) pause();
+    padHeld = now;
+  }
+  window.addEventListener('keydown', e => {
+    Audio.unlock();
+    if (e.code === 'Escape' && !e.repeat) { if (ui.firstElementChild) { if (back) back(); } else pause(); return; }
+    if (!ui.firstElementChild) return;
+    if (trip) { if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) list(); } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && !ui.contains(document.activeElement)) tapped = true; return; }
+    const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code];
+    if (d) { e.preventDefault(); move(...d); }
+  });
+  window.addEventListener('pointerdown', () => Audio.unlock());
+  window.addEventListener('blur', () => { if (game && !paused && !ui.firstElementChild) pause(); });
+
+  function size() {
+    ratio = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight;
+    stage.width = Math.round(W * ratio); stage.height = Math.round(H * ratio); menuBack = null;
+  }
+  let menuBack = null;
+  function menuScene(dt) {
+    if (!menuBack) { menuBack = document.createElement('canvas'); menuBack.width = stage.width; menuBack.height = stage.height; const b = menuBack.getContext('2d'); b.scale(ratio, ratio); Render.backdrop(b, W, H, { sky: ['#2b2257', '#a3617f'], voidKind: 'leaves' }); }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(menuBack, 0, 0); ctx.scale(ratio, ratio);
+    const foods = Object.keys(Art.raw), s = Math.max(60, H * 0.1);
+    foods.forEach((f, i) => { const x = ((i * 0.137 + t * 0.012) % 1.1 - 0.05) * W, y = H * (0.12 + ((i * 0.37) % 0.55)) + Math.sin(t + i) * 12; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.7 + i) * 0.3); ctx.scale(s, s); ctx.globalAlpha = 0.55; Art.ingredient(ctx, { type: f }); ctx.restore(); });
+    if (App.screen === 'title') Art.CHEFS.forEach((d, i) => { ctx.save(); const k = Math.min(W * 0.17, H * 0.24); ctx.translate(W * (0.13 + (i > 1 ? 0.5 : 0) + (i % 2) * 0.12 + (i > 1 ? 0.12 : 0)), H * 0.96 - Math.abs(Math.sin(t * 3 + i * 0.8)) * 14); ctx.scale(k, k); Art.chef(ctx, d.id, { fx: i > 1 ? -0.4 : 0.4, fy: 0.5, t: t + i, walk: 0, scarf: Render.TEAM[i % 2], cheer: (t + i) % 4 > 3 }); ctx.restore(); });
+  }
+  let hearts = [false, false];
+  function inputs() {
+    const raw = Input.readAll();
+    if (!save.solo) return raw;
+    /* one person: either set of keys drives the active chef, Heart swaps */
+    const m = { x: raw[0].x || raw[1].x, y: raw[0].y || raw[1].y }; for (const k of ['grab', 'use', 'dash']) m[k] = raw[0][k] || raw[1][k];
+    const h = raw[0].heart || raw[1].heart; if (h && !hearts[0]) { active = 1 - active; game.settleInput(); Audio.play('click'); } hearts[0] = h;
+    return active ? [{}, m] : [m, {}];
+  }
+  function loop(ms) {
+    const dt = Math.min(0.1, (ms - last) / 1000 || 0); last = ms; t += dt; requestAnimationFrame(loop); /* first, so one bad frame cannot stop the game */
+    padMenu(); const real = Math.min(1, dt), mode = solid(); document.body.classList.toggle('solid', mode === 'on');
+    if (onFrame) onFrame(); /* before drawing: level pictures borrow the 3D canvas */
+    if (game) {
+      if (!paused && mode !== 'wait') {
+        acc += dt;
+        while (acc >= STEP) { acc -= STEP; if (mode === 'on') world.snapshot(game); game.step(STEP, inputs()); }
+        for (const e of game.events) { Audio.play(e.type); Render.onEvent(e, game); if (mode === 'on') world.event(e, game); }
+        game.events.length = 0; Audio.hurry(game.timeLeft < 30 && game.phase === 'play');
+        if (game.phase === 'over' && (finished += dt) > 1.6 && !ui.firstElementChild) results();
+      }
+      const o = { chefs: save.chefs, solo: save.solo ? active : undefined, k: acc / STEP, results: App.screen === 'results' };
+      if (mode === 'on') {
+        try { world.play(game, W, H, ratio, paused ? 0 : dt, o); } catch (e) { fail(e); return; }
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, stage.width, stage.height); ctx.scale(ratio, ratio);
+        Render.overlay(ctx, game, W, H, paused ? 0 : dt, { ...o, markers: world.steady, hud: game.phase === 'ready' ? 1 : world.hud }, (x, y, z) => world.project(x, y, z)); pace(real);
+      } else if (mode === 'wait') { menuScene(dt); Render.text(ctx, 'Warming up the kitchen…', W / 2, H * 0.45, Math.min(46, W / 22), '#ffd35c'); }
+      else Render.frame(ctx, game, W, H, ratio, paused ? 0 : dt, o);
+      if (game.phase === 'over' && !ui.firstElementChild) Render.text(ctx, 'Time’s up!', W / 2, H / 2, Math.min(W, H) * 0.17, '#ffd35c');
+    } else if (trip && mode === 'off') list();
+    else if (trip && mode === 'on') road(dt);
+    else if (mode === 'on') {
+      const pick = App.screen === 'chefs' ? [...ui.querySelectorAll('.pick canvas')].map((e, i) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, id: save.chefs[i] }; }) : null;
+      try { world.menu(W, H, ratio, dt, pick); } catch (e) { fail(e); return; }
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, stage.width, stage.height); pace(real);
+    } else { menuScene(dt); if (trip) Render.text(ctx, 'Warming up the bus…', W / 2, H * 0.45, Math.min(46, W / 22), '#ffd35c'); }
+  }
+  App.start = start;
+  window.addEventListener('resize', size); size(); setLook(); title(); requestAnimationFrame(loop);
+})(window);

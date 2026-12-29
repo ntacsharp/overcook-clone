@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "steps": [
+    { "name": "syntax", "run": "node --check src/data.js && node --check src/game.js && node --check src/art.js && node --check src/render.js && node --check src/models.js && node --check src/scenery.js && node --check src/drive.js && node --check src/route.js && node --check src/shaders.js && node --check src/engine.js && node --check src/world.js && node --check src/audio.js && node --check src/input.js && node --check src/main.js" },
+    { "name": "test", "run": "npm test" }
+  ]
+}

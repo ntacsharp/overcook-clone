@@ -1,0 +1,228 @@
+/* Midnight Snack Club - what the night map looks like: a board on a table, eight lands that match the kitchens in them
+   (same ground, plants, weather and animals), a landmark for each kitchen, and the bus. No GL here. */
+(function (root) {
+  'use strict';
+  const M = root.MSC.Models, V = root.MSC.Scenery, D = root.MSC.Drive, { paint, glow, enamel, food, metal, matte, box, face, toadstool, puff, raw, cooked, seeded } = M, { tree, fir, rock, house, floating, stone, noise, fbm, PLACES, FLAKES, rgb } = V, TAU = Math.PI * 2, { w: BW, h: BH } = D.BOARD;
+  const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+
+  /* ---------- the ground: a grid of tiles, one unit each, and one painted picture for its colours ---------- */
+  const TILES = 12, patch = (i0, j0) => {
+    const pos = [], nor = [], idx = [], w = TILES + 1, h = (i, j) => D.GRID[Math.max(0, Math.min(BH * 2, j)) * (BW * 2 + 1) + Math.max(0, Math.min(BW * 2, i))];
+    for (let j = 0; j <= TILES; j++) for (let i = 0; i <= TILES; i++) {
+      const u = i0 * TILES + i, v = j0 * TILES + j, a = h(u - 1, v) - h(u + 1, v), b = h(u, v - 1) - h(u, v + 1), l = Math.hypot(a, 2, b); pos.push(u - BW, h(u, v), v - BH); nor.push(a / l, 2 / l, b / l);
+      if (i < TILES && j < TILES) { const q = j * w + i; idx.push(q, q + w, q + 1, q + 1, q + w, q + w + 1); }
+    }
+    return M.finish(pos, idx, nor);
+  };
+  const LAYER = { cloth: 5, stone: 6, moss: 7, soil: 11, snow: 14 }, FINE = 6; /* dots per unit */
+  /* the colour of each land; mostly the kitchen's own ground, brighter where it would be too dark to read as a map */
+  const GROUND = { forest: ['#64a552', '#8fa04a', 'moss'], farm: ['#a8743f', '#b9963f', 'soil'], pond: ['#4a9a6c', '#6fae5c', 'moss'], toys: ['#b48be0', '#f0a8c8', 'cloth'], clouds: ['#c3b4f0', '#f3c6e0', 'snow'], mushrooms: ['#357a86', '#5f58a0', 'moss'], snow: ['#e4eefc', '#bcd2f2', 'snow'], rooftops: ['#4f7fa8', '#3f6590', 'stone'] };
+  function tint() {
+    const w = BW * 2 * FINE, h = BH * 2 * FINE, data = new Uint8Array(w * h * 4), hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), col = Object.fromEntries(Object.entries(GROUND).map(([k, [a, b, l]]) => [k, [hex(a), hex(b), LAYER[l]]]));
+    const mixed = (land, x, z, out) => {
+      const [a, b] = col[land], n = noise(x * 0.33 + 7, z * 0.33); let k = smooth((n - 0.42) / 0.2), s = 1;
+      if (land === 'farm') s = 0.86 + 0.2 * smooth(Math.sin(x * 4.2 + Math.sin(z * 0.3) * 1.5) + 0.5); /* ploughed */
+      else if (land === 'toys') k = (Math.floor(x / 2) + Math.floor(z / 2)) & 1; /* a play mat */
+      else if (land === 'rooftops') { const u = x / 1.5 - Math.floor(x / 1.5), v = z / 1.5 - Math.floor(z / 1.5); k = seeded(Math.floor(x / 1.5) * 13 + Math.floor(z / 1.5) * 7) * 0.8; if (Math.min(u, v) < 0.09) s = 0.72; } /* paving */
+      else if (land === 'clouds') k = smooth(0.5 + 0.8 * Math.sin(x * 0.7 + Math.sin(z * 0.8) * 1.6)); /* swirls */
+      for (let q = 0; q < 3; q++) out[q] = (a[q] + (b[q] - a[q]) * k) * s;
+    }, A = [0, 0, 0], B = [0, 0, 0];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const x = (i + 0.5) / FINE - BW, z = (j + 0.5) / FINE - BH, r = D.region(x, z), la = D.SITES[r.a].land, o = (j * w + i) * 4; mixed(la, x, z, A); let e = 0;
+      if (r.k < 1) { mixed(D.SITES[r.b].land, x, z, B); e = 0.5 - 0.5 * r.k; }
+      const n = 0.93 + 0.14 * noise(x * 1.7, z * 1.7 + 4); for (let q = 0; q < 3; q++) data[o + q] = Math.min(255, (A[q] + (B[q] - A[q]) * e) * n); data[o + 3] = col[la][2] * 8;
+    }
+    /* soft dark spots under what stands there, wet sand round the water, a worn edge along the road */
+    const spot = (x, z, r, dark, c) => { for (let j = Math.max(0, Math.floor((z - r + BH) * FINE)); j < Math.min(h, (z + r + BH) * FINE); j++) for (let i = Math.max(0, Math.floor((x - r + BW) * FINE)); i < Math.min(w, (x + r + BW) * FINE); i++) { const d = Math.hypot((i + 0.5) / FINE - BW - x, (j + 0.5) / FINE - BH - z) / r; if (d < 1) { const k = dark * smooth((1 - d) * 1.8), o = (j * w + i) * 4; for (let q = 0; q < 3; q++) data[o + q] += ((c ? c[q] : 0) - data[o + q]) * k; } } };
+    const sand = hex('#d8c08a'); for (const p of D.POOLS) spot(p.x, p.z, p.r + 1.3, 0.8, p.land === 'mushrooms' ? hex('#3a5f90') : sand);
+    for (let i = 0; i < D.ROAD.length; i += 2) spot(D.ROAD[i].x, D.ROAD[i].z, D.WIDE + 0.9, 0.16);
+    for (const p of D.PROPS) spot(p.x, p.z, p.r + 0.9, 0.42); for (const p of D.STOPS) spot(p.mark.x, p.mark.z, 3.4, 0.34);
+    return { data, w, h, at: [-BW, -BH, 1 / (BW * 2), 1 / (BH * 2)] };
+  }
+  const CHUNK = 20, ribbon = (at, half, y) => {
+    const pos = [], nor = [], idx = [], N = D.ROAD.length;
+    for (let i = 0; i <= CHUNK; i++) { const p = D.ROAD[(at + i) % N]; for (const s of [-1, 1]) { pos.push(p.x - p.dz * s * half, y, p.z + p.dx * s * half); nor.push(0, 1, 0); } if (i < CHUNK) { const q = i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+    return M.finish(pos, idx, nor);
+  };
+  /* the cut edge of the board, from the ground down */
+  const side = (n, at, nx, nz) => { const pos = [], nor = [], idx = []; for (let i = 0; i <= n; i++) { const [x, z] = at(i); pos.push(x, D.ground(x, z) + 0.01, z, x, -1.3, z); nor.push(nx, 0, nz, nx, 0, nz); if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); } return M.finish(pos, idx, nor); };
+
+  const off = (x, z, r) => D.nearest(x, z).d > D.WIDE + r && D.STOPS.every(s => Math.hypot(s.x - x, s.z - z) > D.PAD + r) && [...D.POOLS, ...D.STOPS.map(s => s.mark)].every(p => Math.hypot(p.x - x, p.z - z) > p.r + r);
+  function plants(b) {
+    const mats = {}, tall = { forest: 0.5, farm: 0.42, pond: 0.46, clouds: 0.3, mushrooms: 0.42, snow: 0.3 }, share = { forest: 0.62, farm: 0.3, pond: 0.6, clouds: 0.25, mushrooms: 0.55, snow: 0.16 };
+    for (const l in tall) mats[l] = PLACES[l].grass[1].map(c => [0, 1, 2].map(s => paint(c, { rough: 0.75, soft: 0.9, kind: 'grass', seed: s * 0.3 })));
+    for (let i = 0; i < 5200; i++) {
+      const x = (seeded(i * 1.31 + 7) * 2 - 1) * (BW - 0.5), z = (seeded(i * 2.17 + 3) * 2 - 1) * (BH - 0.5), l = D.landAt(x, z); if (!tall[l] || noise(x * 0.4 + 9, z * 0.4) < 0.86 - share[l] || !off(x, z, 0.45)) continue;
+      const s = tall[l] * (0.7 + seeded(i) * 0.6); b.add('tuft', mats[l][i % 3][i % 9 % 3], x, D.ground(x, z) - 0.02, z, s * 1.3, s, s * 1.3, 0, seeded(i + 5) * TAU);
+    }
+    const petals = { forest: ['#ffd3e6', '#fff0a0', '#c8b4ff'], farm: ['#ffb35c', '#fff0a0', '#ff8a6a'], pond: ['#ffd3e6', '#b8d8ff', '#fff0a0'], mushrooms: ['#7cf0dc', '#ff9dd0', '#b0c0ff'], clouds: ['#ffffff', '#ffb7cf', '#fff0a0'] };
+    for (let i = 0; i < 620; i++) { const x = (seeded(i * 1.9 + 70) * 2 - 1) * (BW - 1), z = (seeded(i * 2.9 + 31) * 2 - 1) * (BH - 1), l = D.landAt(x, z); if (!petals[l] || !off(x, z, 0.5)) continue; b.add('bloom', paint(petals[l][i % 3], { rough: 0.7, soft: 0.8, glow: l === 'mushrooms' ? 0.9 : 0.05 }), x, D.ground(x, z) + 0.12, z, 0.17, 0.17, 0.17, 0.2, i); }
+  }
+  const snowy = paint('#f2f7ff', { rough: 0.95, layer: 'snow', soft: 0.6 }), TOY = ['#ff7a6e', '#ffd35c', '#2fc4b8', '#a58be0', '#7db8ff'], star = enamel('#fff8ea');
+  const GREEN = { forest: ['#4f9e54', '#6fb24e', '#3f8a5e', '#93b04a'], farm: ['#d98a3c', '#c9603a', '#d8b04a'], pond: ['#5aa869', '#7fbf6a', '#3f8f78'], clouds: ['#f0a0be', '#f7c0d8', '#b79af0'] };
+  const whiteFir = (b, s, i) => { fir(b, 0, 0, 0, s, '#4f8f88', i); for (let k = 0; k < 4; k++) b.add('cone', snowy, 0, (0.62 + k * 0.48) * s, 0, (0.66 - k * 0.14) * s, 0.7 * s, (0.66 - k * 0.14) * s, 0, k); };
+  /* everything a land can hold. Each is drawn at the origin, standing on y 0; p.s is its size */
+  const THING = {
+    tree: (b, p) => tree(b, 0, 0, 0, p.s, GREEN[p.land][p.i % GREEN[p.land].length], p.i), fir: (b, p) => p.land === 'snow' ? whiteFir(b, p.s, p.i) : fir(b, 0, 0, 0, p.s, '#3f8a68', p.i),
+    rock: (b, p) => { rock(b, 0, 0, 0, p.s, { snow: '#8791aa', mushrooms: '#6f6c90', pond: '#86908c' }[p.land] || '#8d857c', p.i); if (p.land === 'snow') b.add('rock' + p.i % 3, snowy, 0, p.s * 0.42, 0, p.s * 0.86, p.s * 0.34, p.s * 0.74, 0, p.i * 1.9); },
+    owl: b => { b.add('trunk', paint('#80604a', { rough: 0.95, layer: 'bark' }), 0, -0.1, 0, 0.4, 1.3, 0.4).add('disc', paint('#d9b487', { rough: 0.9, layer: 'wood' }), 0, 1.16, 0, 0.27, 0.05, 0.27); },
+    pumpkin: (b, p) => { b.push(0, -0.05, 0, 0, p.i, 0, p.s * 1.15).call(raw.pumpkin).pop(); b.push(p.s * 0.45, -0.03, p.s * 0.2, 0, p.i + 2, 0, p.s * 0.6).call(raw.pumpkin).pop(); },
+    hay: (b, p) => { b.add('post', paint('#e0b85c', { rough: 1, layer: 'cloth', scale: 0.8 }), -0.6 * p.s, 0.55 * p.s, 0, 0.6 * p.s, 1.2 * p.s, 0.6 * p.s, 0, 0.4, -Math.PI / 2); },
+    corn: b => { const maize = paint('#8fa845', { rough: 0.85, soft: 0.6, layer: 'cloth' }), cob = food('#f2c14a'); for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { b.push((r - 1.5) * 0.8, 0, (k - 1.5) * 0.75, 0, r + k, 0, 1.15 + seeded(r * 4 + k) * 0.3).add('post', maize, 0, 0, 0, 0.04, 1.1, 0.04); for (let q = 0; q < 4; q++) b.add('leaf', maize, 0, 0.2 + q * 0.2, 0, 0.2, 0.62, 0.5, 0.85, q * 2.2); b.add('pill', cob, 0.08, 0.75, 0, 0.12, 0.16, 0.12, 0, 0, -0.3).pop(); } },
+    windmill: b => b.add('trunk', paint('#ecd4ae', { rough: 0.9, layer: 'brick', scale: 0.8 }), 0, -0.1, 0, 0.95, 3.1, 0.95).add('cone', paint('#c85a42', { rough: 0.8, layer: 'shingle' }), 0, 2.9, 0, 0.85, 1.1, 0.85).add(box(0.34, 0.46, 0.06, 0.02), glow('#ffc062', 2.2), 0, 1.4, 0.8),
+    reeds: (b, p) => { for (let k = 0; k < 7; k++) { const a = k * 2.4, r = 0.36 * Math.sqrt(k / 7), h = (1 + seeded(k + p.i) * 0.5) * p.s; b.add('post', paint('#6f9a4c', { rough: 0.8 }), Math.sin(a) * r, 0, Math.cos(a) * r, 0.03, h, 0.03, 0.05 * (k % 3 - 1), 0, 0.06 * (k % 2 - 0.5)).add('pill', paint('#8a5532', { rough: 0.95, layer: 'cloth' }), Math.sin(a) * r, h, Math.cos(a) * r, 0.09, 0.2, 0.09); } },
+    block: (b, p) => { for (let k = 0; k < 1 + p.i % 2; k++) b.push(0, k * p.s * 0.95, 0, 0, p.i + k * 0.6, 0, p.s * (0.95 - k * 0.2)).add(box(1, 1, 1, 0.1), enamel(TOY[(p.i + k) % 5]), 0, 0.5, 0).add('star', star, 0, 0.5, 0.5, 0.28, 0.28, 0.08).add('star', star, 0, 1, 0, 0.28, 0.28, 0.08, -Math.PI / 2).pop(); },
+    rings: (b, p) => { for (let k = 0; k < 4; k++) b.add('ring', enamel(TOY[(p.i + k) % 5]), 0, 0.14 + k * 0.22, 0, p.s * (0.75 - k * 0.14), p.s * 1.6, p.s * (0.75 - k * 0.14)); b.add('ball', enamel(TOY[p.i % 5]), 0, 1.05, 0, 0.17); },
+    ball: (b, p) => b.add('round:ball', enamel(TOY[p.i % 5]), 0, p.s * 0.6, 0, p.s * 0.6).add('star', star, 0, p.s * 1.1, p.s * 0.28, p.s * 0.32, p.s * 0.32, p.s * 0.08, -1),
+    crayon: (b, p) => b.push(0, 0.13, 0, 0, p.i, 0, p.s).add('post', enamel(TOY[p.i % 5]), -0.8, 0, 0, 0.15, 1.4, 0.15, 0, 0, -Math.PI / 2).add('cone', matte(TOY[p.i % 5]), 0.6, 0, 0, 0.15, 0.34, 0.15, 0, 0, -Math.PI / 2).pop(),
+    train: b => { for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; b.push(Math.sin(a) * 1.7, 0.03, Math.cos(a) * 1.7, 0, a + Math.PI / 2).add(box(0.62, 0.06, 0.13, 0.02), paint('#a87a55', { rough: 0.8, layer: 'wood' })); for (const q of [-1, 1]) b.add(box(0.05, 0.07, 0.44, 0.01), metal('#d8d4e8'), q * 0.2, 0.05, 0); b.pop(); } b.push(0, 0, 0, 0, 0.5).add(box(0.8, 0.8, 0.8, 0.08), enamel('#ffd35c'), 0, 0.4, 0).add('cone', enamel('#ff7a6e'), 0, 0.8, 0, 0.62, 0.6, 0.62, 0, Math.PI / 4).pop(); },
+    puff: (b, p) => { const c = paint(p.i % 2 ? '#ffffff' : '#f3e6ff', { rough: 1, soft: 1, kind: 'cloud' }); puff(b, 0, p.s * 0.4, 0, p.s, c, p.i); },
+    balloon: b => b.add('post', paint('#7a5a44', { rough: 0.9, layer: 'bark' }), 0, 0, 0, 0.09, 0.6, 0.09).add('ball', matte('#ffffff'), 0, 0.05, 0, 0.5, 0.2, 0.5),
+    toadstool: (b, p) => toadstool(b, 0, -0.05, 0, p.s, ['#a873d6', '#ff7a9c', '#5cc4d8', '#ffb35c'][p.i % 4], true),
+    crystal: (b, p) => { const gem = paint(['#7cf0dc', '#b58cff', '#ff9dd0'][p.i % 3], { rough: 0.12, coat: 1, soft: 1, glow: 0.8 }); for (let k = 0; k < 5; k++) b.add('flake', gem, Math.sin(k * 1.9) * 0.28, 0.3, Math.cos(k * 1.9) * 0.24, 0.17, (0.5 + seeded(k + p.i) * 0.4) * p.s, 0.17, Math.cos(k * 1.9) * 0.35, k, -Math.sin(k * 1.9) * 0.35); },
+    igloo: b => { const ice = paint('#dbe9fb', { rough: 0.7, coat: 0.4, layer: 'brick', scale: 0.9, soft: 0.6 }); b.push(0, -0.08, 0, 0, 0.3).add('round:ball', ice, 0, 0, 0, 1.4, 1.25, 1.4).add('post', ice, 0, 0.14, 1, 0.52, 0.75, 0.52, Math.PI / 2).add('disc', glow('#ffb35c', 1.8), 0, 0.14, 1.72, 0.38, 0.05, 0.38, Math.PI / 2).pop(); },
+    snowman: b => { b.add('ball', snowy, 0, 0.36, 0, 0.46).add('ball', snowy, 0, 1, 0, 0.32).add('scarf', paint('#ff7a6e', { rough: 0.95, layer: 'cloth', scale: 2 }), 0, 0.76, 0, 0.26, 0.3, 0.26).add('cone', food('#ff9f45'), 0, 1, 0.3, 0.05, 0.26, 0.05, Math.PI / 2).add('post', enamel('#4a3a6a'), 0, 1.24, 0, 0.21, 0.26, 0.21).add('disc', enamel('#4a3a6a'), 0, 1.22, 0, 0.32, 0.03, 0.32); for (const q of [-1, 1]) b.add('dot', M.INK, q * 0.1, 1.08, 0.28, 0.04); },
+    house: (b, p) => house(b, 0, 0, 0, 2 * p.s, 1.9 * p.s, 1.7 * p.s, p.i * 3 % 7 + 1),
+    planter: (b, p) => { b.add(box(1.1, 0.4, 0.8, 0.05), paint('#b86c84', { rough: 0.85, layer: 'brick', scale: 0.9 }), 0, 0.2, 0); for (let k = 0; k < 3; k++) b.add('bush' + k, paint('#6fae72', { rough: 0.9, layer: 'foliage', scale: 0.55, soft: 0.55, seed: k }), (k - 1) * 0.32, 0.5, 0, 0.27, 0.26, 0.27).add('bloom', paint(TOY[(k + p.i) % 5], { rough: 0.7, soft: 0.8 }), (k - 1) * 0.32, 0.78, 0.08, 0.13); },
+    crates: b => { const c = paint('#b58358', { rough: 0.9, layer: 'planks', scale: 0.9 }); b.add(box(0.7, 0.6, 0.7, 0.04), c, -0.2, 0.3, 0, 1, 1, 1, 0, 0.2).add(box(0.5, 0.45, 0.5, 0.04), c, -0.2, 0.83, 0, 1, 1, 1, 0, 0.7).add(box(0.5, 0.45, 0.5, 0.04), c, 0.45, 0.23, 0.15, 1, 1, 1, 0, -0.3); }
+  };
+  /* ---------- a landmark for each kitchen, about five units wide, looking towards the camera ---------- */
+  const lit = glow('#ffc062', 2.2), wood = c => paint(c, { rough: 0.9, layer: 'wood', scale: 0.8 });
+  const MARK = {
+    treehouse(b) {
+      tree(b, 0, 0, -0.5, 1.9, '#4f9e54', 1); tree(b, -1.7, 0, 0.3, 0.95, '#6fb24e', 2);
+      b.push(0.25, 1.75, 0.75, 0, 0.12).add(box(2.1, 0.14, 1.7, 0.04), wood('#a87a50'), 0, 0, 0).add(box(1.5, 1.05, 1.1, 0.06), wood('#d9a877'), 0, 0.58, -0.1).add(box(0.36, 0.42, 0.06, 0.03), lit, -0.35, 0.62, 0.46).add(box(0.36, 0.62, 0.06, 0.03), wood('#7a4f36'), 0.35, 0.4, 0.46);
+      for (const s of [-1, 1]) b.add(box(1.1, 0.1, 1.5, 0.03), paint('#c9604f', { rough: 0.8, layer: 'shingle' }), s * 0.42, 1.36, -0.1, 1, 1, 1, 0, 0, -s * 0.62); b.pop();
+      for (const x of [-0.6, 1.05]) b.add('post', wood('#8a6248'), x, 0, 1.35, 0.09, 1.7, 0.09); for (let i = 0; i < 5; i++) b.add(box(0.5, 0.06, 0.08, 0.02), wood('#c99a68'), 0.3, 0.25 + i * 0.33, 1.72 - i * 0.03);
+    },
+    pumpkin(b) {
+      b.push(0, -0.12, -0.2, 0, 0, 0, 8).call(raw.pumpkin).pop(); b.push(-2, 0, 1.2, 0, 0.5, 0, 2.6).call(raw.pumpkin).pop(); b.push(2.1, 0, 1, 0, -0.5, 0, 3.2).call(raw.pumpkin).pop();
+      b.add(box(1.5, 0.14, 0.9, 0.04), wood('#a8765a'), 0, 0.12, 1.95); const hay = paint('#d9b05c', { rough: 1, layer: 'cloth', scale: 0.8 }); b.add(box(1.1, 0.6, 0.7, 0.12), hay, -1.9, 0.3, -0.7, 1, 1, 1, 0, 0.4).add(box(1.1, 0.6, 0.7, 0.12), hay, 2.1, 0.3, -0.7, 1, 1, 1, 0, -0.3);
+    },
+    pond(b) {
+      b.add('disc', paint('#1f7f8c', { rough: 0.08, coat: 1, kind: 'water' }), 0, -0.02, 0, 2.5, 0.07, 2.4); const petal = paint('#ff9dbb', { rough: 0.5, coat: 0.4, soft: 0.7 });
+      for (let i = 0; i < 7; i++) { const a = i * 2.2, r = 0.7 + (i % 3) * 0.55, s = 0.42 + (i % 2) * 0.2; b.add('disc', paint(i % 2 ? '#4fae72' : '#6cc487', { rough: 0.5, coat: 0.6, soft: 0.3 }), Math.sin(a) * r, 0.05, Math.cos(a) * r, s, 0.04, s); }
+      for (const [k, c] of [[7, 1.15], [5, 0.75]]) for (let i = 0; i < k; i++) b.add('leaf', petal, 0, 0.1, -0.2, c, c * 1.15, 1.4, c > 1 ? 1.05 : 0.6, i / k * TAU); b.add('ball', glow('#ffd35c', 1.8), 0, 0.5, -0.2, 0.26);
+      for (let i = 0; i < 9; i++) { const a = 2 + i * 0.35, h = 1 + seeded(i) * 0.7, x = Math.sin(a) * 2.3, z = Math.cos(a) * 2.2; b.add('post', paint('#6f9a4c', { rough: 0.8 }), x, 0, z, 0.035, h + 0.4, 0.035).add('pill', paint('#8a5a3c', { rough: 0.9 }), x, h, z, 0.1, 0.3, 0.1); }
+    },
+    attic(b) {
+      const c = ['#ff7a6e', '#ffd35c', '#2fc4b8', '#a58be0', '#7db8ff'], star = enamel('#fff8ea');
+      for (const [x, y, z, s, r, k] of [[-1, 0, 0, 1.5, 0.2, 0], [0.75, 0, 0.1, 1.6, -0.15, 2], [-0.1, 1.55, 0, 1.45, 0.35, 3], [0.1, 3, 0, 1.05, -0.2, 1]]) b.push(x, y, z, 0, r, 0, s).add(box(1, 1, 1, 0.1), enamel(c[k]), 0, 0.5, 0).add('star', star, 0, 0.5, 0.5, 0.3, 0.3, 0.12).pop();
+      b.add('ball', enamel(c[4]), 1.9, 0.55, 1.2, 0.55).add('star', star, 1.9, 0.7, 1.72, 0.22, 0.22, 0.1).push(-2, 0.2, 1.3, 0, 0.6, Math.PI / 2 * -1).add('post', enamel(c[0]), 0, 0, 0, 0.17, 1.2, 0.17).add('cone', matte('#f0d0a8'), 0, 1.2, 0, 0.17, 0.35, 0.17).pop();
+    },
+    clouds(b) {
+      const c = paint('#e4d8f8', { rough: 1, soft: 1, kind: 'cloud' }); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; puff(b, Math.sin(a) * 1.6, 0.35 + (i % 2) * 0.25, Math.cos(a) * 1.3, 0.95, c, i); } puff(b, 0, 0.9, 0, 1.3, c, 9);
+      b.push(0, 1.7, 0, 0, 0, 0, 6).call(cooked.batter).pop(); b.add('berry', food('#ff3f6a'), 0, 2.5, 0, 0.42, 0.4, 0.42).add('post', paint('#ffb7cf', { rough: 0.7, layer: 'brick' }), 0.85, 1.6, -0.9, 0.22, 1.6, 0.22);
+    },
+    hollow(b) {
+      toadstool(b, 0, 0, -0.4, 2.1, '#a873d6', true); toadstool(b, -1.6, 0, 0.6, 1.1, '#5cc4d8', true); toadstool(b, 1.6, 0, 0.5, 1.3, '#ff7a9c', true); toadstool(b, 0.8, 0, 1.6, 0.6, '#ffb35c', true);
+      const gem = ['#7cf0dc', '#b58cff', '#ff9dd0'].map(q => paint(q, { rough: 0.12, coat: 1, soft: 1, glow: 0.8 })); for (let i = 0; i < 9; i++) { const a = i * 2.3; b.add('flake', gem[i % 3], Math.sin(a) * 2, 0.25, Math.cos(a) * 1.7 + 0.3, 0.16, 0.5 + seeded(i) * 0.3, 0.16, 0.2, a, 0.2); }
+    },
+    rink(b) {
+      b.add('disc', snowy, 0, -0.03, 0, 2.55, 0.09, 2.5).add('disc', paint('#a8d8f0', { rough: 0.12, coat: 1, layer: 'ice', scale: 0.5 }), 0, 0, 0.5, 1.75, 0.08, 1.35);
+      fir(b, -1.5, 0, -1.1, 1.35, '#3f8078', 1); fir(b, 1.6, 0, -1.2, 1.1, '#4a8f88', 2); fir(b, 0.1, 0, -1.8, 1.6, '#3f8078', 3);
+      b.push(1.5, 0, 1.1, 0, -0.4, 0, 1.15).add('ball', snowy, 0, 0.36, 0, 0.44).add('ball', snowy, 0, 0.98, 0, 0.31).add('scarf', paint('#ff7a6e', { rough: 0.95, layer: 'cloth', scale: 2 }), 0, 0.74, 0, 0.25, 0.3, 0.25).add('cone', food('#ff9f45'), 0, 0.98, 0.29, 0.05, 0.24, 0.05, Math.PI / 2).add('post', enamel('#4a3a6a'), 0, 1.2, 0, 0.2, 0.26, 0.2).add('disc', enamel('#4a3a6a'), 0, 1.19, 0, 0.31, 0.03, 0.31); for (const s of [-1, 1]) b.add('dot', M.INK, s * 0.1, 1.05, 0.28, 0.035); b.pop();
+    },
+    comet(b) { house(b, -0.55, 0, -0.3, 2.2, 3, 2, 1); house(b, 1.35, 0, 0.1, 1.6, 2, 1.7, 2); }
+  };
+
+  /* everything that never moves goes in `b` */
+  function build(b) {
+    const land = paint('#ffffff', { rough: 0.95, layer: 'moss', scale: 0.4, kind: 'land' }), earth = paint('#7a5a4a', { rough: 0.95, layer: 'soil', scale: 0.5 });
+    for (let j = 0; j < BH * 2 / TILES; j++) for (let i = 0; i < BW * 2 / TILES; i++) { const n = 'route:' + i + ':' + j; M.define(n, patch(i, j)); b.add(n, land); }
+    M.define('route:s0', side(BW * 2, i => [i - BW, BH], 0, 1)); M.define('route:s1', side(BH * 2, i => [BW, BH - i], 1, 0)); M.define('route:s2', side(BH * 2, i => [-BW, i - BH], -1, 0)); for (let i = 0; i < 3; i++) b.add('route:s' + i, earth);
+    /* the board's frame, the table, and a few things left on it */
+    const wood = paint('#a5704a', { rough: 0.45, coat: 0.6, layer: 'wood', scale: 0.35 }), brass = metal('#ffd58a'), table = paint('#4a3148', { rough: 0.9 });
+    for (const q of [-1, 1]) b.add(box(BW * 2 + 5, 1.3, 2.5, 0.3), wood, 0, -0.6, q * (BH + 1.25)).add(box(2.5, 1.3, BH * 2, 0.3), wood, q * (BW + 1.25), -0.6, 0);
+    for (const q of [-1, 1]) for (const e of [-1, 1]) b.add(box(3, 1.4, 3, 0.35), brass, q * (BW + 1.2), -0.56, e * (BH + 1.2)); b.add('disc', table, 0, -1.5, 0, 130, 0.3, 130);
+    const cup = enamel('#ff8fae'), dot = enamel('#3b2747'); b.add('post', cup, -44, -1.2, 24, 3, 4.6, 3).add('disc', paint('#6b3f2c', { rough: 0.2, coat: 1 }), -44, 3.2, 24, 2.7, 0.25, 2.7).add('disc', cup, -44, -1.3, 24, 5, 0.35, 5); for (const [x, z] of [[-44.9, 23.6], [-43.2, 24.4], [-44, 25.3]]) b.add(box(1.3, 0.9, 1.3, 0.3), matte('#fff8ee'), x, 3.7, z, 1, 1, 1, 0.1, x * 3, 0.1);
+    for (const [x, z, a, c] of [[42.5, 20, 0.5, '#fff8ea'], [46, 24.5, -0.3, '#ffd35c']]) { b.push(x, 0.3, z, 0, a).add(box(3, 3, 3, 0.5), enamel(c)); for (const [u, v] of [[-0.75, -0.75], [0, 0], [0.75, 0.75]]) b.add('disc', dot, u, 1.46, v, 0.3, 0.08, 0.3).add('disc', dot, u, v, 1.46, 0.3, 0.08, 0.3, Math.PI / 2); b.pop(); }
+    TOY.slice(0, 4).forEach((c, i) => b.push(-41 - (i % 2) * 2.4, -1.2, -12 + i * 4, 0, i, 0, 1.5).add('cone', enamel(c), 0, 0, 0, 0.9, 2.4, 0.9).add('ball', enamel(c), 0, 2.2, 0, 0.62).pop());
+    /* the road, with stepping stones like the spaces of a board game */
+    const tar = paint('#6b5f90', { rough: 0.85, layer: 'stone', scale: 0.5 }), kerb = paint('#efe2f4', { rough: 0.8, layer: 'stone', scale: 0.8 });
+    for (let i = 0; i < D.ROAD.length; i += CHUNK) { M.define('road:' + i, ribbon(i, D.WIDE, 0.05)); M.define('kerb:' + i, ribbon(i, D.WIDE + 0.2, 0.025)); b.add('road:' + i, tar).add('kerb:' + i, kerb); }
+    for (let i = 0; i < D.ROAD.length; i += 4) { const p = D.ROAD[i], l = D.landAt(p.x, p.z), c = { forest: '#a8d97a', farm: '#ffc070', pond: '#8fd8e0', toys: '#ffb0d0', clouds: '#ffffff', mushrooms: '#7cf0dc', snow: '#dcebff', rooftops: '#ffe08a' }[l]; b.add('round:disc', paint(c, { rough: 0.7, glow: 0.18 }), p.x, 0.02, p.z, 0.46, 0.05, 0.46); }
+    D.STOPS.forEach(s => { b.add('round:disc', tar, s.x, 0, s.z, D.PAD + 0.1, 0.055, D.PAD + 0.1); b.push(s.mark.x, 0, s.mark.z, 0, (s.x - s.mark.x) * 0.06); MARK[s.id](b); b.pop(); });
+    /* water. A floating island over the lake in the middle, where all the lands meet */
+    for (const p of D.POOLS) { b.add('round:disc', stone(p.land === 'mushrooms' ? '#7a78a8' : '#b8a99c'), p.x, 0, p.z, p.r, 0.1, p.r).add('round:disc', paint({ middle: '#2f86b8', mushrooms: '#3f8fd0' }[p.land] || '#2f9aa8', { rough: 0.08, coat: 1, kind: 'water', glow: p.land === 'mushrooms' ? 0.35 : 0 }), p.x, 0.07, p.z, p.r - 0.3, 0.06, p.r - 0.3); if (p.land !== 'mushrooms') for (let i = 0; i < p.r * 3; i++) { const a = i * 2.4, r = p.r * (0.45 + seeded(i) * 0.4), q = 0.26 + seeded(i + 4) * 0.2; b.add('disc', paint(i % 2 ? '#4fae72' : '#6cc487', { rough: 0.5, coat: 0.6, soft: 0.3 }), p.x + Math.sin(a) * r, 0.12, p.z + Math.cos(a) * r, q, 0.035, q); if (i % 4 === 0) for (let k = 0; k < 6; k++) b.add('leaf', paint('#ff9dbb', { rough: 0.5, coat: 0.4, soft: 0.7 }), p.x + Math.sin(a) * r, 0.16, p.z + Math.cos(a) * r, 0.26, 0.3, 0.5, 0.85, k / 6 * TAU); } }
+    floating(b, D.POOL.x, 2.4, D.POOL.z, 1.6, 3);
+    for (const p of D.PROPS) { b.push(p.x, D.ground(p.x, p.z), p.z); THING[p.kind](b, p); b.pop(); }
+    /* the strip along the edge, where the bus cannot go: thick at the back, low in front */
+    for (let i = 0, n = 0; i < 900 && n < 105; i++) {
+      const x = (seeded(i + 60) * 2 - 1) * (BW - 1.1), z = (seeded(i + 90.3) * 2 - 1) * (BH - 1.1), l = D.landAt(x, z), front = z > 8; if (D.inside(x, z) > -0.7 || D.STOPS.some(s => Math.hypot(s.mark.x - x, s.mark.z - z) < 3.4)) continue; n++;
+      const p = { land: l, i, s: front ? 0.6 + seeded(i) * 0.25 : 1 + seeded(i) * 0.6 }, k = { forest: ['tree', 'fir', 'fir'], farm: ['tree', 'tree', 'pumpkin'], pond: ['tree', 'reeds', 'tree'], toys: ['block', 'ball', 'rings'], clouds: ['puff', 'tree', 'puff'], mushrooms: ['toadstool', 'crystal', 'toadstool'], snow: ['fir', 'fir', 'rock'], rooftops: ['house', 'planter', 'house'] }[l][i % 3]; if (k === 'pumpkin') p.s *= 1.6; else if (k === 'house') p.s = Math.min(1, p.s); b.push(x, D.ground(x, z) - 0.05, z); THING[k](b, p); b.pop();
+    }
+    D.LAMPS.forEach(l => b.add('post', metal('#6d5a94'), l.x, 0, l.z, 0.06, 1.95, 0.06).add('disc', metal('#6d5a94'), l.x, 1.93, l.z, 0.2, 0.05, 0.2).add('round:ball', glow('#ffc062', 4), l.x, 2.12, l.z, 0.17, 0.19, 0.17));
+    plants(b);
+  }
+
+  /* ---------- weather: each land has its kitchen's, in pieces big enough to see from up here ---------- */
+  const TALL = 7, FEW = { leaf: 70, rain: 230, dust: 70, petal: 90, spore: 90, snow: 260, spark: 60 }, SIZE = { leaf: 2, rain: 2.4, dust: 2.6, petal: 2.4, spore: 2.2, snow: 1.7, spark: 2.4 };
+  const skies = () => D.SITES.map((s, i) => {
+    const b = new M.Parts(), p = PLACES[s.land], kind = p.weather[0], [cols, size, o] = FLAKES[kind], cx = s.x * 0.9, cz = s.z * 0.86, wide = 21, deep = 17, k = SIZE[kind];
+    for (let n = 0; n < FEW[kind]; n++) { const q = k * (0.7 + seeded(n + 3) * 0.6); b.add('flake', paint(cols[n % cols.length], { ...o, kind: 'weather', seed: Math.floor(seeded(n) * 64) / 64 }), seeded(n * 1.7) * wide, seeded(n * 2.3 + 1) * TALL, seeded(n * 3.1 + 2) * deep, size[0] * q, size[1] * q, size[2] * q); }
+    return { parts: b, ball: [cx, TALL / 2, cz, 13], air: { uWind: p.wind, uBox: [cx, TALL, TALL / 2, p.gust], uSpan: [wide, deep, kind === 'rain' ? 0 : 1.4], uRect: [0, cz, 0, cz], uGate: [cx, cz, wide / 2, deep / 2] } };
+  });
+
+  /* ---------- the animals of each land, mostly the ones that live round its kitchen ---------- */
+  const DARK = Object.fromEntries(Object.entries(GROUND).map(([k, [a]]) => [k, paint(M.mix(a, '#0c0a24', 0.36), { rough: 1 })])), ROADSIDE = paint('#4c4370', { rough: 1 });
+  function life(b, t, x0, z0, far) {
+    D.SITES.forEach((site, n) => {
+      if (Math.hypot(site.x - x0, (site.z - z0) * 1.2) > far) return; let id = 0; const homes = D.HOMES[n], land = site.land, dark = DARK[land];
+      const on = (x, y, z, yaw, s, f, ...a) => { const g = D.ground(x, z); b.object(land + id++); const r = 0.23 * s / (1 + y * 0.12); b.add('disc', D.nearest(x, z).d < D.WIDE + 0.2 ? ROADSIDE : dark, x, g + 0.05, z, r, 0.02, r * 0.85).push(x, g + y, z, 0, yaw, 0, s); f(b, ...a); b.pop(); };
+      /* walk a small circle round a home spot; fly a wide one over the land */
+      const walk = (k, u, s, f, ...a) => { const h = homes[k % homes.length]; if (h) on(h.x + Math.sin(u) * 0.8, 0, h.z + Math.cos(u) * 0.8, u + Math.PI / 2, s, f, ...a); };
+      const fly = (u, r, y, s, f, ...a) => on(site.x * 0.93 + Math.sin(u) * r, y + Math.sin(t * 0.9 + r) * 0.2, site.z * 0.9 + Math.cos(u) * r * 0.75, u + Math.PI / 2, s, f, ...a);
+      if (land === 'forest') { for (let i = 0; i < 3; i++) walk(i, t * 0.5 + i * 2, 2.1, V.hopper, ['#c9a27c', '#e8d8c4', '#a88468'][i], t + i, true); fly(t * 0.3, 5, 3.6, 2.4, V.bird, '#6fa8e8', t); fly(t * 0.3 - 0.25, 5.4, 3.3, 2.2, V.bird, '#ff9f7a', t + 1); const o = D.PROPS.find(p => p.kind === 'owl'); b.object('owl'); b.push(o.x, D.ground(o.x, o.z) + 1.2, o.z, 0, Math.sin(t * 0.5) * 0.5, 0, 1.6); V.owl(b, t); b.pop(); }
+      else if (land === 'farm') { for (let i = 0; i < 4; i++) walk(i, t * 0.35 + i * 1.7, 2.5, V.hen, i, t); for (let i = 0; i < 2; i++) fly(t * 0.32 + i * 0.3, 5, 3.6, 2.3, V.bird, '#4a4468', t * 0.8 + i); const w = D.PROPS.find(p => p.kind === 'windmill'); b.object('sails'); b.push(w.x, D.ground(w.x, w.z) + 2.7, w.z + 1.02, 0, 0, t * 0.6); for (let i = 0; i < 4; i++) b.push(0, 0, 0, 0, 0, i * Math.PI / 2).add(box(0.42, 1.7, 0.04, 0.015), paint('#fff3dc', { rough: 0.9, layer: 'cloth' }), 0.14, 1.05, 0).add(box(0.07, 2, 0.07, 0.02), paint('#7d5a44', { rough: 0.95 }), -0.05, 0.95, 0).pop(); b.add('ball', enamel('#b8543f'), 0, 0, 0.05, 0.14).pop(); }
+      else if (land === 'pond') { const w = D.POOLS.filter(p => p.land === 'pond'); if (w[0]) for (let i = 0; i < 4; i++) { const a = t * 0.3 - i * 0.42, r = w[0].r * 0.62; b.object('duck' + i); b.push(w[0].x + Math.sin(a) * r, 0.1, w[0].z + Math.cos(a) * r, 0, a + Math.PI / 2, 0, 1.7); V.duck(b, i ? '#ffe27a' : '#fff8ea', i ? 0.62 : 1.05, t + i); b.pop(); } for (let i = 0; i < 3; i++) { const u = (t * 0.35 + i * 0.4) % 1; walk(i, Math.floor(t * 0.35 + i * 0.4) * 0.8 + Math.min(1, u / 0.3) * 0.8 + i * 2, 2.6, V.frog, u < 0.3 ? Math.sin(u / 0.3 * Math.PI) * 0.6 : 0); } fly(t * 0.3, 4.6, 3.4, 2.2, V.bird, '#8fd0e0', t); }
+      else if (land === 'toys') { const r = D.PROPS.find(p => p.kind === 'train'); for (let i = 0; i < 4; i++) { const a = t * 0.7 - i * 0.55; b.object('wagon' + i); b.push(r.x + Math.sin(a) * 1.7, D.ground(r.x, r.z) + 0.1, r.z + Math.cos(a) * 1.7, 0, a + Math.PI / 2, 0, 0.95); V.wagon(b, i, t); b.pop(); } for (let i = 0; i < 3; i++) walk(i, t * 0.6 + i * 2, 2.5, V.mouse, i, t); for (let i = 0; i < 2; i++) fly(t * 0.4 + i * Math.PI, 4.6, 3.2, 2.6, V.glider, i, t); }
+      else if (land === 'clouds') { fly(t * 0.16, 5, 4.6, 0.95, V.whale, t); const p = D.PROPS.find(q => q.kind === 'balloon'); on(p.x, 2.9, p.z, 0, 1.2, V.balloon, '#ff7a6e', t); on(site.x + 6, 3.6, site.z - 4, 0, 1.1, V.balloon, '#7db8ff', t + 2); for (let i = 0; i < 3; i++) fly(-t * 0.28 - i * 0.22, 5.4 - i % 2 * 0.7, 3.4, 2.2, (o, ...a) => { o.push(0, 0, 0, 0, Math.PI); V.bird(o, ...a); o.pop(); }, '#ff9fc0', t * 0.7 + i); }
+      else if (land === 'mushrooms') { for (let i = 0; i < 4; i++) walk(i, t * 0.12 + i * 2, 2.6, V.snail, ['#ff9dd0', '#7cf0dc', '#ffb35c', '#b58cff'][i], t + i); for (let i = 0; i < 3; i++) fly(t * 0.1 + i * 2.1, 4, 2.3 + i * 0.4, 1.5, V.jelly, i, t); for (let i = 0; i < 4; i++) fly(t * 0.24 + i * 1.6, 3 + i * 0.7, 1.5, 2.4, V.moth, ['#7cf0dc', '#ff9dd0', '#b0c0ff'][i % 3], t + i, true); }
+      else if (land === 'snow') { for (let i = 0; i < 5; i++) walk(i, t * 0.5 + i * 1.9, 2, V.penguin, t + i, i === 4); fly(t * 0.3, 5, 3.4, 2.2, V.bird, '#ff8a7a', t); fly(t * 0.3 + 3, 4.6, 3.2, 2.2, V.bird, '#8fc1ff', t + 1); }
+      else if (land === 'rooftops') { for (let i = 0; i < 3; i++) walk(i, t * 0.45 + i * 2, 2, V.cat, ['#4a4468', '#f0a860', '#e8e0f0'][i], t + i, i === 1); for (let i = 0; i < 6; i++) { const u = (t * 0.05 + i / 6) % 1; b.object('lamp' + i, u < 0.01); b.push(site.x * 0.95 + Math.sin(i * 2.4) * 6, 0.8 + u * 5.5, site.z * 0.95 - 1 + Math.cos(i * 2.4) * 3.6, 0, t * 0.2, 0, 1.5 * Math.min(1, u * 8, (1 - u) * 8)).add('sack', paint('#ffb06a', { rough: 0.8, soft: 1, glow: 1.4, layer: 'cloth' }), 0, 0, 0, 0.2, 0.36, 0.2).add('dot', glow('#ffd35c', 4), 0, 0, 0, 0.07).pop(); } }
+    });
+  }
+  const LOOK = { wind: [0.6, 0, 0.3, 0], box: [0, 10, 0, 1], span: [40, 40, 0], rect: [0, 0, 0, 0], cap: null, cliff: rgb('#7d7068'), second: rgb('#8a9a50') };
+
+  for (const n of ['heart', 'ring', 'ball', 'disc']) M.define('round:' + n, { ...M.mesh(n) }); /* big or always in view: these keep their smooth outline */
+  /* the snack bus. Origin: the ground under its middle; it looks towards +z */
+  function bus(b, o) {
+    const cream = enamel('#fff0d8'), plum = enamel('#7a4fb0'), pink = enamel('#ff8fae'), glass = paint('#28345c', { rough: 0.08, coat: 1 }), dark = paint('#2c2440', { rough: 0.8 }), t = o.t;
+    for (const x of [-0.6, 0.6]) for (const z of [-0.78, 0.78]) b.push(x, 0.28, z, 0, z > 0 ? -o.steer * 0.45 : 0).push(0, 0, 0, o.spin).add('post', dark, 0.11, 0, 0, 0.28, 0.22, 0.28, 0, 0, Math.PI / 2).add('star', enamel('#ffd35c'), Math.sign(x) * 0.12, 0, 0, 0.17, 0.17, 0.12, 0, Math.PI / 2).pop().pop();
+    b.push(0, 0.02 + Math.abs(Math.sin(t * 9)) * 0.012 * (1 + Math.abs(o.v) * 0.12), 0, -o.lean, 0, o.steer * o.v * 0.009, 1, 1, 1 + o.dash * 0.09);
+    b.add(box(1.34, 0.62, 2.56, 0.2), plum, 0, 0.58, 0).add(box(1.38, 0.12, 2.6, 0.05), cream, 0, 0.82, 0).add(box(1.26, 0.66, 2.36, 0.2), cream, 0, 1.12, 0).add(box(1.3, 0.34, 1.7, 0.08), glass, 0, 1.13, -0.05).add(box(1.0, 0.36, 2.4, 0.09), glass, 0, 1.13, 0).add(box(1.36, 0.16, 2.46, 0.08), pink, 0, 1.45, 0);
+    face(b, 0.62, 1.28, 0.62); for (const x of [-0.5, 0.5]) b.add('ball', glow('#ffe9a8', 4.5), x, 0.42, 1.26, 0.11, 0.11, 0.06).add('ball', glow(o.stop ? '#ff5a4a' : '#d8384a', o.stop ? 4.5 : 1.6), x, 0.56, -1.27, 0.1, 0.12, 0.05);
+    b.add(box(1.2, 0.1, 0.12, 0.05), metal('#e8def5'), 0, 0.3, 1.27).add(box(1.2, 0.1, 0.12, 0.05), metal('#e8def5'), 0, 0.3, -1.27).add('round:heart', pink, 0, 0.62, -1.27, 0.2, 0.2, 0.12);
+    for (let i = 0; i < 6; i++) b.add(box(0.42, 0.03, 0.29, 0.012), i % 2 ? cream : pink, 0.84, 1.33, -0.73 + i * 0.29, 1, 1, 1, 0, 0, -0.35); /* striped awning on the serving side */
+    for (const x of [-0.66, 0.66]) for (let i = 0; i < 6; i++) b.add('ball', glow(['#ff8a6a', '#ffd35c', '#7cf0dc'][i % 3], 2 + Math.sin(t * 3 + i) * 0.6 > 2 ? 2.4 : 1.6), x, 1.4 - Math.abs(Math.sin(i * 1.3)) * 0.03, -1 + i * 0.4, 0.05);
+    b.push(0, 1.86, 0.9, 0, 0, 0.4).add('post', metal('#6d5a94'), 0, -0.38, 0, 0.03, 0.2, 0.03).add('crescent', glow('#ffcf5c', 2.3), 0, 0, 0, 0.2).pop();
+    o.chefs.forEach((id, i) => { const x = i ? -0.34 : 0.34; b.add('ring', plum, x, 1.53, -0.2, 0.31, 0.4, 0.31).push(x, 1.42 + (o.dash ? 0.05 : 0), -0.2, 0, 0, 0, 0.92).call(M.chef, id, { t: t + i * 1.3, scarf: o.team[i], cheer: o.dash > 0 || o.cheer }).pop(); });
+    b.pop();
+  }
+  /* what moves on the map besides the bus. `state(i)`: 0 locked, 1 open and new, 2 done */
+  function signs(b, t, state, near) {
+    D.STOPS.forEach((s, i) => {
+      const k = state(i), ux = (s.mark.x - s.x) / 4.9, uz = (s.mark.z - s.z) / 4.9, yaw = Math.atan2(-ux, -uz), c = ['#9a92b4', '#ffcf5c', '#6fe0b0'][k], beat = k && near === i ? 1 + Math.sin(t * 6) * 0.03 : 1;
+      b.object('pad' + i); b.add('round:ring', glow(c, k ? (near === i ? 2.6 : 1.7) : 0.5), s.x, 0.05, s.z, D.PAD * beat, 0.45, D.PAD * beat);
+      if (!k) { b.push(s.x + ux * 1.9, 0, s.z + uz * 1.9, 0, yaw); for (const x of [-1.2, 1.2]) b.add('post', enamel('#fff0d8'), x, 0, 0, 0.08, 0.8, 0.08); for (let q = 0; q < 6; q++) b.add(box(0.4, 0.18, 0.08, 0.02), enamel(q % 2 ? '#ff7a6e' : '#fff0d8'), -1 + q * 0.4, 0.62, 0); b.pop(); }
+      if (k === 1) { b.object('new' + i); b.push(s.x, 2.5 + Math.sin(t * 2.4) * 0.16, s.z, 0, t * 1.4, 0, 0.42).add('star', glow('#ffd35c', 2.6)).pop(); }
+      if (s.id === 'comet') { b.object('comet'); b.push(s.mark.x, 4.6 + Math.sin(t * 1.3) * 0.2, s.mark.z, 0, 0, 0.35).add('star', glow('#ffe08f', 3), 0, 0, 0, 0.62); for (let q = 1; q < 6; q++) b.add('ball', glow(q % 2 ? '#ffb0d8' : '#9fd0ff', 2), -q * 0.34, q * 0.02, 0, 0.2 - q * 0.028); b.pop(); }
+    });
+  }
+  /* the bus waits near the kitchen while its crew cooks: on open, level ground if there is any, else on a cloud */
+  function park(b, place) {
+    const { L, env } = place, wet = PLACES[env].water === undefined ? -99 : PLACES[env].water, near = []; let best = null;
+    for (const [name, q] of b.batches) if (!/^(land|tuft|flake|bloom|dot)/.test(name)) for (let i = 0; i < q.n; i++) { const m = q.data.subarray(i * 36, i * 36 + 12), r = Math.max(Math.hypot(m[0], m[4], m[8]), Math.hypot(m[2], m[6], m[10])); if (r < 9) near.push([m[3], m[11], m[7], r * 0.7]); }
+    if (env === 'toys') best = { x: -1.75, y: L.at(-1.75, L.cz), z: L.cz, yaw: 0 }; /* between the kitchen and the toy train */
+    else if (env !== 'clouds' && env !== 'rooftops') for (let z = -3.6; z < L.h * 0.75; z += 0.4) for (let x = -3; x < L.w + 3.1; x += 0.4) {
+      const d = L.out(x, z), y = L.at(x, z); if (d < 1.9 || d > 3.6 || y < wet + 0.2 || (z > 0 && y > -0.6) || (z < 0 && (x < 5 || x > L.w - 0.5))) continue; /* where the camera sees it, and not behind the order cards */
+      let slope = 0; for (let k = 0; k < 8; k++) slope = Math.max(slope, Math.abs(L.at(x + Math.sin(k * 0.785) * 1.1, z + Math.cos(k * 0.785) * 1.1) - y)); if (slope > 0.5) continue;
+      let free = 9; for (const p of near) if (p[2] > y - 0.6 && p[2] < y + 3.4) free = Math.min(free, Math.hypot(p[0] - x, p[1] - z) - p[3]); if (free < 0.85) continue; const good = Math.min(free, 1.6) - d * 0.25 - slope + (z < 0 ? 0.5 : 0); if (!best || good > best.good) best = { good, x, y: y + slope * 0.4, z };
+    }
+    if (!best && env === 'pond') { best = { x: L.w * 0.66, y: -0.3, z: -2.6 }; b.add('disc', paint('#4fae72', { rough: 0.5, coat: 0.6, soft: 0.3 }), best.x, -0.4, best.z, 1.8, 0.08, 1.6); }
+    if (!best) { best = { x: L.w * 0.6, y: -1.4, z: -2.9 }; puff(b, best.x, best.y - 0.55, best.z, 1.25, paint('#e6daf8', { rough: 1, soft: 1, kind: 'cloud' }), 4); }
+    b.push(best.x, best.y, best.z, 0, best.yaw !== undefined ? best.yaw : best.x < L.cx ? 0.9 : -0.9, 0, 0.92); bus(b, { t: 0, v: 0, steer: 0.3, spin: 0, lean: 0, dash: 0, stop: false, chefs: [], team: [] }); b.pop(); place.bus = best;
+  }
+  root.MSC.Route = { build, park, tint, skies, life, bus, signs, GROUND, LOOK };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,475 @@
+/* Midnight Snack Club - geometry and every 3D model. No GL here, so Node can test it.
+   World: x right, y up, z towards the viewer. One unit is one tile. */
+(function (root) {
+  'use strict';
+  const TAU = Math.PI * 2, STRIDE = 36, CH = 0.56;                 // CH = counter height
+
+  /* ---------- 3x4 matrices, stored as three rows ---------- */
+  const ident = () => Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0);
+  function mul(a, b, o) {
+    for (let r = 0; r < 12; r += 4) {
+      const x = a[r], y = a[r + 1], z = a[r + 2], w = a[r + 3];
+      o[r] = x * b[0] + y * b[4] + z * b[8]; o[r + 1] = x * b[1] + y * b[5] + z * b[9];
+      o[r + 2] = x * b[2] + y * b[6] + z * b[10]; o[r + 3] = x * b[3] + y * b[7] + z * b[11] + w;
+    }
+    return o;
+  }
+  /* turn order: around y, then x, then z */
+  function trs(o, tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+    const cx = Math.cos(rx), dx = Math.sin(rx), cy = Math.cos(ry), dy = Math.sin(ry), cz = Math.cos(rz), dz = Math.sin(rz);
+    o[0] = (cy * cz + dy * dx * dz) * sx; o[1] = (dy * dx * cz - cy * dz) * sy; o[2] = dy * cx * sz; o[3] = tx;
+    o[4] = cx * dz * sx; o[5] = cx * cz * sy; o[6] = -dx * sz; o[7] = ty;
+    o[8] = (cy * dx * dz - dy * cz) * sx; o[9] = (dy * dz + cy * dx * cz) * sy; o[10] = cy * cx * sz; o[11] = tz;
+    return o;
+  }
+
+  /* ---------- geometry ---------- */
+  function finish(pos, idx, nor) {
+    if (!nor) { /* weld, then smooth normals weighted by area */
+      const seen = new Map(), map = [], p2 = [];
+      for (let i = 0; i < pos.length; i += 3) {
+        const k = Math.round(pos[i] * 2e4) + ',' + Math.round(pos[i + 1] * 2e4) + ',' + Math.round(pos[i + 2] * 2e4);
+        if (!seen.has(k)) { seen.set(k, p2.length / 3); p2.push(pos[i], pos[i + 1], pos[i + 2]); }
+        map.push(seen.get(k));
+      }
+      const i2 = [];
+      for (let i = 0; i < idx.length; i += 3) { const a = map[idx[i]], b = map[idx[i + 1]], c = map[idx[i + 2]]; if (a !== b && b !== c && a !== c) i2.push(a, b, c); }
+      pos = p2; idx = i2;
+    }
+    let vol = 0; const acc = new Float64Array(pos.length);
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      vol += pos[a] * nx + pos[a + 1] * ny + pos[a + 2] * nz;
+      for (const q of [a, b, c]) { acc[q] += nx; acc[q + 1] += ny; acc[q + 2] += nz; }
+    }
+    if (nor) { vol = 0; for (let i = 0; i < acc.length; i++) vol += acc[i] * nor[i]; } /* open sheets, like a piece of ground, have no inside: their given normals say which way is out */
+    const s = vol < 0 ? -1 : 1;
+    if (s < 0) for (let i = 0; i < idx.length; i += 3) { const q = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = q; }
+    if (!nor) { nor = []; for (let i = 0; i < acc.length; i += 3) { const l = Math.hypot(acc[i], acc[i + 1], acc[i + 2]) || 1; nor.push(acc[i] * s / l, acc[i + 1] * s / l, acc[i + 2] * s / l); } }
+    return { pos: new Float32Array(pos), nor: new Float32Array(nor), idx: new Uint16Array(idx) };
+  }
+  function grid(rows, cols, f, wrap) {
+    const pos = [], idx = [];
+    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) pos.push(...f(i, j));
+    for (let i = 0; i + 1 < rows; i++) for (let j = 0; j < (wrap ? cols : cols - 1); j++) {
+      const a = i * cols + j, b = i * cols + (j + 1) % cols, c = a + cols, d = b + cols;
+      idx.push(a, b, c, b, d, c);
+    }
+    return [pos, idx];
+  }
+  function spline(pts, n) {
+    const out = [], at = i => pts[Math.max(0, Math.min(pts.length - 1, i))];
+    for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < n; k++) {
+      const t = k / n, a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
+      out.push(b.map((_, q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t)));
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+  let lite = false; /* true while making the lighter shape that scenery uses */
+  function lathe(profile, o = {}) {
+    if (lite && profile.length > 11) profile = profile.filter((q, i) => i % 2 === 0 || i === profile.length - 1);
+    const p = (o.smooth === false ? profile : spline(profile, lite ? 2 : o.n || 4)).map(q => [Math.max(0, q[0]), q[1]]), full = o.seg || 28, seg = lite ? Math.max(8, Math.round(full * 0.55)) : full;
+    return finish(...grid(p.length, seg, (i, j) => { const a = j / seg * TAU; return [p[i][0] * Math.sin(a), p[i][1], p[i][0] * Math.cos(a)]; }, true));
+  }
+  function rbox(w, h, d, r) {
+    const half = [w / 2, h / 2, d / 2], pos = [], nor = [], idx = [], K = lite ? 1 : 2;
+    r = Math.min(r, ...half);
+    const line = a => { const o = []; for (let i = 0; i <= K; i++) o.push(-half[a] + r * (1 - Math.cos(i / K * Math.PI / 2)) * 0.999); for (let i = K; i >= 0; i--) o.push(-o[i]); return o; };
+    for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) {
+      const u = (ax + 1) % 3, v = (ax + 2) % 3, U = line(u), V = line(v), base = pos.length / 3;
+      for (const b of V) for (const a of U) {
+        const p = []; p[ax] = s * half[ax]; p[u] = a; p[v] = b;
+        const inn = p.map((q, i) => Math.max(-(half[i] - r), Math.min(half[i] - r, q))), n = p.map((q, i) => q - inn[i]), l = Math.hypot(...n) || 1;
+        pos.push(...inn.map((q, i) => q + n[i] / l * r)); nor.push(...n.map(q => q / l));
+      }
+      const c = U.length;
+      for (let i = 0; i + 1 < V.length; i++) for (let j = 0; j + 1 < c; j++) { const a = base + i * c + j, b = a + 1, e = a + c, f = e + 1; if (s > 0) idx.push(a, b, f, a, f, e); else idx.push(a, f, b, a, e, f); }
+    }
+    return finish(pos, idx, nor);
+  }
+  /* a tube along points; radius may vary along it */
+  function tube(pts, rad, seg = 10) {
+    const n = pts.length, up = [0, 0, 1], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return a.map(q => q / l); };
+    let side = null;
+    const rows = pts.map((p, i) => {
+      const d = unit(pts[Math.min(n - 1, i + 1)].map((q, k) => q - pts[Math.max(0, i - 1)][k]));
+      let s = side ? side.map((q, k) => q - d[k] * (side[0] * d[0] + side[1] * d[1] + side[2] * d[2])) : cross(d, Math.abs(d[2]) > 0.9 ? [0, 1, 0] : up);
+      side = s = unit(s); const v = cross(d, s), r = typeof rad === 'function' ? rad(i / (n - 1)) : rad;
+      return { p, s, v, r };
+    });
+    const ends = [{ ...rows[0], r: 0 }, ...rows, { ...rows[n - 1], r: 0 }];
+    return finish(...grid(ends.length, seg, (i, j) => { const q = ends[i], a = j / seg * TAU, c = Math.cos(a) * q.r, e = Math.sin(a) * q.r; return [0, 1, 2].map(k => q.p[k] + q.s[k] * c + q.v[k] * e); }, true));
+  }
+  const arc = (R, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [Math.cos(a) * R, Math.sin(a) * R, 0]; });
+  function ring(R, r, seg = 32) { if (lite) seg = 18; return finish(...grid(seg, 10, (i, j) => { const a = i / seg * TAU, b = j / 10 * TAU, q = R + Math.cos(b) * r; return [Math.cos(a) * q, Math.sin(b) * r, Math.sin(a) * q]; }, true).map((q, k) => { if (k) for (let j = 0; j < 10; j++) { const a = (seg - 1) * 10 + j, b = (seg - 1) * 10 + (j + 1) % 10; q.push(a, b, j, b, (j + 1) % 10, j); } return q; })); }
+  /* a cushion shape from an outline: stars, hearts, leaves */
+  function puffy(outline, depth, power = 0.5) {
+    if (lite) { const step = outline.length % 5 ? 4 : 5; outline = outline.filter((q, i) => i % step === 0); }
+    const n = outline.length, R = lite ? 2 : 6;
+    const cx = outline.reduce((s, p) => s + p[0], 0) / n, cy = outline.reduce((s, p) => s + p[1], 0) / n;
+    return finish(...grid(R * 2 + 1, n, (i, j) => { const k = i / R - 1, q = Math.sin((1 - Math.abs(k)) * Math.PI / 2), z = Math.sign(k) * depth * Math.pow(Math.max(0, 1 - q * q), power); return [cx + (outline[j][0] - cx) * q, cy + (outline[j][1] - cy) * q, z]; }, true));
+  }
+  const loop = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * TAU));
+  const starLine = (inner, pts = 5) => loop(pts * 10, a => { const k = Math.pow(Math.cos(a * pts) * 0.5 + 0.5, 1.3), r = inner + (1 - inner) * k; return [Math.sin(a) * r, Math.cos(a) * r]; });
+  const heartLine = loop(44, a => [Math.pow(Math.sin(a), 3), (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16]);
+  const leafLine = loop(32, a => { const y = 0.5 - Math.cos(a) * 0.5, s = Math.sin(a); return [Math.sign(s) * 0.36 * Math.pow(Math.abs(s), 1.1) * (1.25 - y * 0.6), y]; });
+  const triLine = loop(42, a => { const r = 0.7 + 0.3 * Math.pow(Math.cos(a * 1.5), 2) * 0.75; return [Math.sin(a) * r, Math.cos(a) * r]; });
+
+  const BODY = {
+    flan: [[0, 0], [0.25, 0], [0.335, 0.05], [0.325, 0.17], [0.285, 0.36], [0.245, 0.5], [0.17, 0.565], [0, 0.575]],
+    pip: [[0, 0], [0.2, 0.005], [0.325, 0.09], [0.345, 0.2], [0.27, 0.38], [0.16, 0.53], [0.07, 0.62], [0, 0.645]],
+    mochi: [[0, 0], [0.19, 0.01], [0.32, 0.12], [0.35, 0.26], [0.305, 0.42], [0.18, 0.54], [0, 0.575]],
+    nimbus: [[0, 0], [0.2, 0.01], [0.3, 0.1], [0.33, 0.25], [0.28, 0.4], [0.15, 0.5], [0, 0.53]]
+  };
+  const RECIPE = {
+    ball: () => { const p = []; for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI; p.push([Math.sin(a), -Math.cos(a)]); } return lathe(p, { smooth: false, seg: 20 }); },
+    dot: () => { const p = [], n = lite ? 5 : 7; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI; p.push([Math.sin(a), -Math.cos(a)]); } return lathe(p, { smooth: false, seg: 12 }); },
+    disc: () => lathe([[0, 0], [0.96, 0], [1, 0.25], [1, 0.75], [0.96, 1], [0, 1]], { smooth: false, seg: 32 }),
+    post: () => lathe([[0, 0], [0.9, 0], [1, 0.03], [1, 0.97], [0.9, 1], [0, 1]], { smooth: false, seg: 16 }),
+    cone: () => lathe([[0, 0], [0.92, 0], [1, 0.07], [0.5, 0.55], [0.09, 0.96], [0, 1]], { seg: 20 }),
+    drop: () => lathe([[0, 0], [0.62, 0.08], [1, 0.42], [0.72, 0.8], [0.25, 1.25], [0, 1.6]], { seg: 16 }),
+    pill: () => { const p = []; for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push([Math.sin(a) * 0.5, -0.5 - Math.cos(a) * 0.5]); } for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push([Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5]); } return lathe(p, { smooth: false, seg: 14 }); },
+    star: () => puffy(starLine(0.52), 0.3), heart: () => puffy(heartLine, 0.42), leaf: () => puffy(leafLine, 0.09), calyx: () => puffy(starLine(0.28), 0.12), triangle: () => puffy(triLine, 0.34, 0.32),
+    crescent: () => tube(arc(1, 0.75, TAU - 0.75, 26), t => 0.02 + 0.42 * Math.pow(Math.sin(t * Math.PI), 0.8), 12),
+    smile: () => tube(arc(1, Math.PI + 0.35, TAU - 0.35, 10), 0.23, 8), lid: () => tube(arc(1, 0.2, Math.PI - 0.2, 10), 0.24, 8), handle: () => tube(arc(1, -1.9, 1.9, 14), 0.24, 8), ring: () => ring(1, 0.12), thin: () => ring(1, 0.055), scarf: () => ring(1, 0.17),
+    plate: () => lathe([[0, 0], [0.55, 0], [0.62, 0.03], [0.98, 0.14], [1, 0.17], [0.97, 0.19], [0.66, 0.09], [0.55, 0.07], [0, 0.07]], { n: 3, seg: 36 }),
+    bowl: () => lathe([[0, 0], [0.42, 0], [0.5, 0.05], [0.85, 0.33], [1, 0.72], [0.98, 0.77], [0.93, 0.74], [0.78, 0.4], [0.4, 0.14], [0, 0.12]], { n: 3, seg: 32 }),
+    pot: () => lathe([[0, 0], [0.8, 0], [0.94, 0.06], [1, 0.2], [1, 0.86], [1.08, 0.93], [1.08, 0.99], [1, 1.02], [0.91, 0.98], [0.9, 0.2], [0.8, 0.12], [0, 0.12]], { smooth: false, seg: 36 }),
+    pan: () => lathe([[0, 0], [0.76, 0], [0.86, 0.05], [1, 0.3], [0.97, 0.33], [0.93, 0.31], [0.8, 0.1], [0, 0.09]], { smooth: false, seg: 32 }),
+    sack: () => lathe([[0, 0], [0.75, 0], [1, 0.2], [0.98, 0.6], [0.62, 0.98], [0.78, 1.16], [0.7, 1.18], [0, 1.02]], { seg: 24 }),
+    cap: () => lathe([[0, 0.05], [0.5, 0], [0.95, -0.04], [1, 0.1], [0.82, 0.5], [0.45, 0.76], [0, 0.84]], { seg: 28 }),
+    tomato: () => lathe([[0, 0.06], [0.45, 0], [0.95, 0.3], [1, 0.72], [0.72, 1.2], [0.3, 1.3], [0, 1.18]], { seg: 28 }),
+    berry: () => lathe([[0, 0], [0.32, 0.1], [0.82, 0.72], [0.92, 1.15], [0.62, 1.42], [0, 1.4]], { seg: 24 }),
+    caramel: () => lathe([[0, 0.4], [0.22, 0.42], [0.285, 0.43], [0.29, 0.47], [0.255, 0.56], [0.18, 0.615], [0, 0.63]], { seg: 32 }),
+    stalk: () => tube(spline([[0, 0, 0], [0.01, 0.4, 0], [0.12, 0.8, 0], [0.3, 1, 0]], 5), t => 0.17 - t * 0.05, 8),
+    hose: () => tube(spline([[0, 0, 0], [0.5, 0.1, 0], [0.75, -0.4, 0], [0.7, -1, 0]], 5), 0.12, 8)
+  };
+  const cache = new Map();
+  function mesh(name) {
+    if (name.endsWith('~')) { const had = cache.get(name), base = name.slice(0, -1); if (had) return had; if (cache.has(base) && cache.get(base).own) return mesh(base); const kept = cache.get(base); cache.delete(base); lite = true; let m; try { m = mesh(base); } finally { lite = false; cache.delete(base); if (kept) cache.set(base, kept); } m.name = name; cache.set(name, m); return m; }
+    let m = cache.get(name);
+    if (!m) {
+      const [kind, arg] = name.split(':');
+      m = kind === 'box' ? rbox(...arg.split(',').map(Number)) : kind === 'body' ? lathe(BODY[arg], { seg: 32 }) : RECIPE[kind]();
+      m.name = name; cache.set(name, m);
+    }
+    return m;
+  }
+  const box = (w, h, d, r) => 'box:' + [w, h, d, r].join();
+  function profileAt(id, y) { /* radius and slope of a body at a height */
+    const p = BODY[id].p || (BODY[id].p = spline(BODY[id], 4)); let r = 0, s = 0;
+    for (let i = 1; i < p.length; i++) if (p[i - 1][1] <= y && p[i][1] >= y && p[i][1] - p[i - 1][1] > 1e-5) { const k = (y - p[i - 1][1]) / (p[i][1] - p[i - 1][1]); r = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k; s = Math.atan2(p[i - 1][0] - p[i][0], p[i][1] - p[i - 1][1]); }
+    return [r, s];
+  }
+
+  /* ---------- materials ---------- */
+  const LAYER = { smooth: 0, planks: 1, wood: 2, ceramic: 3, metal: 4, cloth: 5, stone: 6, moss: 7, ice: 8, skin: 9, bark: 10, soil: 11, shingle: 12, brick: 13, snow: 14, foliage: 15, waves: 16 };
+  const KIND = { solid: 0, water: 1, glow: 2, cloud: 3, portal: 4, land: 5, grass: 6, weather: 7 };
+  const lin = v => (v /= 255) <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  const paints = new Map();
+  /* rough, metal, coat (clearcoat), layer + scale (texture), soft (light bleeding through), glow */
+  function paint(hex, o) {
+    const key = o ? hex + JSON.stringify(o) : hex;
+    let m = paints.get(key);
+    if (!m) {
+      const n = parseInt(hex.slice(1), 16); o = o || {};
+      m = Float32Array.of(lin(n >> 16), lin(n >> 8 & 255), lin(n & 255), o.glow || 0, o.rough === undefined ? 0.5 : o.rough, o.metal || 0, o.coat || 0, LAYER[o.layer || 'smooth'], o.scale || 1, o.soft || 0, KIND[o.kind || 'solid'], o.seed || 0);
+      paints.set(key, m);
+    }
+    return m;
+  }
+  const vinyl = hex => paint(hex, { rough: 0.42, coat: 1, soft: 0.45 });         // chefs: glossy toy paint
+  const enamel = hex => paint(hex, { rough: 0.38, coat: 1 });                    // pots, cupboards
+  const food = hex => paint(hex, { rough: 0.5, coat: 0.55, soft: 0.35, layer: 'skin', scale: 2.2 });
+  const matte = hex => paint(hex, { rough: 0.75, soft: 0.25, layer: 'skin', scale: 2 });
+  const metal = hex => paint(hex, { rough: 0.32, metal: 1, layer: 'metal', scale: 1.6 });
+  const cloth = hex => paint(hex, { rough: 0.9, soft: 0.2, layer: 'cloth', scale: 2.4 });
+  const glow = (hex, g) => paint(hex, { rough: 0.6, glow: g, kind: 'glow' });
+  const INK = paint('#1c1226', { rough: 0.25, coat: 1 }), WHITE = paint('#ffffff', { rough: 0.3, coat: 1, glow: 0.35 }), BLUSH = paint('#ff7f9c', { rough: 0.8, soft: 0.5 });
+  const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+
+  /* ---------- a list of parts, grouped by mesh, with last frame's matrices ---------- */
+  class Parts {
+    constructor() { this.batches = new Map(); this.stack = [ident()]; this.top = 0; this.tmp = ident(); this.out = ident(); this.past = new Map(); this.obj = null; this.frame = 0; this.count = 0; }
+    clear() {
+      for (const b of this.batches.values()) b.n = 0;
+      this.top = 0; this.obj = null; this.count = 0; this.frame++;
+      if (this.frame % 240 === 0) for (const [k, v] of this.past) if (v.frame < this.frame - 2) this.past.delete(k);
+    }
+    /* parts added after this belong to one moving thing; `still` forgets its motion (teleports) */
+    object(key, still) {
+      let o = this.past.get(key);
+      if (!o) this.past.set(key, o = { m: new Float32Array(12 * 8), n: 0, i: 0, frame: -9 });
+      o.valid = !still && o.frame === this.frame - 1 ? o.n : 0; o.i = 0; o.n = 0; o.frame = this.frame; this.obj = o;
+    }
+    push(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+      trs(this.tmp, x, y, z, rx, ry, rz, sx, sy, sz);
+      const next = this.stack[this.top + 1] || (this.stack[this.top + 1] = ident());
+      mul(this.stack[this.top], this.tmp, next); this.top++;
+      return this;
+    }
+    pop() { this.top--; return this; }
+    add(name, mat, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) {
+      let b = this.batches.get(name);
+      if (!b) this.batches.set(name, b = { name, n: 0, data: new Float32Array(STRIDE * 8) });
+      if ((b.n + 1) * STRIDE > b.data.length) { const d = new Float32Array(b.data.length * 2); d.set(b.data); b.data = d; }
+      const m = mul(this.stack[this.top], trs(this.tmp, x, y, z, rx, ry, rz, sx, sy, sz), this.out), d = b.data, at = b.n * STRIDE, o = this.obj;
+      d.set(m, at); d.set(m, at + 12);
+      if (o) {
+        const k = o.i * 12;
+        if (k + 12 > o.m.length) { const q = new Float32Array(o.m.length * 2); q.set(o.m); o.m = q; }
+        if (o.i < o.valid) for (let i = 0; i < 12; i++) d[at + 12 + i] = o.m[k + i];
+        o.m.set(m, k); o.i++; o.n = o.i;
+      }
+      d.set(mat, at + 24); b.n++; this.count++;
+      return this;
+    }
+  }
+
+  /* ---------- faces ---------- */
+  function face(b, y, z, s, o = {}) {
+    b.push(0, y, z, o.tilt || 0);
+    for (const k of [-1, 1]) {
+      if (o.sleepy) b.add('lid', INK, k * s * 0.42, 0, 0.004, s * 0.13, s * 0.13, s * 0.13, 0, 0, Math.PI);
+      else b.add('dot', INK, k * s * 0.42, 0, 0, s * 0.14, s * 0.19, s * 0.09).add('dot', WHITE, k * s * 0.42 + s * 0.045, s * 0.07, s * 0.07, s * 0.05);
+      b.add('dot', BLUSH, k * s * 0.76, -s * 0.24, -s * 0.05 - (o.curve || 0), s * 0.17, s * 0.1, s * 0.05);
+    }
+    b.add('smile', INK, 0, -s * 0.12, 0.002, s * 0.15).pop();
+  }
+
+  /* ---------- ingredients. Origin: the middle of the underside ---------- */
+  const raw = {
+    leaf(b) { b.add('ball', food('#a6e69a'), 0, 0.17, 0, 0.17, 0.165, 0.17); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.5; b.add('ball', food(i % 2 ? '#5fb56a' : '#7fd07f'), Math.sin(a) * 0.13, 0.13, Math.cos(a) * 0.1 - 0.03, 0.12, 0.13, 0.05, -0.35, a); } face(b, 0.19, 0.165, 0.15); },
+    tomato(b) { b.add('tomato', food('#f0402f'), 0, 0, 0, 0.21, 0.23, 0.21).add('calyx', food('#4fa75a'), 0, 0.29, 0, 0.13, 0.13, 0.13, -Math.PI / 2).add('stalk', food('#4fa75a'), 0, 0.28, 0, 0.09); face(b, 0.15, 0.2, 0.17); },
+    pumpkin(b) { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; b.add('ball', food(i % 2 ? '#f28a25' : '#ff9d3a'), Math.sin(a) * 0.11, 0.16, Math.cos(a) * 0.11, 0.115, 0.155, 0.115); } b.add('stalk', food('#3f7f45'), 0, 0.28, 0, 0.13); face(b, 0.17, 0.222, 0.16); },
+    mushroom(b) { b.add('ball', food('#fff0dc'), 0, 0.12, 0, 0.115, 0.14, 0.115).add('cap', food('#a873d6'), 0, 0.19, 0, 0.25, 0.22, 0.25); for (const [a, h, r] of [[0.4, 0.24, 0.05], [-0.7, 0.25, 0.04], [1.7, 0.25, 0.045], [3, 0.24, 0.05], [-2, 0.26, 0.04]]) b.add('dot', food('#f8ecff'), Math.sin(a) * 0.215, h + 0.03, Math.cos(a) * 0.215, r, r * 0.8, r); b.add('dot', food('#f8ecff'), 0.02, 0.365, 0.02, 0.055, 0.02, 0.055); face(b, 0.12, 0.108, 0.11); },
+    rice(b) { b.add('sack', cloth('#e9d2ad'), 0, 0, 0, 0.2, 0.26, 0.17).add('ball', matte('#ffffff'), 0, 0.295, 0, 0.13, 0.05, 0.11).add('scarf', cloth('#d9544a'), 0, 0.255, 0, 0.128, 0.15, 0.11); face(b, 0.13, 0.172, 0.16); },
+    nori(b) { b.push(0, 0.02, -0.02, -0.28); b.add(box(0.34, 0.34, 0.035, 0.015), paint('#23594a', { rough: 0.6, layer: 'cloth', scale: 1.6 }), 0, 0.17, 0).add(box(0.34, 0.34, 0.035, 0.015), paint('#1d4a3e', { rough: 0.6, layer: 'cloth', scale: 1.6 }), 0.03, 0.165, -0.045); face(b, 0.19, 0.02, 0.17); b.pop(); },
+    fish(b) { b.add('ball', food('#5cb6ea'), -0.02, 0.15, 0, 0.23, 0.145, 0.13).add('ball', food('#d8f3ff'), -0.03, 0.115, 0.022, 0.18, 0.1, 0.118).add('heart', food('#3f8fc9'), 0.25, 0.16, 0, 0.12, 0.13, 0.1, 0, 0, Math.PI / 2).add('leaf', food('#3f8fc9'), 0, 0.26, 0, 0.13, 0.13, 0.4, 0, 0, -0.5); face(b, 0.17, 0.125, 0.15); },
+    tortilla(b) { b.add('disc', matte('#f0c56c'), 0.01, 0, 0, 0.24, 0.045, 0.22).add('disc', matte('#fbdc8f'), 0, 0.045, 0.01, 0.24, 0.045, 0.22); for (const [x, z] of [[-0.14, -0.1], [0.13, -0.12], [0.17, 0.08], [-0.17, 0.09]]) b.add('dot', matte('#cf9140'), x, 0.088, z, 0.03, 0.008, 0.024); face(b, 0.094, 0.02, 0.18, { tilt: -1.35 }); },
+    batter(b) { b.add('bowl', enamel('#5cc4bd'), 0, 0, 0, 0.25, 0.26, 0.25).add('disc', paint('#fff0b0', { rough: 0.25, coat: 1, soft: 0.5 }), 0, 0.14, 0, 0.215, 0.025, 0.215).add('pill', matte('#d99b62'), 0.12, 0.25, -0.06, 0.045, 0.13, 0.045, -0.3, 0, -0.5); face(b, 0.105, 0.215, 0.16, { tilt: 0.35 }); },
+    berry(b) { b.add('berry', food('#ff3f6a'), 0, 0, 0, 0.205, 0.2, 0.19).add('calyx', food('#58b35c'), 0, 0.285, 0, 0.16, 0.16, 0.16, -Math.PI / 2).add('stalk', food('#58b35c'), 0, 0.27, 0, 0.09); for (let i = 0; i < 12; i++) { const a = i * 2.4 + 0.9, y = 0.09 + (i % 4) * 0.05; if (Math.cos(a) > 0.55 && y > 0.1 && y < 0.22) continue; const r = 0.09 + y * 0.42; b.add('dot', matte('#ffe08a'), Math.sin(a) * r, y, Math.cos(a) * r * 0.93, 0.01, 0.016, 0.01); } face(b, 0.17, 0.168, 0.14); }
+  };
+  const CUT = { leaf: ['#6fc873', '#b6ecaa'], tomato: ['#f0402f', '#ff8a78'], pumpkin: ['#ff9d3a', '#ffc27a'], mushroom: ['#b98bdc', '#fff0dc'], fish: ['#ff9079', '#ffcdbb'], berry: ['#ff3f6a', '#ffa0b6'] };
+  const BITS = [[-0.13, 0.02, -0.4], [0.12, -0.05, 0.5], [0.01, 0.1, 0.1], [-0.03, -0.11, 0.9], [0.14, 0.1, -0.3]];
+  function chopped(b, type) {
+    const [c, d] = CUT[type];
+    BITS.forEach(([x, z, r], i) => {
+      b.push(x, 0, z, 0, r);
+      if (type === 'leaf') b.add('leaf', food(i % 2 ? c : d), 0, 0.03 + (i % 3) * 0.02, 0.09, 0.19, 0.19, 0.3, -1.45);
+      else if (type === 'mushroom') b.add('cap', food(c), 0, 0.06, 0, 0.09, 0.09, 0.035).add(box(0.05, 0.09, 0.045, 0.015), food(d), 0, 0.045, 0);
+      else b.add(box(0.15, 0.09, 0.11, 0.03), food(c), 0, 0.05, 0).add(box(0.12, 0.02, 0.085, 0.008), food(d), 0, 0.096, 0);
+      b.pop();
+    });
+  }
+  const pancake = (b, y, k, i) => b.add('disc', matte(i % 2 ? '#e09a45' : '#f0ab55'), 0, y, 0, 0.235 * k, 0.062, 0.235 * k).add('disc', matte('#ffd28a'), 0, y + 0.057, 0, 0.19 * k, 0.012, 0.19 * k);
+  const cooked = {
+    fish(b) { b.add(box(0.4, 0.11, 0.23, 0.045), food('#e58540'), 0, 0.055, 0); for (const x of [-0.11, 0, 0.11]) b.add('pill', matte('#6e3318'), x, 0.108, 0, 0.018, 0.09, 0.012, Math.PI / 2, 0.35); },
+    mushroom(b) { for (const [x, z, r] of [[-0.1, 0.03, 0.3], [0.1, 0, -0.4], [0, -0.09, 1.2], [0.02, 0.1, 0.1]]) { b.push(x, 0.02, z, -1.1, r); b.add('cap', food('#96602f'), 0, 0.05, 0, 0.105, 0.105, 0.04).add(box(0.05, 0.1, 0.045, 0.015), food('#d8a565'), 0, 0.02, 0).pop(); } },
+    batter(b) { pancake(b, 0, 1, 0); pancake(b, 0.06, 0.96, 1); },
+    rice(b) { b.add('ball', matte('#ffffff'), 0, 0.06, 0, 0.2, 0.13, 0.18); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.05 + (i % 4) * 0.045; b.add('dot', matte('#fbfbff'), Math.sin(a) * r, 0.17 - r * r * 2.6, Math.cos(a) * r * 0.9, 0.032, 0.018, 0.017, 0, a * 2); } }
+  };
+  function ingredient(b, it) { if (it.cooked && cooked[it.type]) cooked[it.type](b); else if (it.chopped) chopped(b, it.type); else raw[it.type](b); }
+
+  /* ---------- plates and dishes ---------- */
+  const has = (p, q) => p.includes(q), china = paint('#fbfaff', { rough: 0.3, coat: 1, soft: 0.2 });
+  function heap(b, list, y) { list.forEach(([c, d], i) => { for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + i * 0.6, r = 0.12 - i * 0.03; b.add('ball', food(k % 2 ? c : d), Math.sin(a) * r, y + i * 0.055 + (k % 2) * 0.02, Math.cos(a) * r, 0.075, 0.045, 0.06, 0.3, a); } }); }
+  function dish(b, p) {
+    const soup = p.find(q => q.startsWith('soup:'));
+    if (soup) {
+      const c = soup === 'soup:pumpkin' ? '#ff9f35' : soup === 'soup:stew' ? '#b26a35' : '#c9a3dc';
+      b.add('bowl', enamel('#fff3e0'), 0, 0.02, 0, 0.27, 0.27, 0.27).add('disc', paint(c, { rough: 0.2, coat: 1, soft: 0.6 }), 0, 0.165, 0, 0.235, 0.025, 0.235);
+      if (soup === 'soup:pumpkin') b.add('star', food('#fff3c9'), 0, 0.2, 0, 0.085, 0.085, 0.07, -Math.PI / 2);
+      else for (const [x, z, r] of [[-0.08, 0.03, 0.4], [0.08, -0.03, -0.6], [0.02, 0.1, 1.4]]) b.push(x, 0.185, z, -1.3, r).add('cap', food(soup === 'soup:stew' && r > 1 ? '#ff9d3a' : '#fff0dc'), 0, 0, 0, 0.065, 0.065, 0.03).pop();
+      face(b, 0.12, 0.232, 0.15, { tilt: 0.3 });
+    } else if (has(p, 'tortilla')) {
+      const fill = [['leaf:chop', '#7fd07f'], ['fish:fry', '#e58540'], ['mushroom:fry', '#96602f'], ['tomato:chop', '#f0402f']].filter(f => has(p, f[0]));
+      b.push(0, 0.07, 0, -0.25);
+      fill.forEach((f, i) => { for (let k = -2; k < 3; k++) b.add('ball', food(f[1]), k * 0.085 + (i % 2) * 0.03, 0.2 - Math.abs(k) * 0.05 + i * 0.012, (i - (fill.length - 1) / 2) * 0.055, 0.062, 0.05, 0.05); });
+      for (const s of [-1, 1]) b.add('ball', matte(s > 0 ? '#f8d583' : '#e9bd63'), 0, 0.02, s * 0.075, 0.255, 0.215, 0.028, s * 0.14);
+      face(b, 0.1, 0.118, 0.17); b.pop();
+    } else if (has(p, 'batter:fry')) {
+      b.push(0, 0.045, 0); for (let i = 0; i < 3; i++) pancake(b, i * 0.062, 1 - i * 0.05, i);
+      b.add('disc', paint('#b5651d', { rough: 0.12, coat: 1, soft: 0.7 }), 0.02, 0.188, 0.02, 0.13, 0.014, 0.12);
+      if (has(p, 'berry:chop')) for (const [x, z] of [[-0.08, 0.02], [0.06, 0.07], [0.05, -0.06]]) b.add('berry', food('#ff3f6a'), x, 0.195, z, 0.055, 0.05, 0.055); else b.add(box(0.1, 0.045, 0.1, 0.015), food('#ffe9a0'), 0, 0.22, 0, 1, 1, 1, 0, 0.5);
+      b.pop();
+    } else if (has(p, 'rice:boil')) {
+      b.push(0, 0.2, 0, -0.22); b.add('triangle', matte('#ffffff'), 0, 0, 0, 0.225, 0.225, 0.3);
+      if (has(p, 'nori')) b.add(box(0.17, 0.13, 0.225, 0.015), paint('#1d4a3e', { rough: 0.6, layer: 'cloth', scale: 1.6 }), 0, -0.115, 0);
+      if (has(p, 'fish:fry')) b.push(0, 0.2, 0, 0, 0, 0, 0.55).pop(), b.add(box(0.2, 0.06, 0.13, 0.025), food('#e58540'), 0, 0.21, 0);
+      face(b, 0.03, 0.095, 0.13); b.pop();
+    } else heap(b, p.map(q => ({ leaf: ['#6fc873', '#a6e69a'], tomato: ['#f0402f', '#ff7a66'], fish: ['#e58540', '#ffb87f'], mushroom: ['#96602f', '#d8a565'], berry: ['#ff3f6a', '#ffa0b6'], nori: ['#23594a', '#3a7a66'] })[q.split(':')[0]] || ['#dddddd', '#ffffff']), 0.07);
+  }
+  function plate(b, parts, dirty) {
+    b.add('plate', dirty ? paint('#e6dfe0', { rough: 0.6, coat: 0.3 }) : china, 0, 0, 0, 0.33, 0.36, 0.33).add('thin', enamel('#8fa5ef'), 0, 0.058, 0, 0.305, 0.12, 0.305);
+    if (dirty) for (const [x, z, r] of [[-0.09, 0.03, 0.07], [0.08, 0.07, 0.085], [0.06, -0.09, 0.05]]) b.add('dot', matte('#8a5a36'), x, 0.03, z, r, 0.02, r * 0.7);
+    else if (parts && parts.length) dish(b, parts);
+  }
+
+  /* ---------- cookware ---------- */
+  const potColor = it => it.state === 'burnt' ? '#1d1418' : it.contents[0] === 'rice' ? '#fbfcff' : it.contents.includes('mushroom') ? (it.contents.includes('pumpkin') ? '#b26a35' : '#c9a3dc') : '#ff9f35';
+  function pot(b, it, t) {
+    b.add('pot', enamel('#4f68dc'), 0, 0, 0, 0.27, 0.3, 0.27);
+    for (const s of [-1, 1]) b.add('handle', metal('#ffcf5c'), s * 0.3, 0.2, 0, 0.06, 0.07, 0.07, 0, 0, s > 0 ? 0 : Math.PI);
+    if (it.contents.length) {
+      b.add('disc', paint(potColor(it), { rough: it.state === 'burnt' ? 0.9 : 0.2, coat: it.state === 'burnt' ? 0 : 1, soft: 0.6 }), 0, 0.2, 0, 0.245, 0.03, 0.245);
+      if (it.hot) for (let i = 0; i < 5; i++) { const q = (t * 1.3 + i * 0.37) % 1, s = Math.sin(q * Math.PI) * 0.04; b.add('dot', paint(potColor(it), { rough: 0.15, coat: 1, soft: 0.8 }), Math.sin(i * 2.4) * 0.15, 0.232, Math.cos(i * 3.1) * 0.13, s, s, s); }
+    } else b.add('disc', paint('#2f3f96', { rough: 0.5 }), 0, 0.04, 0, 0.24, 0.02, 0.24);
+    face(b, 0.15, 0.27, 0.17, { sleepy: !it.hot && it.state !== 'burnt' });
+  }
+  function pan(b, it) {
+    b.add('pan', enamel('#e0607b'), 0, 0, 0, 0.29, 0.3, 0.29).add('disc', paint('#33222d', { rough: 0.35, metal: 0.6, layer: 'metal' }), 0, 0.025, 0, 0.225, 0.008, 0.225);
+    b.add('pill', paint('#c98a55', { rough: 0.5, coat: 0.6, layer: 'wood' }), 0.33, 0.1, 0.17, 0.065, 0.1, 0.05, 0, -0.48, Math.PI / 2 + 0.1);
+    if (!it.contents.length) return;
+    b.push(0, 0.035, 0, 0, 0, 0, 0.85);
+    if (it.state === 'burnt') b.add('ball', paint('#17100f', { rough: 0.95, layer: 'stone' }), 0, 0.04, 0, 0.19, 0.06, 0.16);
+    else if (it.state === 'done') cooked[it.contents[0]](b);
+    else if (it.contents[0] === 'batter') b.add('disc', paint('#fff0b0', { rough: 0.3, coat: 1, soft: 0.5 }), 0, 0, 0, 0.22, 0.035, 0.22);
+    else chopped(b, it.contents[0]);
+    b.pop();
+  }
+  function extinguisher(b) {
+    b.add('pill', enamel('#f0413f'), 0, 0.19, 0, 0.23, 0.17, 0.23).add('post', metal('#ffcf5c'), 0, 0.34, 0, 0.05, 0.1, 0.05).add(box(0.18, 0.04, 0.06, 0.015), metal('#cfd6ea'), 0.03, 0.44, 0).add('hose', paint('#2a2033', { rough: 0.5 }), 0.04, 0.4, 0, 0.19);
+    face(b, 0.2, 0.113, 0.13);
+  }
+  function item(b, it, t) {
+    if (it.kind === 'ing') ingredient(b, it);
+    else if (it.kind === 'plate') plate(b, it.parts);
+    else if (it.kind === 'dirty') for (let i = 0; i < Math.min(6, it.n); i++) b.push((i % 2) * 0.02, i * 0.055, 0, 0, i).call(plate, null, true).pop();
+    else if (it.kind === 'pot') pot(b, it, t); else if (it.kind === 'pan') pan(b, it); else extinguisher(b);
+  }
+  Parts.prototype.call = function (f, ...a) { f(this, ...a); return this; };
+  /* parts change when this changes, so motion history must not carry over */
+  const itemState = it => it.kind === 'ing' ? it.type + !!it.chopped + !!it.cooked : it.kind === 'plate' ? 'p' + it.parts : it.kind === 'dirty' ? 'd' + it.n : it.kind + (it.contents || '') + (it.state || '') + !!it.hot;
+
+  /* ---------- the four spirits ---------- */
+  const SKIN = { flan: ['#ffc94d', '#c06a24'], pip: ['#8fd873', '#4c9a55'], mochi: ['#ffb0ca', '#dd6a90'], nimbus: ['#a9ccff', '#6488d8'] };
+  /* stick something on the body at a height and an angle, following the surface */
+  function on(b, id, y, a, f, lift = 0) { const [r, s] = profileAt(id, y); b.push(Math.sin(a) * (r + lift), y, Math.cos(a) * (r + lift), 0, a).push(0, 0, 0, -s); f(b); b.pop().pop(); }
+  /* o: walk, moving, carry, work ('chop'|'wash'), t, scarf, cheer */
+  function chef(b, id, o) {
+    const [skin, dark] = SKIN[id], t = o.t || 0, w = o.walk || 0, mv = o.moving ? 1 : 0, step = Math.sin(w) * mv;
+    const hop = o.cheer ? Math.abs(Math.sin(t * 7)) * 0.1 : mv * Math.abs(Math.sin(w)) * 0.05;
+    const sq = 1 + (mv ? Math.sin(w * 2) * 0.05 : Math.sin(t * 2.6) * 0.018);
+    for (const s of [-1, 1]) b.add('ball', vinyl(dark), s * 0.12, 0.045 + Math.max(0, s * step) * 0.07 + (o.cheer ? hop * 0.8 : 0), 0.03 + s * step * 0.12, 0.085, 0.055, 0.115);
+    b.push(0, 0.07 + hop, 0, mv * 0.13 + (o.work ? 0.1 : 0), 0, step * 0.07, 1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+    const body = vinyl(skin);
+    if (id === 'nimbus') {
+      b.add('ball', body, 0, 0.25, 0.02, 0.3, 0.25, 0.27);
+      const puffs = [[0.24, 0.13, 0.02, 0.15], [-0.24, 0.13, 0.02, 0.15], [0.2, 0.36, -0.03, 0.17], [-0.19, 0.35, -0.02, 0.16], [0, 0.46, -0.03, 0.18], [0.11, 0.12, -0.17, 0.17], [-0.12, 0.14, -0.17, 0.17], [0.05, 0.33, -0.18, 0.18], [-0.13, 0.42, -0.12, 0.13], [0, 0.1, 0.12, 0.15]];
+      puffs.forEach(([x, y, z, r], i) => { const k = r * (1 + Math.sin(t * 2 + i) * 0.02); b.add('ball', body, x, y, z, k); });
+    } else b.add('body:' + id, body);
+    if (id === 'flan') {
+      const c = paint('#a34a14', { rough: 0.2, coat: 1, soft: 0.5 }); b.add('caramel', c);
+      for (const [a, l] of [[0.05, 0.05], [0.62, 0.08], [1.4, 0.05], [2.2, 0.09], [3.1, 0.06], [3.9, 0.09], [4.7, 0.05], [5.5, 0.09]]) on(b, id, 0.43 - l * 0.45, a, q => q.add('pill', c, 0, 0, 0, 0.085, l + 0.03, 0.05));
+    }
+    if (id === 'pip') {
+      const s = Math.sin(t * 3) * 0.12 + step * 0.15; b.push(0, 0.62, 0, -mv * 0.25 - (o.carry ? 1.1 : 0), 0, s); b.add('post', food('#4c9a55'), 0, 0, 0, 0.026, 0.13, 0.026);
+      b.add('leaf', food('#58b35c'), 0, 0.12, 0, 0.27, 0.27, 0.35, 0.2, 0.3, 1.15 + s).add('leaf', food('#7fd07f'), 0, 0.12, 0, 0.27, 0.27, 0.35, 0.2, -0.3, -1.15 + s).pop();
+    }
+    if (id === 'mochi') for (const s of [-1, 1]) { b.push(s * 0.13, 0.5, -0.02, -mv * 0.35 - (o.carry ? 1 : 0) + Math.sin(t * 2 + s) * 0.05, 0, -s * (0.24 + Math.abs(step) * 0.18)); b.add('ball', body, 0, 0.19, 0, 0.082, 0.235, 0.06).add('ball', vinyl('#ff7ea6'), 0, 0.19, 0.03, 0.045, 0.165, 0.038).pop(); }
+    if (id === 'mochi') b.add('ball', vinyl('#ffd9e6'), 0, 0.12, -0.33, 0.085);
+    /* face */
+    const lift = id === 'nimbus' ? -0.018 : 0;
+    for (const s of [-1, 1]) {
+      on(b, id, 0.33, s * 0.38, q => o.cheer ? q.add('lid', INK, 0, -0.01, 0.004, 0.045, 0.05, 0.045) : ((t + 0.4) % 3.7 < 0.12) ? q.add('pill', INK, 0, 0, 0, 0.018, 0.045, 0.018, 0, 0, Math.PI / 2) : q.add('ball', INK, 0, 0, 0, 0.05, 0.067, 0.028).add('dot', WHITE, 0.017, 0.026, 0.022, 0.017).add('dot', WHITE, -0.015, -0.024, 0.023, 0.008), lift);
+      on(b, id, 0.255, s * 0.72, q => q.add('dot', BLUSH, 0, 0, 0, 0.055, 0.034, 0.014), lift);
+    }
+    on(b, id, 0.255, 0, q => o.cheer || o.work ? q.add('ball', paint('#8e1f3c', { rough: 0.4, coat: 1 }), 0, -0.005, 0, 0.042, 0.046, 0.018).add('dot', vinyl('#ff7f9c'), 0, -0.025, 0.012, 0.026, 0.016, 0.01) : q.add('smile', INK, 0, 0.015, 0.002, 0.045), lift);
+    /* scarf in the player's colour */
+    if (o.scarf) { const r = profileAt(id, 0.13)[0]; b.add('scarf', cloth(o.scarf), 0, 0.135, 0, r - 0.005, 0.3, r - 0.005).add(box(0.1, 0.17, 0.035, 0.015), cloth(o.scarf), 0.17, 0.04, -r + 0.02, 1, 1, 1, 0.25 + mv * 0.5, -0.4, 0.15); }
+    /* hands */
+    const hand = vinyl(skin), k = 0.072;
+    if (o.carry) for (const s of [-1, 1]) b.add('ball', hand, s * 0.25, 0.6, 0.1, k);
+    else if (o.work) {
+      const c = Math.sin(t * 22) * 0.07;
+      b.add('ball', hand, -0.15, 0.5, 0.4, k).add('ball', hand, 0.16, 0.6 + c, 0.36, k);
+      if (o.work === 'chop') b.push(0.13, 0.61 + c, 0.43, 0.2).add(box(0.025, 0.09, 0.24, 0.01), metal('#e6ecfa'), 0, -0.02, 0.14).add(box(0.045, 0.05, 0.12, 0.02), enamel('#7a4a9c'), 0, 0, -0.02).pop();
+      else b.add(box(0.13, 0.06, 0.09, 0.025), paint('#ffd84f', { rough: 0.95, layer: 'stone', scale: 3 }), 0.14, 0.55 + c, 0.44);
+    } else if (o.cheer) for (const s of [-1, 1]) b.add('ball', hand, s * 0.36, 0.46 + Math.sin(t * 9 + s) * 0.04, 0.08, k);
+    else for (const s of [-1, 1]) b.add('ball', hand, s * 0.355, 0.17, 0.05 - s * step * 0.16, k);
+    b.pop();
+  }
+
+  /* ---------- kitchens ---------- */
+  const LOOK = { /* floor texture, counter texture, wall colour, surroundings */
+    treehouse: { floor: 'planks', top: 'wood', env: 'forest' }, pumpkin: { floor: 'planks', top: 'wood', env: 'farm' }, pond: { floor: 'moss', top: 'wood', env: 'pond' }, attic: { floor: 'planks', top: 'ceramic', env: 'toys' },
+    clouds: { floor: 'ceramic', top: 'ceramic', env: 'clouds' }, hollow: { floor: 'stone', top: 'stone', env: 'mushrooms' }, rink: { floor: 'ice', top: 'ceramic', env: 'snow' }, comet: { floor: 'ceramic', top: 'ceramic', env: 'rooftops' }
+  };
+  const seeded = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  function flame(b, t, s, i) { /* a small proud fire */
+    for (const [x, z, k, f] of [[-0.2, 0.05, 0.62, 1.3], [0.2, 0.03, 0.68, 2.1], [0, -0.05, 1, 0]]) {
+      const h = k * (1 + Math.sin(t * 11 + f * 5 + i) * 0.14), l = Math.sin(t * 8 + f + i) * 0.13;
+      b.add('drop', glow('#ff4a12', 3.2), x * s, 0, z * s, 0.2 * k * s, 0.42 * h * s, 0.17 * k * s, 0, 0, l).add('drop', glow('#ffc13a', 5), x * s, 0.01, (z + 0.07) * s, 0.12 * k * s, 0.26 * h * s, 0.12 * k * s, 0, 0, l);
+    }
+    for (const q of [-1, 1]) b.add('dot', INK, q * 0.07 * s, 0.17 * s, 0.17 * s, 0.03 * s, 0.045 * s, 0.02 * s);
+  }
+  function station(b, g, t, th, look) {
+    const { x, y: z } = t, open = !g.solid(g.tile(x, z + 1)), side = enamel(th.side), panel = enamel(mix(th.side, '#ffffff', 0.18)), top = paint(th.top, { rough: look.top === 'wood' ? 0.55 : 0.4, coat: look.top === 'wood' ? 0.35 : 0.7, layer: look.top, scale: 1, seed: x * 3 + z * 7 });
+    b.push(x + 0.5, 0, z + 0.5);
+    if (t.type === 'wall') {
+      const c = ['#ff8f7f', '#ffd35c', '#7ccfc4', '#a58be0'][(x + z) % 4], m = look.env === 'toys' ? enamel(c) : paint(mix(th.side, '#ffffff', 0.2), { rough: 0.85, layer: 'stone', seed: z });
+      b.add(box(0.98, 0.98, 0.98, 0.07), m, 0, 0.49, 0); if (look.env === 'toys') b.add('star', enamel('#fff8ea'), 0, 0.98, 0, 0.26, 0.26, 0.12, -Math.PI / 2).add('star', enamel('#fff8ea'), 0, 0.5, 0.48, 0.26, 0.26, 0.12);
+      b.pop(); return;
+    }
+    b.add(box(0.96, CH - 0.06, 0.9, 0.04), side, 0, (CH - 0.06) / 2, -0.01);
+    if (open && t.type !== 'stove') b.add(box(0.74, 0.3, 0.05, 0.02), panel, 0, 0.25, 0.43).add('dot', metal('#ffcf5c'), 0, 0.33, 0.475, 0.04);
+    if (t.type !== 'sink' && t.type !== 'crate' && t.type !== 'bin' && t.type !== 'belt') b.add(box(1, 0.09, 1, 0.03), top, 0, CH - 0.045, 0);
+    if (t.type === 'board') b.add(box(0.76, 0.05, 0.6, 0.022), paint('#e6a867', { rough: 0.6, coat: 0.25, layer: 'wood', scale: 1.3, seed: x + z }), 0, CH + 0.025, 0);
+    if (t.type === 'stove') { b.add(box(0.86, 0.035, 0.86, 0.015), paint('#2c2340', { rough: 0.25, coat: 1 }), 0, CH + 0.017, 0).add('ring', metal('#8f86a8'), 0, CH + 0.045, 0, 0.29, 0.25, 0.29); if (open) { b.add(box(0.8, 0.36, 0.05, 0.02), paint('#4a3b66', { rough: 0.3, coat: 1 }), 0, 0.24, 0.43).add(box(0.6, 0.18, 0.03, 0.01), glow('#ff8a3a', 0.9), 0, 0.2, 0.452); for (const q of [-0.22, 0, 0.22]) b.add('dot', metal('#ffcf5c'), q, 0.37, 0.46, 0.035); } }
+    if (t.type === 'sink') { b.add(box(0.44, 0.09, 1, 0.03), top, 0.28, CH - 0.045, 0).add(box(0.56, 0.09, 0.12, 0.03), top, -0.22, CH - 0.045, -0.44).add(box(0.56, 0.09, 0.12, 0.03), top, -0.22, CH - 0.045, 0.44).add(box(0.07, 0.09, 0.8, 0.03), top, -0.465, CH - 0.045, 0); b.add('post', metal('#dfe6f5'), -0.2, CH, -0.42, 0.035, 0.26, 0.035).add('pill', metal('#dfe6f5'), -0.2, CH + 0.25, -0.33, 0.06, 0.09, 0.06, Math.PI / 2); }
+    if (t.type === 'bin') { b.add(box(1, 0.09, 1, 0.03), top, 0, CH - 0.06, 0).add('disc', paint('#120a1c', { rough: 0.9 }), 0, CH - 0.015, 0, 0.32, 0.012, 0.32).add('ring', enamel('#8a72c4'), 0, CH, 0, 0.35, 0.55, 0.35); for (const s of [-1, 1]) b.add('ball', WHITE, s * 0.12, CH + 0.03, -0.12, 0.085, 0.1, 0.07).add('dot', INK, s * 0.11, CH + 0.05, -0.062, 0.042, 0.055, 0.03); }
+    if (t.type === 'hatch') { b.add(box(0.92, 0.03, 0.92, 0.012), enamel('#6a3fc0'), 0, CH + 0.012, 0); for (const q of [-1, 1]) b.add('post', metal('#ffcf5c'), q * 0.43, CH, -0.43, 0.025, 0.2, 0.025).add('star', glow('#ffd56a', 2.2), q * 0.43, CH + 0.25, -0.43, 0.075); }
+    if (t.type === 'return') b.add('disc', cloth('#8f7fd0'), 0, CH, 0, 0.4, 0.018, 0.4).add('thin', enamel('#ffffff'), 0, CH + 0.015, 0, 0.38, 0.2, 0.38);
+    if (t.type === 'crate') {
+      const w = paint('#b87843', { rough: 0.7, layer: 'wood', coat: 0.1, seed: x }), w2 = paint('#d39a5e', { rough: 0.7, layer: 'wood', coat: 0.1, seed: x + 3 });
+      b.add(box(0.9, 0.06, 0.9, 0.02), w, 0, CH - 0.05, 0); for (const s of [-1, 1]) b.add(box(0.94, 0.2, 0.07, 0.02), w2, 0, CH + 0.05, s * 0.44).add(box(0.07, 0.2, 0.9, 0.02), w, s * 0.44, CH + 0.05, 0);
+      const it = { type: t.crate }, big = t.crate === 'tortilla' || t.crate === 'nori' || t.crate === 'batter';
+      for (const [px, pz, r, k] of big ? [[-0.16, -0.14, 0.1, 0.8], [0.17, 0.1, -0.1, 0.85]] : [[-0.2, -0.18, 0.3, 0.8], [0.2, -0.18, -0.3, 0.8], [0, 0.16, 0, 0.95]]) b.push(px, CH - 0.01, pz, 0, r, 0, k).call(ingredient, it).pop();
+    }
+    if (t.type === 'belt') { b.add(box(1, 0.05, 0.86, 0.01), paint('#221a33', { rough: 0.7 }), 0, CH - 0.07, 0); const along = t.dir[0] !== 0; for (const s of [-1, 1]) b.add(box(along ? 1 : 0.08, 0.12, along ? 0.08 : 1, 0.02), enamel('#ff9f6e'), along ? 0 : s * 0.46, CH - 0.02, along ? s * 0.46 : 0); }
+    b.pop();
+  }
+  function kitchen(b, g) {
+    const th = g.level.theme, look = LOOK[g.level.id] || LOOK.treehouse, ice = look.floor === 'ice';
+    for (const t of g.tiles) {
+      if (t.type === 'void') continue;
+      const c = th.floor[(t.x + t.y) % 2], edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(d => { const n = g.tile(t.x + d[0], t.y + d[1]); return !n || n.type === 'void'; });
+      b.add(box(0.99, 0.14, 0.99, ice ? 0.015 : 0.03), paint(c, { rough: ice ? 0.16 : 0.62, coat: ice ? 1 : look.floor === 'ceramic' ? 0.7 : look.floor === 'planks' ? 0.3 : 0, layer: look.floor, scale: look.floor === 'ceramic' ? 1 : 0.7, seed: t.x * 5 + t.y * 11 }), t.x + 0.5, -0.07, t.y + 0.5);
+      b.add(box(1, 0.4, 1, 0.06), paint(mix(th.side, '#2a1a3a', 0.35), { rough: 0.8, layer: look.env === 'clouds' ? 'smooth' : look.env === 'pond' || look.env === 'forest' ? 'wood' : 'stone', seed: t.x + t.y }), t.x + 0.5, -0.34, t.y + 0.5);
+      const deep = 0.5 + seeded(t.x * 9 + t.y) * 0.9;
+      if (!edge && ['forest', 'clouds', 'rooftops'].includes(look.env)) b.add('ball', paint(mix(th.side, '#1c1230', 0.55), { rough: 0.95, layer: 'stone', scale: 0.6, seed: t.x }), t.x + 0.5, -0.25 - deep, t.y + 0.5, 0.8, deep, 0.8);
+      if (g.solid(t)) station(b, g, t, th, look);
+    }
+    /* lanterns on the back corners */
+    for (const [x, z] of lanterns(g)) b.push(x, 0, z).add('post', metal('#6d5a94'), 0, -0.3, 0, 0.045, 1.75, 0.045).add('disc', metal('#6d5a94'), 0, 1.42, 0, 0.13, 0.05, 0.13).add('ball', glow('#ffb347', 4.5), 0, 1.6, 0, 0.12, 0.15, 0.12).add('cone', metal('#6d5a94'), 0, 1.72, 0, 0.16, 0.14, 0.16).pop();
+  }
+  const lanterns = g => [[-0.35, -0.3], [g.w + 0.35, -0.3], [-0.35, g.h + 0.3], [g.w + 0.35, g.h + 0.3]];
+  const puff = (b, x, y, z, s, m, n) => { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + n, r = i ? 0.75 : 0; b.add('ball', m, x + Math.sin(a) * r * s, y + (i ? -0.12 : 0.14) * s, z + Math.cos(a) * r * s * 0.8, s * (0.62 + seeded(n + i) * 0.28), s * (0.5 + seeded(n + i + 9) * 0.2), s * 0.62); } };
+  function toadstool(b, x, y, z, s, c, lit) { b.push(x, y, z, 0, x, 0, s).add('sack', paint('#f3e6d2', { rough: 0.8, soft: 0.4, layer: 'skin' }), 0, 0, 0, 0.32, 1, 0.32).add('cap', lit ? paint(c, { rough: 0.4, coat: 1, soft: 0.6, glow: 0.35 }) : food(c), 0, 0.95, 0, 1, 0.95, 1); for (let i = 0; i < 7; i++) { const a = i * 0.9, r = 0.4 + (i % 3) * 0.2; b.add('dot', lit ? glow('#ffe9ff', 1.6) : food('#fff6e6'), Math.sin(a) * r, 1.72 - r * r * 0.72, Math.cos(a) * r, 0.11, 0.05, 0.11); } b.pop(); }
+  function platform(b, p, kind, t) {
+    b.push(p.x + p.w / 2, Math.sin(t * 2 + p.bx) * 0.02 - 0.03, p.y + p.h / 2);
+    if (kind === 'water') { b.add('disc', paint('#4fbf78', { rough: 0.45, coat: 0.8, soft: 0.3, layer: 'skin' }), 0, -0.09, 0, p.w * 0.54, 0.09, p.h * 0.54).add('thin', paint('#8fe0a0', { rough: 0.5, coat: 0.6 }), 0, 0, 0, p.w * 0.5, 0.6, p.h * 0.5); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; b.add('pill', paint('#8fe0a0', { rough: 0.5 }), Math.sin(a) * p.w * 0.25, 0, Math.cos(a) * p.h * 0.25, 0.03, p.w * 0.19, 0.012, Math.PI / 2, a); } }
+    else if (kind === 'sky') { const c = paint('#ffffff', { rough: 1, soft: 1, kind: 'cloud' }); b.add('disc', c, 0, -0.16, 0, p.w * 0.52, 0.16, p.h * 0.52); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; b.add('ball', c, Math.sin(a) * p.w * 0.43, -0.12, Math.cos(a) * p.h * 0.43, 0.32, 0.17, 0.28); } }
+    else b.add(box(p.w, 0.16, p.h, 0.07), enamel('#ffb93a'), 0, -0.08, 0).add('star', paint('#fff0b0', { rough: 0.3, coat: 1, glow: 0.5 }), 0, 0, 0, 0.5, 0.5, 0.1, -Math.PI / 2).add('drop', glow('#ffb347', 3), -0.3, -0.12, 0, 0.12, 0.3 + Math.sin(t * 20) * 0.05, 0.12, Math.PI).add('drop', glow('#ffb347', 3), 0.3, -0.12, 0, 0.12, 0.3 + Math.cos(t * 23) * 0.05, 0.12, Math.PI);
+    b.pop();
+  }
+
+  /* the little island on the title screen */
+  function island(b) {
+    b.add('disc', paint('#5fae62', { rough: 0.9, layer: 'moss', scale: 0.8, soft: 0.3 }), 0, -0.3, 0, 5.7, 0.3, 2.7);
+    for (const [y, r, h] of [[-0.85, 5.3, 0.75], [-1.7, 3.9, 0.95], [-2.6, 2.3, 1]]) b.add('ball', paint('#7a5560', { rough: 0.9, layer: 'stone', scale: 0.6 }), 0, y, 0, r, h, r * 0.46);
+    b.push(0, 0, -0.75, 0, 0, 0, 2.6).call(pot, { contents: ['pumpkin', 'pumpkin', 'pumpkin'], state: 'done', hot: true }, 0).pop();
+    for (const [x, z, s, f, r] of [[-3.5, -0.7, 2, 'mushroom', 0.4], [3.6, -0.8, 2.3, 'pumpkin', -0.3], [-2.2, -1.3, 1.9, 'leaf', 0.2], [2.1, -1.35, 1.8, 'berry', -0.2]]) b.push(x, 0, z, 0, r, 0, s).call(raw[f]).pop();
+    b.push(-5.2, 0, 0.1, 0, 0, 0, 1.3).add('post', metal('#6d5a94'), 0, 0, 0, 0.045, 1.2, 0.045).add('ball', glow('#ffb347', 5), 0, 1.3, 0, 0.13, 0.16, 0.13).pop();
+    b.push(5.2, 0, 0.1, 0, 0, 0, 1.3).add('post', metal('#6d5a94'), 0, 0, 0, 0.045, 1.2, 0.045).add('ball', glow('#ffb347', 5), 0, 1.3, 0, 0.13, 0.16, 0.13).pop();
+    const c = paint('#d9cdf5', { rough: 1, soft: 1, kind: 'cloud' });
+    for (let i = 0; i < 46; i++) { const a = i / 46 * TAU * 5.3, r = 7 + i * 0.75; puff(b, Math.sin(a) * r, -4.2 - seeded(i) * 1.6 - r * 0.03, Math.cos(a) * r, 1.8 + r * 0.09, c, i); }
+  }
+
+  root.MSC = root.MSC || {};
+  root.MSC.Models = { Parts, STRIDE, CH, mesh, box, paint, enamel, glow, metal, cloth, vinyl, INK, WHITE, item, itemState, ingredient, plate, chef, flame, kitchen, lanterns, platform, island, raw, cooked, chopped, LOOK, finish, grid, lathe, define: (name, m) => { m.name = name; m.own = true; cache.set(name, m); return m; }, face, food, matte, toadstool, puff, lin, mul, ident, trs, mix, seeded, LAYER };
+})(typeof window !== 'undefined' ? window : globalThis);
