@@ -2,7 +2,7 @@
    (same ground, plants, weather and animals), a landmark for each kitchen, and the bus. No GL here. */
 (function (root) {
   'use strict';
-  const M = root.MSC.Models, V = root.MSC.Scenery, D = root.MSC.Drive, { paint, glow, enamel, food, metal, matte, box, face, toadstool, puff, raw, cooked, seeded } = M, { tree, fir, rock, house, floating, stone, noise, fbm, PLACES, FLAKES, rgb } = V, TAU = Math.PI * 2, { w: BW, h: BH } = D.BOARD;
+  const M = root.MSC.Models, Town = root.MSC.Town, V = root.MSC.Scenery, D = root.MSC.Drive, { paint, glow, enamel, food, metal, matte, box, face, toadstool, puff, raw, cooked, seeded } = M, { tree, fir, rock, floating, stone, noise, fbm, PLACES, FLAKES, rgb } = V, TAU = Math.PI * 2, { w: BW, h: BH } = D.BOARD;
   const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
   /* ---------- the ground: a grid of tiles, one unit each, and one painted picture for its colours ---------- */
@@ -16,7 +16,10 @@
   };
   const LAYER = { cloth: 5, stone: 6, moss: 7, soil: 11, snow: 14 }, FINE = 6; /* dots per unit */
   /* the colour of each land; mostly the kitchen's own ground, brighter where it would be too dark to read as a map */
-  const GROUND = { forest: ['#64a552', '#8fa04a', 'moss'], farm: ['#a8743f', '#b9963f', 'soil'], pond: ['#4a9a6c', '#6fae5c', 'moss'], toys: ['#b48be0', '#f0a8c8', 'cloth'], clouds: ['#c3b4f0', '#f3c6e0', 'snow'], mushrooms: ['#357a86', '#5f58a0', 'moss'], snow: ['#e4eefc', '#bcd2f2', 'snow'], rooftops: ['#4f7fa8', '#3f6590', 'stone'] };
+  const GROUND = { forest: ['#64a552', '#8fa04a', 'moss'], farm: ['#a8743f', '#b9963f', 'soil'], pond: ['#4a9a6c', '#6fae5c', 'moss'], toys: ['#b48be0', '#f0a8c8', 'cloth'], clouds: ['#c3b4f0', '#f3c6e0', 'snow'], mushrooms: ['#357a86', '#5f58a0', 'moss'], snow: ['#e4eefc', '#bcd2f2', 'snow'], rooftops: ['#9a8cc4', '#7f74b0', 'stone'] };
+  /* the rooftops are a patchwork of roofs and terraces, each with a pale rim: colour, second colour, texture */
+  const ROOFS = [['#e79aa6', '#d98494', 12], ['#6fb6b4', '#5aa3a6', 12], ['#a99ad6', '#9688c6', 6], ['#f0d9bb', '#e6c9a4', 6], ['#8fa6e0', '#7e95d2', 12], ['#d9a878', '#cc9868', 1]].map(([a, b, l]) => [a, b].map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))).concat(l));
+  const roofAt = (x, z) => { const j = Math.floor(z / 3.1), v = z / 3.1 - j, w = 3.4 + (seeded(j * 7 + 2) - 0.5), u0 = (x + (j & 1) * 1.7 + seeded(j) * 2) / w, i = Math.floor(u0), u = u0 - i; return [ROOFS[(((i * 2 + j * 3 + Math.floor(seeded(i * 5 + j * 11) * 2)) % 6) + 6) % 6], Math.min(u * w, (1 - u) * w, v * 3.1, (1 - v) * 3.1)]; };
   /* rocks out at sea */
   const ROCKS = []; for (let i = 0; i < 200 && ROCKS.length < 14; i++) { const x = (seeded(i * 3.1 + 5) * 2 - 1) * (BW - 2), z = (seeded(i * 4.7 + 9) * 2 - 1) * (BH - 2); if (D.coast(x, z) < -1.6 && D.nearest(x, z).d > 3) ROCKS.push({ x, z, r: 0.35 + seeded(i) * 0.45, i }); }
   function tint() {
@@ -25,14 +28,14 @@
       const [a, b] = col[land], n = noise(x * 0.33 + 7, z * 0.33); let k = smooth((n - 0.42) / 0.2), s = 1;
       if (land === 'farm') s = 0.86 + 0.2 * smooth(Math.sin(x * 4.2 + Math.sin(z * 0.3) * 1.5) + 0.5); /* ploughed */
       else if (land === 'toys') k = (Math.floor(x / 2) + Math.floor(z / 2)) & 1; /* a play mat */
-      else if (land === 'rooftops') { const u = x / 1.5 - Math.floor(x / 1.5), v = z / 1.5 - Math.floor(z / 1.5); k = seeded(Math.floor(x / 1.5) * 13 + Math.floor(z / 1.5) * 7) * 0.8; if (Math.min(u, v) < 0.09) s = 0.72; } /* paving */
+      else if (land === 'rooftops') { const [[p, q], e] = roofAt(x, z); for (let c = 0; c < 3; c++) out[c] = e < 0.09 ? 0.45 * p[c] : e < 0.32 ? [250, 236, 224][c] : p[c] + (q[c] - p[c]) * k; return; }
       else if (land === 'clouds') k = smooth(0.5 + 0.8 * Math.sin(x * 0.7 + Math.sin(z * 0.8) * 1.6)); /* swirls */
       for (let q = 0; q < 3; q++) out[q] = (a[q] + (b[q] - a[q]) * k) * s;
     }, A = [0, 0, 0], B = [0, 0, 0], SAND = hex('#ecd3a0'), PALE = hex('#f2ecf6'), far = new Uint8Array(w * h);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const x = (i + 0.5) / FINE - BW, z = (j + 0.5) / FINE - BH, r = D.region(x, z), la = D.SITES[r.a].land, o = (j * w + i) * 4; mixed(la, x, z, A); let e = 0;
       if (r.k < 1) { mixed(D.SITES[r.b].land, x, z, B); e = 0.5 - 0.5 * r.k; }
-      const n = 0.93 + 0.14 * noise(x * 1.7, z * 1.7 + 4), c = D.coast(x, z), shore = c + 0.35 * (noise(x * 0.9 + 3, z * 0.9) - 0.5); let layer = col[la][2]; for (let q = 0; q < 3; q++) A[q] = (A[q] + (B[q] - A[q]) * e) * n;
+      const n = 0.93 + 0.14 * noise(x * 1.7, z * 1.7 + 4), c = D.coast(x, z), shore = c + 0.35 * (noise(x * 0.9 + 3, z * 0.9) - 0.5); let layer = col[la][2]; if (la === 'rooftops') { const [p, e] = roofAt(x, z); layer = e < 0.32 ? 6 : p[2]; } for (let q = 0; q < 3; q++) A[q] = (A[q] + (B[q] - A[q]) * e) * n;
       /* the beach, darker where it is wet, and on under the water. How far the shore is goes into a picture of its own */
       if (shore < 0.95) { const k = smooth((0.95 - shore) / 0.5), sand = la === 'snow' || la === 'clouds' ? PALE : SAND; for (let q = 0; q < 3; q++) A[q] += (sand[q] * n - A[q]) * k; if (k > 0.5) layer = LAYER.soil; const damp = 1 - 0.3 * smooth((0.72 - c) / 0.25); for (let q = 0; q < 3; q++) A[q] *= damp; }
       if (c < 0.12) layer = LAYER.soil;
@@ -67,6 +70,8 @@
   const snowy = paint('#f2f7ff', { rough: 0.95, layer: 'snow', soft: 0.6 }), TOY = ['#ff7a6e', '#ffd35c', '#2fc4b8', '#a58be0', '#7db8ff'], star = enamel('#fff8ea');
   const GREEN = { forest: ['#4f9e54', '#6fb24e', '#3f8a5e', '#93b04a'], farm: ['#d98a3c', '#c9603a', '#d8b04a'], pond: ['#5aa869', '#7fbf6a', '#3f8f78'], clouds: ['#f0a0be', '#f7c0d8', '#b79af0'] };
   const whiteFir = (b, s, i) => { fir(b, 0, 0, 0, s, '#4f8f88', i); for (let k = 0; k < 4; k++) b.add('cone', snowy, 0, (0.62 + k * 0.48) * s, 0, (0.66 - k * 0.14) * s, 0.7 * s, (0.66 - k * 0.14) * s, 0, k); };
+  /* the houses are all different: each takes the next style */
+  const styleOf = p => Town.STYLES[D.PROPS.filter(q => q.kind === 'house').indexOf(p) % Town.STYLES.length];
   /* everything a land can hold. Each is drawn at the origin, standing on y 0; p.s is its size */
   const THING = {
     peak: (b, p) => { const c = paint('#8a90b4', { rough: 0.95, layer: 'stone', scale: 0.7 }); for (const [x, z, w, h, k] of [[0, 0, 1.5, 3.4, 0], [1, 0.35, 0.95, 2.1, 1], [-1.05, 0.2, 0.85, 1.7, 2]]) b.add('peak', c, x * p.s, -0.1, z * p.s, w * p.s, h * p.s, w * p.s, 0, p.i + k).add('peak', snowy, x * p.s, (h * 0.52 - 0.1) * p.s, z * p.s, w * 0.56 * p.s, h * 0.52 * p.s, w * 0.56 * p.s, 0, p.i + k); },
@@ -89,7 +94,8 @@
     crystal: (b, p) => { const gem = paint(['#7cf0dc', '#b58cff', '#ff9dd0'][p.i % 3], { rough: 0.12, coat: 1, soft: 1, glow: 0.8 }); for (let k = 0; k < 5; k++) b.add('flake', gem, Math.sin(k * 1.9) * 0.28, 0.3, Math.cos(k * 1.9) * 0.24, 0.17, (0.5 + seeded(k + p.i) * 0.4) * p.s, 0.17, Math.cos(k * 1.9) * 0.35, k, -Math.sin(k * 1.9) * 0.35); },
     igloo: b => { const ice = paint('#dbe9fb', { rough: 0.7, coat: 0.4, layer: 'brick', scale: 0.9, soft: 0.6 }); b.push(0, -0.08, 0, 0, 0.3).add('round:ball', ice, 0, 0, 0, 1.4, 1.25, 1.4).add('post', ice, 0, 0.14, 1, 0.52, 0.75, 0.52, Math.PI / 2).add('disc', glow('#ffb35c', 1.8), 0, 0.14, 1.72, 0.38, 0.05, 0.38, Math.PI / 2).pop(); },
     snowman: b => { b.add('ball', snowy, 0, 0.36, 0, 0.46).add('ball', snowy, 0, 1, 0, 0.32).add('scarf', paint('#ff7a6e', { rough: 0.95, layer: 'cloth', scale: 2 }), 0, 0.76, 0, 0.26, 0.3, 0.26).add('cone', food('#ff9f45'), 0, 1, 0.3, 0.05, 0.26, 0.05, Math.PI / 2).add('post', enamel('#4a3a6a'), 0, 1.24, 0, 0.21, 0.26, 0.21).add('disc', enamel('#4a3a6a'), 0, 1.22, 0, 0.32, 0.03, 0.32); for (const q of [-1, 1]) b.add('dot', M.INK, q * 0.1, 1.08, 0.28, 0.04); },
-    house: (b, p) => house(b, 0, 0, 0, 2 * p.s, 1.9 * p.s, 1.7 * p.s, p.i * 3 % 7 + 1),
+    house: (b, p) => { b.push(0, 0, 0, 0, p.x > 5 ? -0.18 : 0.18, 0, p.s); Town.HOUSE[styleOf(p)](b, p.i); b.pop(); },
+    cart: b => Town.THING.cart(b), laundry: b => Town.THING.laundry(b), parasol: (b, p) => Town.THING.parasol(b, p.i),
     planter: (b, p) => { b.add(box(1.1, 0.4, 0.8, 0.05), paint('#b86c84', { rough: 0.85, layer: 'brick', scale: 0.9 }), 0, 0.2, 0); for (let k = 0; k < 3; k++) b.add('bush' + k, paint('#6fae72', { rough: 0.9, layer: 'foliage', scale: 0.55, soft: 0.55, seed: k }), (k - 1) * 0.32, 0.5, 0, 0.27, 0.26, 0.27).add('bloom', paint(TOY[(k + p.i) % 5], { rough: 0.7, soft: 0.8 }), (k - 1) * 0.32, 0.78, 0.08, 0.13); },
     crates: b => { const c = paint('#b58358', { rough: 0.9, layer: 'planks', scale: 0.9 }); b.add(box(0.7, 0.6, 0.7, 0.04), c, -0.2, 0.3, 0, 1, 1, 1, 0, 0.2).add(box(0.5, 0.45, 0.5, 0.04), c, -0.2, 0.83, 0, 1, 1, 1, 0, 0.7).add(box(0.5, 0.45, 0.5, 0.04), c, 0.45, 0.23, 0.15, 1, 1, 1, 0, -0.3); }
   };
@@ -129,15 +135,17 @@
         b.push(1.5, 0, 1.1, 0, -0.4, 0, 1.15).add('ball', snowy, 0, 0.36, 0, 0.44).add('ball', snowy, 0, 0.98, 0, 0.31).add('scarf', paint('#ff7a6e', { rough: 0.95, layer: 'cloth', scale: 2 }), 0, 0.74, 0, 0.25, 0.3, 0.25).add('cone', food('#ff9f45'), 0, 0.98, 0.29, 0.05, 0.24, 0.05, Math.PI / 2).add('post', enamel('#4a3a6a'), 0, 1.2, 0, 0.2, 0.26, 0.2).add('disc', enamel('#4a3a6a'), 0, 1.19, 0, 0.31, 0.03, 0.31); for (const s of [-1, 1]) b.add('dot', M.INK, s * 0.1, 1.05, 0.28, 0.035); b.pop();
       }]]
     },
-    comet: { parts: [[-0.55, -0.3, 1.4, 4, false, '', b => house(b, -0.55, 0, -0.3, 2.2, 3, 2, 1)], [1.35, 0.1, 1, 3, false, '', b => house(b, 1.35, 0, 0.1, 1.6, 2, 1.7, 2)]] }
+    comet: { parts: [[-0.55, -0.3, 1.4, 3.7, false, '', b => { b.push(-0.55, 0, -0.3); Town.tower(b); b.pop(); }], [1.35, 0.25, 1, 2.6, false, '', b => { b.push(1.35, 0, 0.25, 0, -0.12, 0, 0.72); Town.HOUSE.bakery(b, 0); b.pop(); }]] }
   };
 
   /* half the width of what is wider above than where it stands */
-  const ROUND = { tree: 0.95, fir: 0.75, toadstool: 0.7, owl: 0.5, balloon: 0.6, reeds: 0.5, puff: 1, house: 1.1 };
+  const ROUND = { tree: 0.95, fir: 0.75, toadstool: 0.7, owl: 0.5, balloon: 0.6, reeds: 0.5, puff: 1, house: 1.1, laundry: 1.2 };
   /* the parts of a thing that move, drawn every frame; they turn see-through with it */
   const MOVES = {
+    house(b, p, t) { const v = Town.VENT[styleOf(p)]; if (v) { b.push(0, 0, 0, 0, p.x > 5 ? -0.18 : 0.18, 0, p.s); Town.steam(b, ...v(p.i), t + p.i, 1.25); b.pop(); } },
+    laundry(b, p, t) { Town.hang(b, t, p.i); }, cart(b, p, t) { Town.steam(b, 0, 1, 0.1, t, 0.8); },
     train(b, p, t) { for (let i = 0; i < 4; i++) { const a = t * 0.7 - i * 0.55; b.object('wagon' + i); b.push(Math.sin(a) * 1.7, 0.1, Math.cos(a) * 1.7, 0, a + Math.PI / 2, 0, 0.95); V.wagon(b, i, t); b.pop(); } },
-    owl(b, p, t) { b.push(0, 1.2, 0, 0, Math.sin(t * 0.5) * 0.5, 0, 1.6); V.owl(b, t); b.pop(); },
+    owl(b, p, t) { b.push(0, 1.2, 0, 0, 0, 0, 1.7); V.owl(b, t); b.pop(); },
     windmill(b, p, t) { b.push(0, 2.7, 1.02, 0, 0, t * 0.6); for (let i = 0; i < 4; i++) b.push(0, 0, 0, 0, 0, i * Math.PI / 2).add(box(0.42, 1.7, 0.04, 0.015), paint('#fff3dc', { rough: 0.9, layer: 'cloth' }), 0.14, 1.05, 0).add(box(0.07, 2, 0.07, 0.02), paint('#7d5a44', { rough: 0.95 }), -0.05, 0.95, 0).pop(); b.add('ball', enamel('#b8543f'), 0, 0, 0.05, 0.14).pop(); },
     balloon(b, p, t) { b.push(0, 2.9, 0, 0, 0, 0, 1.2); V.balloon(b, '#ff7a6e', t); b.pop(); }
   };
@@ -174,7 +182,7 @@ M.define('route:sea', sea()); b.add('route:sea', paint('#2f86c4', { rough: 0.08,
     D.STOPS.forEach(({ id, mark: m }) => { const c = Math.cos(m.yaw), n = Math.sin(m.yaw); for (const [u, v, w, h, soft, kind, f] of MARK[id].parts) add({ x: m.x + u * c + v * n, y: 0, z: m.z - u * n + v * c, yaw: m.yaw, w, h, soft, kind, land: D.landAt(m.x, m.z) }, b => { b.push(-u, 0, -v); f(b); b.pop(); }); });
     for (const p of D.PROPS) add({ x: p.x, y: D.ground(p.x, p.z), z: p.z, w: Math.max(p.r, (ROUND[p.kind] || 0) * p.s), h: p.h, soft: p.soft, prop: p }, b => THING[p.kind](b, p));
     /* the strip along the shore, trees and such, never in front of a road or a stop */
-    const EDGE = { forest: ['tree', 'fir', 'fir'], farm: ['tree', 'tree', 'pumpkin'], pond: ['tree', 'reeds', 'reeds'], toys: ['block', 'ball', 'rings'], clouds: ['puff', 'tree', 'puff'], mushrooms: ['toadstool', 'crystal', 'toadstool'], snow: ['fir', 'fir', 'rock'], rooftops: ['crates', 'planter', 'planter'] }, HIGH = { tree: 2.9, fir: 2.7, house: 2.5, toadstool: 1.7, reeds: 1.6 }, there = [];
+    const EDGE = { forest: ['tree', 'fir', 'fir'], farm: ['tree', 'tree', 'pumpkin'], pond: ['tree', 'reeds', 'reeds'], toys: ['block', 'ball', 'rings'], clouds: ['puff', 'tree', 'puff'], mushrooms: ['toadstool', 'crystal', 'toadstool'], snow: ['fir', 'fir', 'rock'], rooftops: ['parasol', 'planter', 'planter'] }, HIGH = { tree: 2.9, fir: 2.7, house: 2.5, toadstool: 1.7, reeds: 1.6 }, there = [];
     for (let i = 0; i < 1500 && there.length < 95; i++) {
       const x = (seeded(i + 60) * 2 - 1) * (BW - 1), z = (seeded(i + 90.3) * 2 - 1) * (BH - 1), c = D.coast(x, z); if (c < 0.75 || c > 1.7 || D.dry(x, z) > 0.1 || !off(x, z, 1.3)) continue;
       const land = D.landAt(x, z), k = EDGE[land][i % 3], s = k === 'house' ? 0.75 : k === 'pumpkin' ? 1.7 : 0.8 + seeded(i) * 0.5, h = (HIGH[k] || 0.8) * s; if (k === 'house' && c < 1.3 || there.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.5) || D.PROPS.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 1)) continue;
@@ -190,6 +198,8 @@ M.define('route:sea', sea()); b.add('route:sea', paint('#2f86c4', { rough: 0.08,
     { const [x, z] = D.ISLETS[4]; for (const o of [b, sheets[0].b]) { o.push(x, D.ground(x, z) - 0.05, z); for (let k = 0; k < 4; k++) o.add('post', enamel(k % 2 ? '#ff7a6e' : '#fff8ea'), 0, k * 0.75, 0, 0.62 - k * 0.07, 0.76, 0.62 - k * 0.07); o.add('disc', enamel('#4a3a6a'), 0, 3, 0, 0.58, 0.1, 0.58).add('post', glow('#ffe08a', 3.5), 0, 3.1, 0, 0.27, 0.5, 0.27).add('cone', enamel('#4a3a6a'), 0, 3.6, 0, 0.45, 0.5, 0.45).pop(); } }
     for (const s of ROCKS) add({ x: s.x, y: D.SEA - 0.12, z: s.z, w: s.r, h: s.r, soft: true, kind: 'rock', land: 'sea' }, b => rock(b, 0, 0, 0, s.r, '#8d92a8', s.i));
     D.LAMPS.forEach(l => add({ x: l.x, y: 0, z: l.z, w: 0.2, h: 2.2, soft: true }, b => b.add('post', metal('#6d5a94'), 0, 0, 0, 0.06, 1.95, 0.06).add('disc', metal('#6d5a94'), 0, 1.93, 0, 0.2, 0.05, 0.2).add('round:ball', glow('#ffc062', 4), 0, 2.12, 0, 0.17, 0.19, 0.17)));
+    /* fairy lights from house to house */
+    { const m = D.STOPS.find(s => s.id === 'comet').mark, H = [...D.PROPS.filter(p => p.kind === 'house').map(p => [p.x, 2 * p.s + 0.1, p.z]), [m.x - 0.5, 2.7, m.z - 0.3]], done = new Set(); H.forEach((p, i) => { const near = H.map((q, j) => [Math.hypot(q[0] - p[0], q[2] - p[2]), j]).filter(q => q[1] !== i && q[0] < 13).sort((u, v) => u[0] - v[0]).slice(0, 2); for (const [l, j] of near) { const k = Math.min(i, j) + ':' + Math.max(i, j); if (!done.has(k)) { done.add(k); Town.lights(b, p, H[j], 0.25 + l * 0.02); } } }); }
     plants(b, add);
     return { things, sheets };
   }
@@ -208,22 +218,29 @@ M.define('route:sea', sea()); b.add('route:sea', paint('#2f86c4', { rough: 0.08,
      a: how wide the picture is for its height. Only what is in the picture is
      made: the edges are those of the camera in World.board, with room for things that fly */
   function life(b, t, x0, z0, d, a = 1.8, bus = null) {
+    const C = root.MSC.Critters, far = bus ? (x, z) => Math.hypot(bus[0] - x, bus[1] - z) : () => 99, turnTo = (x, z, yaw) => { const q = Math.atan2(bus[0] - x, bus[1] - z) - yaw; return Math.atan2(Math.sin(q), Math.cos(q)); };
     const wide = Math.max(27, 0.37 * d * a + 2), seen = (x, z, r = 0) => !d || Math.abs(x - x0) < wide + r && z - z0 > -0.48 * d - 4 - r && z - z0 < 0.3 * d + 6 + r;
     D.SITES.forEach((site, n) => {
-      if (!seen(site.x, site.z, 13)) return; let id = 0; const homes = D.HOMES[n], land = site.land, dark = DARK[land];
-      const on = (x, y, z, yaw, s, f, ...a) => { const me = land + id++; if (!seen(x, z)) return; const g = Math.max(D.SEA, D.ground(x, z)); b.object(me); const r = 0.23 * s / (1 + y * 0.12); b.add('coin', D.nearest(x, z).d < D.WIDE + 0.2 ? ROADSIDE : dark, x, g + 0.05, z, r, 0.02, r * 0.85).push(x, g + y, z, 0, yaw, 0, s); f(b, ...a); b.pop(); };
-      /* walk a small circle round a home spot; fly a wide one over the land */
-      const walk = (k, u, s, f, ...a) => { const h = homes[k % homes.length]; if (h) on(h.x + Math.sin(u) * 0.8, 0, h.z + Math.cos(u) * 0.8, u + Math.PI / 2, s, f, ...a); };
+      if (!seen(site.x, site.z, 16)) return; let id = 0, leap = 0; const homes = D.HOMES[n], land = site.land, dark = DARK[land];
+      const on = (x, y, z, yaw, s, f, ...a) => { const me = land + id++, up = leap; leap = 0; if (!seen(x, z)) return; const g = Math.max(D.SEA, D.ground(x, z)); b.object(me); const r = 0.23 * s / (1 + y * 0.12 + up * 0.5); b.add('coin', D.nearest(x, z).d < D.WIDE + 0.2 ? ROADSIDE : dark, x, g + 0.05, z, r, 0.02, r * 0.85).push(x, g + y, z, 0, yaw, 0, s); f(b, ...a); b.pop(); };
+      /* Walk about a home spot, one animal to each; f draws it in the pose it is in. They look at the bus when it is near, and jump
+         aside, to the left or the right of it, when it comes at them. Others fly a wide circle over the land */
+      const walk = (k, kind, s, f, more, h = homes[k]) => {
+         if (!h || !seen(h.x, h.z, 2)) return; const w = C.wander(k + n * 5, t, C.walk(kind, s, { r: 0.85, ...more })); let x = h.x + w.x, z = h.z + w.z, y = 0; const q = far(x, z);
+        if (q < 6) { w.p.face = [turnTo(x, z, w.yaw), 1 - smooth((q - 3.5) / 2.5)]; const u = Math.cos(bus[2]), v = -Math.sin(bus[2]), l = (x - bus[0]) * u + (z - bus[1]) * v, m = (x - bus[0]) * -v + (z - bus[1]) * u, c = 1 - smooth((Math.abs(m) - 1.7) / 1.3), side = Math.max(-1, Math.min(1, l / 0.4)), go = Math.max(0, 1.75 - Math.abs(l)) * c * side; x += u * go; z += v * go; y = Math.sin(Math.min(1, Math.abs(go) / 1.2) * Math.PI) * 0.5 + c * (1 - Math.abs(side)) * 2.5; /* right in front of it: up and over */ }
+        leap = w.p.air; on(x, y, z, w.yaw, s, o => f(w.p));
+      };
       const fly = (u, r, y, s, f, ...a) => on(site.x + Math.sin(u) * r, y + Math.sin(t * 0.9 + r) * 0.2, site.z + Math.cos(u) * r * 0.75, u + Math.PI / 2, s, f, ...a);
-      const part = k => { const p = D.PROPS.find(q => q.kind === k); if (p.ghost || !seen(p.x, p.z, 2)) return; b.object(k); b.push(p.x, D.ground(p.x, p.z), p.z); MOVES[k](b, p, t); b.pop(); };
-      if (land === 'forest') { for (let i = 0; i < 3; i++) walk(i, t * 0.5 + i * 2, 2.1, V.hopper, ['#c9a27c', '#e8d8c4', '#a88468'][i], t + i, true); fly(t * 0.3, 5, 3.6, 2.4, V.bird, '#6fa8e8', t); fly(t * 0.3 - 0.25, 5.4, 3.3, 2.2, V.bird, '#ff9f7a', t + 1); part('owl'); }
-      else if (land === 'farm') { for (let i = 0; i < 4; i++) walk(i, t * 0.35 + i * 1.7, 2.5, V.hen, i, t); for (let i = 0; i < 2; i++) fly(t * 0.32 + i * 0.3, 5, 3.6, 2.3, V.bird, '#4a4468', t * 0.8 + i); part('windmill'); }
-      else if (land === 'pond') { const w = D.POOLS.filter(p => p.land === 'pond'); if (w[0] && seen(w[0].x, w[0].z, 2)) for (let i = 0; i < 4; i++) { const a = t * 0.3 - i * 0.42, r = w[0].r * 0.62, x = w[0].x + Math.sin(a) * r, z = w[0].z + Math.cos(a) * r, under = bus ? 1 - smooth((Math.hypot(bus[0] - x, bus[1] - z) - 1.5) / 0.9) : 0; /* they dive when the bus comes */ b.object('duck' + i); b.push(x, 0.1 - under * 1.1, z, 0, a + Math.PI / 2, 0, 1.7); V.duck(b, i ? '#ffe27a' : '#fff8ea', i ? 0.62 : 1.05, t + i); b.pop(); } for (let i = 0; i < 3; i++) { const u = (t * 0.35 + i * 0.4) % 1; walk(i, Math.floor(t * 0.35 + i * 0.4) * 0.8 + Math.min(1, u / 0.3) * 0.8 + i * 2, 2.6, V.frog, u < 0.3 ? Math.sin(u / 0.3 * Math.PI) * 0.6 : 0); } fly(t * 0.3, 4.6, 3.4, 2.2, V.bird, '#8fd0e0', t); }
-      else if (land === 'toys') { part('train'); for (let i = 0; i < 3; i++) walk(i, t * 0.6 + i * 2, 2.5, V.mouse, i, t); for (let i = 0; i < 2; i++) fly(t * 0.4 + i * Math.PI, 4.6, 3.2, 2.6, V.glider, i, t); }
+      D.BEACHES[n].forEach((h, i) => walk(10 + i, 'crab', 2.3, p => V.crab(b, n + i, t + n, p), { r: 0.5 }, h)); /* crabs on the sand */
+      const part = k => D.PROPS.forEach((p, i) => { if (p.kind !== k || p.ghost || !seen(p.x, p.z, 2)) return; b.object(k + i); b.push(p.x, D.ground(p.x, p.z), p.z); MOVES[k](b, p, t); b.pop(); });
+      if (land === 'forest') { for (let i = 0; i < 3; i++) walk(i, 'hopper', 2.3, p => V.hopper(b, ['#f2d5b4', '#fff1e2', '#e6b892'][i], t + i, p)); fly(t * 0.3, 5, 3.6, 2.4, V.bird, '#6fa8e8', t); fly(t * 0.3 - 0.25, 5.4, 3.3, 2.2, V.bird, '#ff9f7a', t + 1); part('owl'); }
+      else if (land === 'farm') { for (let i = 0; i < 4; i++) walk(i, 'hen', 2.6, p => V.hen(b, i, t, p)); for (let i = 0; i < 2; i++) fly(t * 0.32 + i * 0.3, 5, 3.6, 2.3, V.bird, '#7a5ac8', t * 0.8 + i); part('windmill'); }
+      else if (land === 'pond') { const w = D.POOLS.filter(p => p.land === 'pond'); if (w[0] && seen(w[0].x, w[0].z, 2)) for (let i = 0; i < 4; i++) { const a = t * 0.28 + Math.sin(t * 0.55) * 0.3 - i * 0.5 - (i ? 0.25 : 0), r = w[0].r * 0.62, x = w[0].x + Math.sin(a) * r, z = w[0].z + Math.cos(a) * r, under = bus ? 1 - smooth((Math.hypot(bus[0] - x, bus[1] - z) - 1.5) / 0.9) : 0; /* they dive when the bus comes */ b.object('duck' + i); b.push(x, 0.1 - under * 1.1, z, 0, a + Math.PI / 2, 0, 1.7); V.duck(b, ['#ff8fb4', '#9fe0d0', '#ffd95e', '#c9a2f0'][i], i ? 0.62 : 1.05, t + i, C.now(i, t, 8, 2.6, ['dabble', 'flap', 'wag'])); b.pop(); } for (let i = 0; i < 3; i++) walk(i, 'frog', 2.7, p => V.frog(b, t + i, p)); walk(3, 'crab', 2.6, p => V.crab(b, 0, t, p)); fly(t * 0.3, 4.6, 3.4, 2.2, V.bird, '#8fd0e0', t); }
+      else if (land === 'toys') { part('train'); for (let i = 0; i < 3; i++) walk(i, 'mouse', 2.6, p => V.mouse(b, i, t, p)); for (let i = 0; i < 2; i++) fly(t * 0.4 + i * Math.PI, 4.6, 3.2, 2.6, V.glider, i, t); }
       else if (land === 'clouds') { fly(t * 0.16, 5, 4.6, 0.95, V.whale, t); part('balloon'); on(site.x + 6, 3.6, site.z - 4, 0, 1.1, V.balloon, '#7db8ff', t + 2); for (let i = 0; i < 3; i++) fly(-t * 0.28 - i * 0.22, 5.4 - i % 2 * 0.7, 3.4, 2.2, (o, ...a) => { o.push(0, 0, 0, 0, Math.PI); V.bird(o, ...a); o.pop(); }, '#ff9fc0', t * 0.7 + i); }
-      else if (land === 'mushrooms') { for (let i = 0; i < 4; i++) walk(i, t * 0.12 + i * 2, 2.6, V.snail, ['#ff9dd0', '#7cf0dc', '#ffb35c', '#b58cff'][i], t + i); for (let i = 0; i < 3; i++) fly(t * 0.1 + i * 2.1, 4, 2.3 + i * 0.4, 1.5, V.jelly, i, t); for (let i = 0; i < 4; i++) fly(t * 0.24 + i * 1.6, 3 + i * 0.7, 1.5, 2.4, V.moth, ['#7cf0dc', '#ff9dd0', '#b0c0ff'][i % 3], t + i, true); }
-      else if (land === 'snow') { for (let i = 0; i < 5; i++) walk(i, t * 0.5 + i * 1.9, 2, V.penguin, t + i, i === 4); fly(t * 0.3, 5, 3.4, 2.2, V.bird, '#ff8a7a', t); fly(t * 0.3 + 3, 4.6, 3.2, 2.2, V.bird, '#8fc1ff', t + 1); }
-      else if (land === 'rooftops') { for (let i = 0; i < 3; i++) walk(i, t * 0.45 + i * 2, 2, V.cat, ['#4a4468', '#f0a860', '#e8e0f0'][i], t + i, i === 1); for (let i = 0; i < 6; i++) { const u = (t * 0.05 + i / 6) % 1; b.object('lamp' + i, u < 0.01); b.push(site.x + Math.sin(i * 2.4) * 6, 0.8 + u * 5.5, site.z - 1 + Math.cos(i * 2.4) * 3.6, 0, t * 0.2, 0, 1.5 * Math.min(1, u * 8, (1 - u) * 8)).add('sack', paint('#ffb06a', { rough: 0.8, soft: 1, glow: 1.4, layer: 'cloth' }), 0, 0, 0, 0.2, 0.36, 0.2).add('dot', glow('#ffd35c', 4), 0, 0, 0, 0.07).pop(); } }
+      else if (land === 'mushrooms') { for (let i = 0; i < 4; i++) walk(i, 'snail', 2.8, p => V.snail(b, ['#ff9dd0', '#7cf0dc', '#ffb35c', '#b58cff'][i], t + i, p)); for (let i = 0; i < 3; i++) fly(t * 0.1 + i * 2.1, 4, 2.3 + i * 0.4, 1.5, V.jelly, i, t); for (let i = 0; i < 4; i++) fly(t * 0.24 + i * 1.6, 3 + i * 0.7, 1.5, 2.4, V.moth, ['#7cf0dc', '#ff9dd0', '#b0c0ff'][i % 3], t + i, true); }
+      else if (land === 'snow') { for (let i = 0; i < 4; i++) walk(i, 'penguin', 2.3, p => V.penguin(b, t + i, p, i === 3 ? p.go : 0), i === 3 ? { pace: 0.7 } : null); fly(t * 0.3, 5, 3.4, 2.2, V.bird, '#ff8a7a', t); fly(t * 0.3 + 3, 4.6, 3.2, 2.2, V.bird, '#8fc1ff', t + 1); }
+      else if (land === 'rooftops') { part('house'); part('laundry'); part('cart'); for (let i = 0; i < 4; i++) walk(i, 'cat', 2.2, p => V.cat(b, ['#8a5236', '#d98a3e', '#c98d62', '#e2ad62'][i], t + i, p)); for (let i = 0; i < 6; i++) { const u = (t * 0.05 + i / 6) % 1; b.object('lamp' + i, u < 0.01); b.push(site.x + Math.sin(i * 2.4) * 6, 0.8 + u * 5.5, site.z - 1 + Math.cos(i * 2.4) * 3.6, 0, t * 0.2, 0, 1.5 * Math.min(1, u * 8, (1 - u) * 8)).add('sack', paint('#ffb06a', { rough: 0.8, soft: 1, glow: 1.4, layer: 'cloth' }), 0, 0, 0, 0.2, 0.36, 0.2).add('dot', glow('#ffd35c', 4), 0, 0, 0, 0.07).pop(); } }
     });
   }
   const LOOK = { wind: [0.6, 0, 0.3, 0], box: [0, 10, 0, 1], span: [40, 40, 0], rect: [0, 0, 0, 0], cap: null, cliff: rgb('#7d7068'), second: rgb('#8a9a50') };

@@ -44,7 +44,8 @@ which graphics card is in use.
 
 Every kitchen sits in its own little world: hills, water, trees and grass that
 sways in the wind, weather (rain, snow, falling leaves, petals, glowing spores)
-and small animals going about their evening. None of it touches the rules or gets
+and small animals going about their evening. Every animal is also something from a bakery: a
+baguette cat, a croissant crab, a cream puff hen, a layer-cake whale, a pizza mouse and more. None of it touches the rules or gets
 in the way of the counters. Medium and Low draw less grass and weather.
 
 On a laptop with two graphics cards the browser may pick the weak one. In Windows

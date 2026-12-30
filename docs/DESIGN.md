@@ -84,7 +84,7 @@ The rules (`game.js`) do not change. Only drawing does.
   keeps working. Three.js was considered: it would need a download and a
   bundled copy, and per-object motion blur would still be custom.
 - `src/models.js` geometry and models, no GL, testable in Node.
-  `src/critters.js` the animals. `src/scenery.js` the world round each kitchen, no GL either.
+  `src/critters.js` the animals. `src/town.js` the food houses of the rooftops. `src/scenery.js` the world round each kitchen, no GL either.
   `src/shaders.js` GLSL. `src/engine.js` passes. `src/world.js` moods,
   scene, camera, particles, icons. The 2D canvas stays on top for order cards, bars and text.
 - One instanced uber-material. Each part carries its current and previous
@@ -179,11 +179,35 @@ The rules (`game.js`) do not change. Only drawing does.
   leaf. Leaves (texture `foliage`) get the most; skin, petals and other things with `soft` a little.
 
 ### Animals
-- All in `src/critters.js`, pure functions of time. Bodies are lumps of clay (`CLAY`) melted together and
-  given one smooth skin (`Models.sculpt`), in the manner of the chefs: round, big head, shiny eyes, cheeks.
-  Eyes and cheeks find their place on the skin by themselves (`on`), so a body can be changed freely.
-- The light version of a skin has a quarter of the triangles. Keep an animal below 4000 (tested).
+- All in `src/critters.js`. Each is also a baked good, and that must show at map size: cat = baguette, crab = croissant (its
+  claws too), hen = cream puff, whale = layer cake, bunny = fruit tart, duck = doughnut, penguin = eclair, snail = cinnamon
+  roll, frog = melon bread, owl = chocolate chip muffin, mouse = pizza slice, jellyfish = berry pie, bird = bun with toast
+  wings, moth = palmier. The food is the body itself, in its own shape, not a pattern on an animal. No fruit or sweets alone.
+- Oven colours are shared: `CRUMB`, `DOUGH`, `GOLD`, `BROWN`, `DARK`. Shapes from the oven stand together (`lid2` is choux,
+  `frill` whipped cream, `caketop` icing that runs down, `lattice`, `crimp`, `toast`, `palmier`...).
+- Crabs walk sideways, on the sand of the map (`BEACHES` in `src/drive.js`) and by the pond.
+- Skins are lumps of clay (`CLAY`) melted together (`Models.sculpt`), in the manner of the chefs: round, big
+  head, shiny eyes, cheeks. Eyes and cheeks find their place on the skin by themselves (`on`), so a body can be
+  changed freely. A renderer without skinning cannot bend a skin, so animals are jointed: body, neck, head, legs
+  (`limb`), tail in links, wings in two halves.
+- An animal once was one stiff piece on a circle at constant speed and looked like wax. Now `wander` turns, walks,
+  stops and rests, all from the time alone; it returns a place and a pose. `WALK` lists strides and acts (loaf, wash,
+  peck, flap...). `foot` moves a standing foot back just as fast as the body goes forward, so it does not slip.
+  Bunnies and frogs move only in the air. Tests check slipping, jumps between frames, patches, and that nothing is stiff.
+- On the map they look at the bus and step aside, or hop over it when it comes straight at them. In kitchens each walker has a patch
+  of its own (`home` in `src/scenery.js`), clear of the parked bus and of water.
+- The light version of a skin has about a quarter of the triangles. Keep an animal below 4500, the whale below 6500 (tested).
   Eyes and cheeks are half balls (`dome`), spots on the ground have no underside (`coin`): there are hundreds.
+- `sprinkle` is the same shape as `flake`; `flake` is weather, and weaker settings leave part of it out.
+
+### Rooftops
+- `src/town.js`: whole houses for the map (`HOUSE`: gingerbread, teapot, cupcake, and the doughnut bakery beside the star tower), the last level's
+  `tower`, small soft things (`THING`: noodle cart, parasol, washing line), and `block`, a city block for kitchen 8 with one
+  of the roofs in `ROOF`. Steam, washing and loaf cats move; fairy lights hang between the houses.
+- Kitchen 8 has 80 blocks, so what repeats has a shape of its own: `icicles` (five drops of icing in one piece), `frame` and
+  `glass` (a window), `attic` (below a pitched roof), `petals` (half a parasol), `bulb`, `cord`. Made of balls and boxes
+  the same city had 2 million triangles; now it has 0.6 million. The limit is 650,000 (tested).
+- A new house must not be taller than `PROPS` says (tested), or it hides the road.
 
 ### Scenery
 - Each kitchen has a place (`PLACES`): height function, ground texture, second

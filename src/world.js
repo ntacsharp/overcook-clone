@@ -25,7 +25,7 @@
   };
 
   /* what flies off a thing the bus drives through */
-  const RUSTLE = { 'tree forest': ['#6fb24e', '#93b04a', '#4f9e54'], 'tree farm': ['#d98a3c', '#d8b04a'], 'tree pond': ['#5aa869', '#7fbf6a'], 'tree clouds': ['#f7c0d8', '#ffffff'], fir: ['#5a9a8c', '#dcebff'], pumpkin: ['#ff9d3a', '#6fae72'], hay: ['#e0b85c', '#fff0a0'], corn: ['#8fa845', '#f2c14a'], reeds: ['#6f9a4c', '#c9a27c'], snowman: ['#ffffff', '#dcebff'], puff: ['#ffffff', '#f3e6ff'], planter: ['#6fae72', '#ff9dbb'] };
+  const RUSTLE = { 'tree forest': ['#6fb24e', '#93b04a', '#4f9e54'], 'tree farm': ['#d98a3c', '#d8b04a'], 'tree pond': ['#5aa869', '#7fbf6a'], 'tree clouds': ['#f7c0d8', '#ffffff'], fir: ['#5a9a8c', '#dcebff'], pumpkin: ['#ff9d3a', '#6fae72'], hay: ['#e0b85c', '#fff0a0'], corn: ['#8fa845', '#f2c14a'], reeds: ['#6f9a4c', '#c9a27c'], snowman: ['#ffffff', '#dcebff'], puff: ['#ffffff', '#f3e6ff'], planter: ['#6fae72', '#ff9dbb'], cart: ['#fff4e2', '#ff8a6a'], laundry: ['#ff9dbb', '#ffffff'], parasol: ['#ffd35c', '#fff4e2'] };
   class World {
     constructor(canvas) {
       this.canvas = canvas; this.engine = new E.Engine(canvas); this.parts = new M.Parts(); this.wild = new M.Parts(); this.iconParts = new M.Parts(); this.skies = {}; this.ids = new WeakMap(); this.nextId = 1; this.last = new WeakMap();
@@ -254,7 +254,7 @@
       else if (dt && d.v > 3 && Math.random() < dt * 12) this.burst(x - fx * 1.4, y + 0.15, z - fz * 1.4, 1, [Route.GROUND[land][1]], { r: 0.14, v: 0.4, up: 0.7, g: 0.3, life: 0.5 }); /* dust in the colour of the land */
       b.clear(); b.object('bus'); b.push(x, y, z, 0, yaw).push(0, 0, 0, -nose, 0, roll, 1.2); Route.bus(b, { t, float: d.float, v: d.v, steer: d.steer, spin: this.spin, lean: this.lean, dash, stop: Math.abs(d.v) < 0.3, chefs: o.chefs, team: TEAM, cheer: near >= 0 && o.state(near) > 0 }); b.pop().pop(); this.sparkle(b, dt);
       this.fade(x, z, dt);
-      this.wild.clear(); Route.signs(this.wild, t, o.state, near); Route.life(this.wild, t, cam.at[0], cam.at[2], this.tail.k > 0.02 ? 0 : cam.d, W / H, [x, z]);
+      this.wild.clear(); Route.signs(this.wild, t, o.state, near); Route.life(this.wild, t, cam.at[0], cam.at[2], this.tail.k > 0.02 ? 0 : cam.d, W / H, [x, z, yaw]);
       /* lamps cost time on every pixel: the bus, then the four closest, fading out before they are swapped */
       const lamps = D.LAMPS.map(l => ({ l, d: Math.hypot(l.x - x - fx * 2, l.z - z - fz * 2) })).sort((p, q) => p.d - q.d).slice(0, 5), last = lamps[4].d, lights = [[x + fx * 2.3, y + 0.9, z + fz * 2.3, 5.5, 5, 3.6, 1.9], ...lamps.slice(0, 4).map(({ l, d: q }) => { const k = smooth((last - q) / 4); return [l.x, 1.9, l.z, 6.5, 8 * k, 4 * k, 1.4 * k]; })];
       /* the light takes on some of the colour of the kitchen whose land this is */

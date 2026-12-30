@@ -97,7 +97,7 @@
     forest: [['tree', 0.36, 2.9, 1, 1.5], ['tree', 0.36, 2.9, 1, 1.5], ['fir', 0.36, 2.7, 1, 1.5], ['rock', 0.8, 0.8, 0.5, 0.9]], farm: [['tree', 0.36, 2.9, 0.9, 1.3], ['pumpkin', 0.36, 0.55, 1.4, 2.6], ['hay', 0.75, 1, 0.8, 1.1], ['pumpkin', 0.36, 0.55, 1.4, 2.6]],
     pond: [['tree', 0.36, 2.9, 0.9, 1.3], ['reeds', 0.5, 1.6, 0.9, 1.2], ['rock', 0.8, 0.8, 0.4, 0.8]], toys: [['block', 0.75, 1.2, 0.8, 1.2], ['rings', 0.8, 1, 0.9, 1.2], ['ball', 0.62, 1.2, 0.8, 1.3], ['crayon', 0.8, 0.3, 0.9, 1.2]],
     clouds: [['puff', 0.9, 1, 0.8, 1.3], ['tree', 0.36, 2.9, 0.9, 1.2], ['puff', 0.9, 1, 0.7, 1.1]], mushrooms: [['toadstool', 0.35, 1.7, 0.8, 1.7], ['toadstool', 0.35, 1.7, 0.8, 1.5], ['crystal', 0.5, 0.9, 0.9, 1.4], ['rock', 0.8, 0.8, 0.4, 0.8]],
-    snow: [['fir', 0.36, 2.7, 1, 1.5], ['fir', 0.36, 2.7, 0.8, 1.3], ['rock', 0.8, 0.8, 0.4, 0.9]], rooftops: [['house', 1.6, 2.5, 0.8, 1], ['planter', 0.6, 0.7, 0.9, 1.2], ['crates', 0.6, 0.9, 0.9, 1.2]]
+    snow: [['fir', 0.36, 2.7, 1, 1.5], ['fir', 0.36, 2.7, 0.8, 1.3], ['rock', 0.8, 0.8, 0.4, 0.9]], rooftops: [['house', 1.6, 2.9, 0.85, 1], ['cart', 0.9, 1.9, 1, 1.1], ['laundry', 1.3, 1.5, 1, 1.1], ['parasol', 0.8, 1.5, 0.9, 1.1], ['planter', 0.6, 0.7, 0.9, 1.2], ['crates', 0.6, 0.9, 0.9, 1.2]]
   };
   /* only big things stop the bus. It drives through all the others, and they turn see-through as it does */
   const HARD = new Set(['house', 'windmill', 'igloo', 'peak']);
@@ -116,16 +116,19 @@
     const put = (list, i, tries, seed) => {
       for (let k = 0; k < tries; k++) {
         const [kind, r0, h0, lo, hi] = list[i % list.length], q = seed + n * 131 + i * 17 + k * 0.739, s = lo + (hi - lo) * rnd(q + 0.31), a = rnd(q) * TAU, [px, pz, pr] = site.patch[Math.floor(rnd(q + 0.83) * site.patch.length)], d = Math.sqrt(rnd(q + 0.57)) * (pr + 1.5), x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d, w = region(x, z);
-        if (w.a !== n || w.k < 0.75 || !room(x, z, r0 * s, h0 * s) || list === MANY[site.land] && Math.hypot(x - STOPS[n].x, z - STOPS[n].z) < 8) continue; /* open ground round a stop, to drive off in any direction */
+        if (w.a !== n || w.k < 0.75 || !room(x, z, r0 * s, h0 * s, site.land === 'rooftops' && !HARD.has(kind) ? 0.9 : fits) || list === MANY[site.land] && Math.hypot(x - STOPS[n].x, z - STOPS[n].z) < (site.land === 'rooftops' && !HARD.has(kind) ? 5 : 8)) continue; /* open ground round a stop, to drive off in any direction */
         const it = { kind, land: site.land, x, z, s, r: r0 * s, h: h0 * s, i: i + n * 20, soft: !HARD.has(kind) }; (kind === 'pool' ? POOLS : PROPS).push(it); return;
       }
     };
-    ONCE[site.land].forEach((o, i) => put(ONCE[site.land], i, 1600, 11)); for (let i = 0; i < 12; i++) put(MANY[site.land], i, 60, 400);
+    ONCE[site.land].forEach((o, i) => put(ONCE[site.land], i, 1600, 11)); for (let i = 0; i < 12; i++) put(MANY[site.land], i, site.land === 'rooftops' ? 300 : 60, 400);
   });
   for (const s of SITES) for (const [k] of ONCE[s.land]) if ([...PROPS, ...POOLS].filter(p => p.kind === k && p.land === s.land).length < ONCE[s.land].filter(o => o[0] === k).length) throw new Error('no room for the ' + k + ' in ' + s.land);
   const MARKS = STOPS.map(s => s.mark), ALL = [...MARKS, ...POOLS, ...LAMPS, ...PROPS], SOLID = [...STOPS.filter(s => CORE[s.id]).map(({ id, mark: m }) => { const [u, v, r] = CORE[id], c = Math.cos(m.yaw), n = Math.sin(m.yaw); return { x: m.x + u * c + v * n, z: m.z - u * n + v * c, r }; }), { x: ISLETS[4][0], z: ISLETS[4][1], r: 0.6 } /* the lighthouse */, ...PROPS.filter(p => !p.soft)], SOFT = PROPS.filter(p => p.soft);
   /* open spots in each land where animals can walk a small circle */
   const HOMES = SITES.map((site, n) => { const out = []; for (let k = 0; k < 900 && out.length < 4; k++) { const q = k + n * 77, a = rnd(q + 0.13) * TAU, [px, pz, pr] = site.patch[Math.floor(rnd(q + 0.37) * site.patch.length)], d = Math.sqrt(rnd(q + 0.71)) * pr, x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d; if (region(x, z).a === n && coast(x, z) > 1.6 && nearest(x, z).d > WIDE + 1.5 && STOPS.every(s => Math.hypot(s.x - x, s.z - z) > PAD + 1.2) && ALL.every(s => Math.hypot(s.x - x, s.z - z) > s.r + 1.35) && out.every(o => Math.hypot(o.x - x, o.z - z) > 2.6)) out.push({ x, z }); } return out; });
+
+  /* spots on the sand for crabs, one or two to a land: between water and grass, clear of roads and of everything that stands there */
+  const BEACHES = SITES.map((site, n) => { const out = []; if (site.land === 'clouds' || site.land === 'snow') return out; for (let k = 0; k < 2500 && out.length < 2; k++) { const a = rnd(k + n * 91 + 0.21) * TAU, [px, pz, pr] = site.patch[k % site.patch.length], d = pr * (0.7 + 0.6 * rnd(k + n * 57 + 0.63)), x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d, c = coast(x, z); if (region(x, z).a === n && c > 0.7 && c < 1.15 && inside(x, z) > 1.5 && nearest(x, z).d > WIDE + 1.1 && STOPS.every(s => Math.hypot(s.x - x, s.z - z) > PAD + 1) && ALL.every(s => Math.hypot(s.x - x, s.z - z) > s.r + 0.9) && HOMES[n].every(o => Math.hypot(o.x - x, o.z - z) > 2) && out.every(o => Math.hypot(o.x - x, o.z - z) > 5)) out.push({ x, z }); } return out; });
 
   /* ---------- the lie of the land: one height for every unit. What is drawn and what is driven on read the same grid ---------- */
   const HILL = { forest: 1.25, farm: 0.5, pond: 0.55, toys: 0, clouds: 0.95, mushrooms: 0.9, snow: 1.35, rooftops: 0 }, NX = BOARD.w * 2 + 1, NZ = BOARD.h * 2 + 1, GRID = new Float32Array(NX * NZ);
@@ -189,5 +192,5 @@
       if (into > 0.55) { if (Math.abs(this.v) > 3.5) this.events.push({ type: 'bump', x: this.x - nx * BUS, z: this.z - nz * BUS }); this.v *= -0.25; this.dashT = 0; } else if (into > 0) this.v *= Math.max(0, 1 - 4 * into * dt);
     }
   }
-  root.MSC.Drive = { Drive, ROAD, RUNS, BRIDGE, STOPS, LAMPS, PROPS, POOLS, HOMES, SITES, ISLETS, SOLID, SOFT, ALL, BOARD, GRID, SEA, WIDE, BUS, PAD, HIDE, RIM, DRAFT, WATERS, coast, dry, inside, nearest, region, landAt, ground, level, rnd, noise };
+  root.MSC.Drive = { Drive, ROAD, RUNS, BRIDGE, STOPS, LAMPS, PROPS, POOLS, HOMES, BEACHES, SITES, ISLETS, SOLID, SOFT, ALL, BOARD, GRID, SEA, WIDE, BUS, PAD, HIDE, RIM, DRAFT, WATERS, coast, dry, inside, nearest, region, landAt, ground, level, rnd, noise };
 })(typeof window !== 'undefined' ? window : globalThis);

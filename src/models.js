@@ -518,5 +518,5 @@
   }
 
   root.MSC = root.MSC || {};
-  root.MSC.Models = { sculpt, shape, coarse, clay, tube, spline, BLUSH, Parts, STRIDE, CH, mesh, box, paint, enamel, glow, metal, cloth, vinyl, INK, WHITE, item, itemState, ingredient, plate, chef, flame, kitchen, lanterns, platform, island, raw, cooked, chopped, LOOK, finish, grid, lathe, define: (name, m) => { m.name = name; m.own = true; cache.set(name, m); return m; }, face, food, matte, toadstool, puff, lin, mul, ident, trs, mix, seeded, LAYER };
+  root.MSC.Models = { rbox, sculpt, shape, coarse, clay, tube, spline, BLUSH, Parts, STRIDE, CH, mesh, box, paint, enamel, glow, metal, cloth, vinyl, INK, WHITE, item, itemState, ingredient, plate, chef, flame, kitchen, lanterns, platform, island, raw, cooked, chopped, LOOK, finish, grid, lathe, define: (name, m) => { m.name = name; m.own = true; cache.set(name, m); return m; }, face, food, matte, toadstool, puff, lin, mul, ident, trs, mix, seeded, LAYER };
 })(typeof window !== 'undefined' ? window : globalThis);

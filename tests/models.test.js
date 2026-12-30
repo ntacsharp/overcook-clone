@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { Data, start } = require('./helpers');
-for (const f of ['models', 'critters', 'scenery']) require(path.join(__dirname, '..', 'src', f + '.js'));
+for (const f of ['models', 'critters', 'town', 'scenery']) require(path.join(__dirname, '..', 'src', f + '.js'));
 const M = globalThis.MSC.Models, V = globalThis.MSC.Scenery;
 
 function check(b, label) {
