@@ -92,10 +92,21 @@ void main(){vec4 p=vec4(aPos,1);vec3 w=place(uTime);vC=uVP*vec4(w,1);vP=uPrevVP*
 invariant gl_Position;out vec3 vW,vN,vO,vM;flat out vec4 vCol,vMat,vEx;flat out mat3 vR;
 void main(){vW=place(uTime);${NORMALW}vN=wn;vec3 s=vec3(length(c0),length(c1),length(c2));
  vO=aPos*s*iQ.x*.8+fract(iQ.w*vec3(.317,.731,.173)+.11);vM=iQ.z>5.5?vec3(aPos.y):aNor/s;vR=mat3(c0/s.x,c1/s.y,c2/s.z);vCol=iCol;vMat=iP;vEx=iQ;gl_Position=uVP*vec4(vW,1);}`;
+  /* how all water moves: a slow swell under two layers of small waves */
+  const WAVES = `vec2 roll(vec2 p,vec2 d,float w,float t){return d*cos(dot(p,d)*w+t);}
+vec2 swell(vec2 p,float t){return roll(p,vec2(.8,.6),1.3,t*1.1)+roll(p,vec2(-.45,.89),2.1,t*1.5)+roll(p,vec2(.98,-.2),3.1,t*1.9);}
+/* where to look in the mirror: bent by the big, smooth waves alone, as small ones would tear the picture to bits */
+vec2 slide(sampler2DArray T,vec2 p,float t,vec2 s){return ((textureLod(T,vec3(p*.13+vec2(t*.03,-t*.022),16.),3.5).xy*2.-1.)*.55+s)*vec2(.03,.05);}`;
+  /* Light that goes in on the sunny side and comes out here. thin: how little lies in its way, asked of the shadow map
+     a little and a lot nearer to the sun. Leaves let the most through and turn it yellow; skin and petals turn it warm */
+  const GLOW = `vec3 inner(vec3 alb,float soft,float leaf,float thin,float raw,float sh,vec3 n,vec3 v,vec3 L){
+ float back=.55+.45*pow(clamp(dot(v,-normalize(L+n*.45))*.5+.5,0.,1.),2.),edge=mix(smoothstep(-.95,.25,raw),1.,leaf),rim=pow(1.-clamp(dot(n,v),0.,1.),2.);
+ vec3 hue=alb/max(max(alb.r,max(alb.g,alb.b)),.01),col=mix(pow(max(alb,vec3(.004)),vec3(.62))*vec3(1.2,.84,.74),hue*vec3(1.25,1.,.55)*sqrt(max(alb.r,max(alb.g,alb.b))),leaf);
+ return col*(soft*thin*thin*edge*back*(1.-smoothstep(-.1,.75,raw)*sh)*(1.+rim)*mix(.24,.85,leaf));}`;
   const RINGS = `vec2 rings(vec2 p,float t){vec2 o=vec2(0);for(int k=0;k<2;k++){vec2 q=p*(1.2+float(k)*.7)+float(k)*7.3,i=floor(q),f=fract(q)-.5;float h=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),u=fract(t*.8+h);vec2 d=f-(vec2(h,fract(h*57.))-.5)*.4;float r=length(d),e=r-u*.34;o+=d/(r+.01)*sin(e*46.)*smoothstep(.09,0.,abs(e))*(1.-u);}return o;}`;
   const MAIN_F = q => HEAD + `#define TRI ${q.tri}\n#define BLOCK ${q.block}\n#define PCF ${q.pcf}\n` + COMMON + GRADE + `
 in vec3 vW,vN,vO,vM;flat in vec4 vCol,vMat,vEx;flat in mat3 vR;out vec4 o;
-uniform sampler2DArray uTexA,uTexB;uniform sampler2D uSky,uAO,uDepthL;uniform sampler2DShadow uShadow,uShadowF,uLive;uniform float uTwo;uniform mat4 uLightF;uniform vec4 uCap,uCliff;uniform vec3 uSecond;uniform float uRain;uniform int uFar;
+uniform sampler2DArray uTexA,uTexB;uniform sampler2D uSky,uAO,uDepthL,uMirror;uniform float uFlat;uniform sampler2DShadow uShadow,uShadowF,uLive;uniform float uTwo;uniform mat4 uLightF;uniform vec4 uCap,uCliff;uniform vec3 uSecond;uniform float uRain;uniform int uFar;
 uniform mat4 uLight;uniform vec3 uEye,uL,uSunC,uAmb;uniform vec4 uFog,uPL[8],uPC[8];uniform vec3 uShadowK;uniform vec2 uRes;uniform float uTime,uPlate,uTone;uniform int uN; /* uTone: write finished screen colours, for frames that skip the later steps */
 float D(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(d*d);}
 float V(float nv,float nl,float a){float k=a*.5+.03;return .25/((nv*(1.-k)+k)*(nl*(1.-k)+k));}
@@ -129,6 +140,8 @@ vec3 fine(vec3 P,vec3 an,vec3 X,vec3 Y,float L){int ax=an.y>=max(an.x,an.z)?1:an
  if(ax==1){t=textureGrad(uTexB,vec3(P.xz,L),X.xz,Y.xz).xy*2.-1.;return vec3(t.x,0,t.y);}if(ax==0){t=textureGrad(uTexB,vec3(P.zy,L),X.zy,Y.zy).xy*2.-1.;return vec3(0,t.y,t.x);}t=textureGrad(uTexB,vec3(P.xy,L),X.xy,Y.xy).xy*2.-1.;return vec3(t,0);}
 /* rings where rain lands on water */
 ${RINGS}
+${WAVES}
+${GLOW}
 void main(){
  vec3 g=normalize(vN),v=normalize(uEye-vW),n=g,alb=vCol.rgb;float glow=vCol.a,rough=vMat.x,metal=vMat.y,coat=vMat.z,soft=vEx.y,tao=1.;int kind=int(vEx.z+.5);
  if(kind==2){vec3 e=alb*glow;float f=1.-exp(-uFog.x*max(0.,length(uEye-vW)-uFog.y));o=vec4(min(mix(e,textureLod(uSky,skyUV(-v),3.).rgb,f*.5),vec3(20.)),1.-uPlate);if(uTone>.5)o.rgb=grade(o.rgb,gl_FragCoord.xy/uRes);return;}
@@ -146,7 +159,7 @@ void main(){
   if(uFar==1&&kind==0&&uCap.a>0.&&vMat.z<.95){float k=smoothstep(.45,.75,n.y+(m.y-.75)*.5)*uCap.a;alb=mix(alb,uCap.rgb*mix(.85,1.1,m.y),k);rough=mix(rough,.9,k);} /* snow or moss settles on top */
  }
  if(kind==1&&uPlate>.5){rough=.07;alb*=mix(.7,1.25,textureLod(uTexA,vec3(vW.xz*.06,7.),1.).a);}
- else if(kind==1){vec2 p=vW.xz;float t=uTime;vec2 a1=texture(uTexB,vec3(p*.13+vec2(t*.018,t*.011),16.)).xy*2.-1.,a2=texture(uTexB,vec3(p*.31-vec2(t*.021,-t*.027),16.)).xy*2.-1.;n=normalize(g+vec3(a1.x+a2.x,0,a1.y+a2.y)*.34);if(uRain>0.){vec2 q=rings(p,t)*uRain;n=normalize(n+vec3(q.x,0,q.y)*.55);}rough=.07;alb*=mix(.7,1.25,textureLod(uTexA,vec3(p*.06,7.),1.).a);}
+ else if(kind==1){vec2 p=vW.xz;float t=uTime;vec2 a1=texture(uTexB,vec3(p*.13+vec2(t*.026,t*.016),16.)).xy*2.-1.,a2=texture(uTexB,vec3(p*.31-vec2(t*.032,-t*.038),16.)).xy*2.-1.,big=swell(p,t)*.03;a1=(a1+a2)*.34+big;n=normalize(g+vec3(a1.x,0,a1.y));if(uRain>0.){vec2 q=rings(p,t)*uRain;n=normalize(n+vec3(q.x,0,q.y)*.55);}rough=.07;alb*=mix(.7,1.25,textureLod(uTexA,vec3(p*.06,7.),1.).a);}
  /* where the surface bends inside one pixel, widen the highlight so it does not sparkle */
  vec3 gx=dFdx(g),gy=dFdy(g);float bend=min(.25*(dot(gx,gx)+dot(gy,gy)),.2),ac=sqrt(.00022+bend);rough=min(1.,sqrt(sqrt(rough*rough*rough*rough+bend)));
  float nv=clamp(dot(n,v),.02,1.),gv=clamp(dot(g,v),.02,1.),a=rough*rough;
@@ -159,7 +172,8 @@ float wrap=clamp((raw+soft*.6)/(1.+soft*.6),0.,1.),nl=clamp(raw,0.,1.);
  float gh=clamp(dot(g,h),0.,1.),fc=(.04+.96*pow(1.-vh,5.))*coat,cn=clamp(gnl,0.,1.);
  vec3 bleed=mix(vec3(1),pow(max(dif,vec3(.02)),vec3(.35)),soft*(1.-nl));
  vec3 lit=dif*wrap*bleed;if(kind<6)lit+=F*D(nh,a)*V(nv,nl,a)*nl;if(coat>0.)lit=lit*(1.-fc)+fc*D(gh,ac)*V(gv,cn,ac)*cn;
- vec3 c=lit*uSunC*sh*mix(1.,ao,.35);float sunny=dot(c,vec3(.3,.6,.1));
+ vec3 c=lit*uSunC*sh*mix(1.,ao,.35);
+ if(soft>.25&&kind!=1&&kind!=5&&kind<6){float leaf=step(abs(vMat.w-15.),.5),thin=1.;if(uFar>0){thin=0.;for(int i=0;i<2;i++){vec3 q=(uLightF*vec4(vW-g*.08+uL*(i==0?.3:.95),1)).xyz*.5+.5;thin+=textureLod(uShadowF,vec3(q.xy,q.z-.0009),0.)*.5;}}c+=inner(alb,soft,leaf,thin,raw,sh,n,v,uL)*uSunC*mix(1.,ao,.5);}float sunny=dot(c,vec3(.3,.6,.1));
  /* lanterns, stoves, fires */
  for(int i=0;i<uN;i++){vec3 q=uPL[i].xyz-vW;float d2=dot(q,q),r=uPL[i].w;if(d2>r*r)continue;vec3 l=q/sqrt(d2);float at=1.-d2/(r*r);at*=at/(d2*.8+.35);float k=dot(n,l),kw=clamp((k+soft*.6)/(1.+soft*.6),0.,1.);if(uFar==1&&coat<=0.){c+=uPC[i].rgb*at*dif*kw*ao;continue;}vec3 hh=normalize(v+l);float kk=clamp(k,0.,1.);
   c+=uPC[i].rgb*at*(dif*kw+(f0*D(clamp(dot(n,hh),0.,1.),max(a,.03))*V(nv,kk,a)+coat*.05*D(clamp(dot(g,hh),0.,1.),.02)*V(gv,kk,.02))*kk)*ao;}
@@ -174,6 +188,7 @@ float wrap=clamp((raw+soft*.6)/(1.+soft*.6),0.,1.),nl=clamp(raw,0.,1.);
   if(coat>0.&&kind!=1)e=e*(1.-ca)+(textureLod(uSky,skyUV(rg),1.2).rgb+uAmb*.3)*ca*clamp(ao+.15,0.,1.)*mix(.35,1.,clamp(rg.y*3.+.5,0.,1.));
   c+=e;
  }
+ if(kind==1&&uPlate<.5&&abs(vW.y-uFlat)<.12){vec4 m=textureLod(uMirror,gl_FragCoord.xy/uRes+slide(uTexB,vW.xz,uTime,swell(vW.xz,uTime)*.03),0.);c=mix(c,m.rgb*m.rgb*4./max(m.a*m.a,.05),m.a*(.45+.5*Fa.x));}
  c+=vCol.rgb*glow;
  /* aerial haze: thicker low down, tinted by the sky in that direction */
  float dist=length(uEye-vW),low=clamp((-vW.y-.35)*uFog.z,0.,1.),fog=1.-exp(-uFog.x*max(0.,dist-uFog.y)-low*low*1.6);
@@ -185,15 +200,15 @@ float wrap=clamp((raw+soft*.6)/(1.+soft*.6),0.,1.),nl=clamp(raw,0.,1.);
   /* The landscape seen from a travelling camera: every pixel is drawn anew each frame, so this one is short. Sky light
      and haze are worked out at the corners of each shape; each pixel gets one texture lookup, one soft shadow, diffuse
      lamps, and reflections only where it is glazed or wet. What each piece of ground looks like comes from one painted picture */
-  const ROAM_V = MAIN_V.replace('mix(1.,uWind.w,in_)', '(1.-smoothstep(.72,1.,length((q.xz-uGate.xy)/uGate.zw)))') /* weather keeps to its own land */.replace(HEAD, () => HEAD + COMMON + 'uniform sampler2D uSky;uniform vec4 uGate;uniform vec3 uAmb;uniform vec4 uFog;out vec3 vI;out vec4 vH;').replace(/\}\s*$/, () => `
+  const ROAM_V = MAIN_V.replace('vW=place(uTime);', 'vW=place(uTime);vA=mix(1.,jA.x,uGhost);if(iQ.z>5.5&&iQ.z<6.5){vec2 d=vW.xz-uBus.xz;float k=exp(-dot(d,d)*.8)*aPos.y;vW.xz+=normalize(d+.001)*k*.28;vW.y=mix(vW.y,iB.w,k*.85);}') /* grass lies down under the bus */.replace('mix(1.,uWind.w,in_)', '(1.-smoothstep(.72,1.,length((q.xz-uGate.xy)/uGate.zw)))') /* weather keeps to its own land */.replace(HEAD, () => HEAD + COMMON + 'layout(location=5) in vec4 jA;uniform float uGhost;flat out float vA;uniform vec3 uBus;uniform sampler2D uSky;uniform vec4 uGate;uniform vec3 uAmb;uniform vec4 uFog;out vec3 vI;out vec4 vH;').replace(/\}\s*$/, () => `
  vI=textureLod(uSky,skyUV(wn),5.5).rgb*.75+uAmb*(.72+.28*wn.y);vec3 e=vW-uEye;float d=length(e);e/=d;vH=vec4(textureLod(uSky,skyUV(normalize(vec3(e.x,abs(e.y)*.12+.02,e.z))),3.5).rgb,min(1.-exp(-uFog.x*max(0.,d-uFog.y)),.96));}`);
-  const ROAM = HEAD + COMMON + GRADE + `in vec3 vW,vN,vO,vM,vI;in vec4 vH;flat in vec4 vCol,vMat,vEx;flat in mat3 vR;out vec4 o;
+  const ROAM = HEAD + COMMON + GRADE + `in vec3 vW,vN,vO,vM,vI;in vec4 vH;flat in vec4 vCol,vMat,vEx;flat in mat3 vR;flat in float vA;out vec4 o;
 uniform sampler2DArray uTexA,uTexB;uniform sampler2D uSky;uniform sampler2DShadow uShadowF,uLive;uniform mat4 uLight,uLightF;uniform vec3 uEye,uL,uSunC,uAmb;uniform sampler2D uGround;uniform vec4 uGroundAt,uPL[8],uPC[8];uniform vec2 uRes;uniform float uTime;uniform int uN;
+${GLOW}
 void main(){vec3 g=normalize(vN),alb=vCol.rgb,n=g,c;float soft=vEx.y,lay=vMat.w;int kind=int(vEx.z+.5);
  if(kind==2)c=alb*vCol.a;
  else{vec3 X=dFdx(vO),Y=dFdy(vO);
   if(kind==6)alb*=mix(.3,1.3,vM.x)*mix(.8,1.2,fract(vEx.w*5.7));
-  else if(kind==1){vec2 a=texture(uTexB,vec3(vW.xz*.21+vec2(uTime*.02,uTime*.014),16.)).xy*2.-1.;n=normalize(g+vec3(a.x,0,a.y)*.5);}
   else if(vMat.w>.5){vec3 an=abs(vM);int ax=an.y>=max(an.x,an.z)?1:an.x>an.z?0:2;vec2 q=ax==1?vO.xz:ax==0?vO.zy:vO.xy,dx=ax==1?X.xz:ax==0?X.zy:X.xy,dy=ax==1?Y.xz:ax==0?Y.zy:Y.xy;
    if(kind==5){vec2 m=(vW.xz-uGroundAt.xy)*uGroundAt.zw;alb=textureLod(uGround,m,0.).rgb;alb*=alb;lay=floor(texelFetch(uGround,ivec2(m*vec2(textureSize(uGround,0))),0).a*255./8.+.5);} /* the board's painted ground: colour, and which texture */
    float lod=.5*log2(max(max(dot(dx,dx),dot(dy,dy)),1e-12))+log2(float(textureSize(uTexB,0).x))-.35; /* seen from above, one level fits both ways: quicker, and just as sharp */
@@ -206,18 +221,55 @@ void main(){vec3 g=normalize(vN),alb=vCol.rgb,n=g,c;float soft=vEx.y,lay=vMat.w;
   c=uSunC*sh*clamp((raw+soft*.6)/(1.+soft*.6),0.,1.)+vI;
   for(int i=0;i<uN;i++){vec3 q=uPL[i].xyz-vW;float d2=dot(q,q),r2=uPL[i].w*uPL[i].w;if(d2>r2)continue;float at=1.-d2/r2;c+=uPC[i].rgb*at*at/(d2*.8+.35)*clamp((dot(n,q)/sqrt(d2)+soft*.6)/(1.+soft*.6),0.,1.);}
   c=c*alb+alb*vCol.a;
+  if(soft>.25&&kind<5){float leaf=step(abs(vMat.w-15.),.5),thin=1.;if(leaf>.5){vec3 q=(uLightF*vec4(vW-g*.08+uL*.6,1)).xyz*.5+.5;thin=textureLod(uShadowF,vec3(q.xy,q.z-.0009),0.)*.85;}c+=inner(alb,soft,leaf,thin,raw,sh,n,normalize(uEye-vW),uL)*uSunC;}
   if(vMat.z>0.){vec3 v=normalize(uEye-vW),h=normalize(v+uL);float f=(.04+.96*pow(1.-clamp(dot(n,v),0.,1.),5.))*vMat.z;c=mix(c,textureLod(uSky,skyUV(reflect(-v,n)),1.5).rgb+uAmb*.3,f)+uSunC*sh*pow(clamp(dot(n,h),0.,1.),220.)*1.2*vMat.z;}
  }
- c=mix(c,vH.rgb,vH.a);o=vec4(grade(min(c,vec3(20.)),gl_FragCoord.xy/uRes),1);}`;
+ c=mix(c,vH.rgb,vH.a);o=vec4(grade(min(c,vec3(20.)),gl_FragCoord.xy/uRes),vA);}`;
+
+  /* What stands by the water, upside down below it: lit at its corners only, because the waves blur it anyway.
+     Colours are kept as the square root of a quarter, so bright lamps still fit. Alpha: is there anything */
+  const MIRROR_V = HEAD + COMMON + INSTANCE + `layout(location=8) in vec4 iCol;layout(location=9) in vec4 iP;layout(location=10) in vec4 iQ;uniform mat4 uVP,uLightF;uniform sampler2D uSky;uniform vec3 uL,uSunC,uAmb;out vec3 vC,vS,vL;out float vY;
+void main(){vec4 p=vec4(aPos,1);vec3 w=vec3(dot(iA,p),dot(iB,p),dot(iC,p));vY=iQ.z>5.5?-99.:w.y;${NORMALW}vL=(uLightF*vec4(w+wn*.12,1)).xyz*.5+.5;
+ vS=iCol.rgb*uSunC*clamp((dot(wn,uL)+iQ.y*.6)/(1.+iQ.y*.6),0.,1.);vC=iCol.rgb*(textureLod(uSky,skyUV(wn),5.5).rgb*.75+uAmb*(.72+.28*wn.y)+iCol.a);gl_Position=uVP*vec4(w,1);}`;
+  const MIRROR = HEAD + 'in vec3 vC,vS,vL;in float vY;out vec4 o;uniform float uFlat;uniform sampler2DShadow uShadowF;void main(){if(vY<uFlat)discard;float sh=all(lessThan(abs(vL-.5),vec3(.495)))?textureLod(uShadowF,vec3(vL.xy,vL.z-.0012),0.):1.;o=vec4(sqrt(min((vC+vS*sh)*.25,vec3(1))),1);} /* the shadow map is read here and not at the corners: some drivers crash on that */';
+  /* Water on the map. Two layers of waves and a slow swell move over it and bend what it mirrors. Out at sea (metal 1)
+     it knows how far the shore is: clear and shallow there, with lines of foam that roll in and wash up the beach */
+  const WATER = HEAD + COMMON + GRADE + `in vec3 vW,vI;in vec4 vH;flat in vec4 vCol,vMat,vEx;out vec4 o;
+uniform sampler2DArray uTexB;uniform sampler2D uSky,uMirror,uShore;uniform sampler2DShadow uShadowF,uLive;uniform mat4 uLight,uLightF;uniform vec3 uEye,uL,uSunC,uAmb;uniform vec4 uGroundAt,uWake;uniform vec2 uRes;uniform float uTime;
+${WAVES}
+void main(){vec2 p=vW.xz;float t=uTime,c=-3.,sh=1.,foam=0.,clear=1.;bool sea=vMat.y>.5;
+ vec2 a=texture(uTexB,vec3(p*.17+vec2(t*.021,t*.013),16.)).xy*2.-1.,b=texture(uTexB,vec3(p*.41+vec2(-t*.034,t*.027),16.)).xy*2.-1.;
+ vec2 big=swell(p,t)*(sea?.045:.022),w=a*.3+b*.26+big;vec3 n=normalize(vec3(w.x,1,w.y));
+ vec3 s=(uLightF*vec4(vW,1)).xyz*.5+.5;if(all(lessThan(abs(s-.5),vec3(.495))))sh=textureLod(uShadowF,vec3(s.xy+w*.004,s.z-.0009),0.);
+ s=(uLight*vec4(vW,1)).xyz*.5+.5;if(all(lessThan(abs(s-.5),vec3(.495))))sh*=textureLod(uLive,vec3(s.xy+w*.01,s.z-.0014),0.);
+ vec3 alb=vCol.rgb;
+ if(sea){c=textureLod(uShore,(p-uGroundAt.xy)*uGroundAt.zw,0.).r*8.-6.;float r=a.x+b.y; /* r: breaks the lines up */
+  alb=mix(vec3(.62,.56,.36),mix(vec3(.1,.58,.62),alb,smoothstep(-.2,-3.,c)),smoothstep(.5,-.75,c))*mix(1.,.6,smoothstep(-2.,-5.8,c));
+  float reach=.3+.13*sin(t*.9+p.x*.35+p.y*.22)+r*.1;foam=smoothstep(reach-.34,reach,c); /* the edge of the water, washing up and down */
+  float u=fract(c*.42-t*.11+r*.1+.12*sin(p.x*.5-p.y*.4)),line=smoothstep(0.,.05,u)*smoothstep(.2,.05,u)*smoothstep(-3.6,-1.,c)*smoothstep(.45,.0,c);foam=max(foam*.95,line*smoothstep(-.35,.5,r+b.x*.6)*.85);
+  clear=max(smoothstep(.62,.2,c),foam);}
+ /* foam round the floating bus, and the wake it draws. uWake: where it is, which way it looks, 0 to 1 as it floats and up to 2 at speed */
+ vec2 d=p-uWake.xy;if(uWake.w>.01&&dot(d,d)<49.){vec2 h=vec2(sin(uWake.z),cos(uWake.z));float f=dot(d,h),s=abs(dot(d,vec2(h.y,-h.x))),fast=max(0.,uWake.w-1.),r=a.x*.5+b.y*.5,back=-f-.6;
+  float ring=smoothstep(.3,.0,abs(length(vec2(s/1.3,f/1.7))-1.02-.05*sin(t*2.6)+r*.16)),arm=smoothstep(.16+back*.05,0.,abs(s-.75-back*.4+r*.25))*smoothstep(-.4,.5,back)*smoothstep(6.,.8,back),churn=smoothstep(.75,.1,s+r*.5)*smoothstep(-.1,.7,back)*smoothstep(3.4,.4,back);
+  float w=max(ring*min(1.,uWake.w)*(sea?.7:.45),fast*max(arm,churn*.7)*(.7+r));foam=max(foam,clamp(w,0.,1.));clear=max(clear,foam);}
+ float net=1.-abs(a.x+b.x)-abs(a.y-b.y);alb*=1.+smoothstep(.35,.95,net)*(sea?.45*smoothstep(-5.,-.5,c)+.12:.3); /* light dancing on the bottom */
+ vec3 v=normalize(uEye-vW),r=reflect(-v,n),light=uSunC*sh*clamp(dot(n,uL)*.8+.2,0.,1.)+vI;float nv=clamp(dot(n,v),0.,1.);
+ vec3 col=alb*light+alb*vCol.a,sky=textureLod(uSky,skyUV(r),1.).rgb+uAmb*.3;vec4 m=textureLod(uMirror,gl_FragCoord.xy/uRes+slide(uTexB,p,t,big),0.);
+ /* from this high up real water mirrors little; it is helped along, more so what stands by it */
+ col=mix(col,sky,.1+.8*pow(1.-nv,3.));col=mix(col,m.rgb*m.rgb*4./max(m.a*m.a,.05),m.a*.62);
+ col=mix(col,vec3(.95,.98,1.)*light,foam);col+=uSunC*sh*pow(clamp(dot(n,normalize(v+uL)),0.,1.),260.)*2.2*(1.-foam);
+ col=mix(col,vH.rgb,vH.a);o=vec4(grade(min(col,vec3(20.)),gl_FragCoord.xy/uRes),clear);}`;
 
   /* Ripples laid over the finished still picture of flat water. Alpha scales what is there, colour is added to it,
      so shadows already laid over the water stay */
-  const RIPPLE = HEAD + COMMON + `in vec3 vW,vN,vO,vM;flat in vec4 vCol,vMat,vEx;flat in mat3 vR;out vec4 o;uniform sampler2DArray uTexB;uniform sampler2D uSky,uT;uniform vec3 uEye,uL,uSunC;uniform vec4 uFog;uniform float uTime,uRain;
+  const RIPPLE = HEAD + COMMON + `in vec3 vW,vN,vO,vM;flat in vec4 vCol,vMat,vEx;flat in mat3 vR;out vec4 o;uniform sampler2DArray uTexB;uniform sampler2D uSky,uT,uMirror,uMirrorL;uniform vec2 uRes;uniform float uFlat;uniform vec3 uEye,uL,uSunC;uniform vec4 uFog;uniform float uTime,uRain;
+${WAVES}
 ${RINGS}
-void main(){vec2 p=vW.xz;float t=uTime;vec2 a=(texture(uTexB,vec3(p*.13+vec2(t*.018,t*.011),16.)).xy+texture(uTexB,vec3(p*.31-vec2(t*.021,-t*.027),16.)).xy)*2.-2.;vec3 n=normalize(vec3(a.x*.34,1,a.y*.34));if(uRain>0.){vec2 q=rings(p,t)*uRain;n=normalize(n+vec3(q.x,0,q.y)*.55);}
+void main(){vec2 p=vW.xz;float t=uTime;vec2 big=swell(p,t)*.03,a=(texture(uTexB,vec3(p*.13+vec2(t*.026,t*.016),16.)).xy+texture(uTexB,vec3(p*.31-vec2(t*.032,-t*.038),16.)).xy)*.68-.68+big;vec3 n=normalize(vec3(a.x,1,a.y));if(uRain>0.){vec2 q=rings(p,t)*uRain;n=normalize(n+vec3(q.x,0,q.y)*.55);}
  vec3 e=uEye-vW,v=normalize(e),r=reflect(-v,n),r0=vec3(-v.x,v.y,-v.z);float k=exp(-uFog.x*max(0.,length(e)-uFog.y)),f=.04+.96*pow(1.-clamp(dot(n,v),0.,1.),5.),sun;vec4 was=texelFetch(uT,ivec2(gl_FragCoord.xy),0);sun=smoothstep(0.,.2,was.a);
  vec3 c=(textureLod(uSky,skyUV(r),.5).rgb-textureLod(uSky,skyUV(r0),.5).rgb)*(f+.05)+uSunC*pow(clamp(dot(n,normalize(v+uL)),0.,1.),220.)*1.4*sun;
- vec3 b=max(was.rgb,vec3(.004)),q=pow(max(pow(b,vec3(2.2))*mix(1.,clamp(dot(n,uL)/max(uL.y,.1),.55,1.6),k)+c*k,vec3(0)),vec3(1./2.2)),s=q/b;float m=min(1.,min(s.x,min(s.y,s.z)));o=vec4(min(q,vec3(1))-b*m,m);}`;
+ float dim=1.;if(abs(vW.y-uFlat)<.12){vec2 u=gl_FragCoord.xy/uRes+slide(uTexB,p,t,big);vec4 m=textureLod(uMirror,u,0.),l=textureLod(uMirrorL,u,0.);m=mix(m,l,l.a);c+=(m.rgb*m.rgb*4.-textureLod(uSky,skyUV(r0),1.).rgb*.6*m.a)*(.5+.5*f)*mix(.7,1.,sun);dim=1.-m.a*.4;} /* what stands by the water */
+ vec3 b=max(was.rgb,vec3(.004)),q=pow(max(pow(b,vec3(2.2))*dim*mix(1.,clamp(dot(n,uL)/max(uL.y,.1),.55,1.6),k)+c*k,vec3(0)),vec3(1./2.2)),s=q/b;float m=min(1.,min(s.x,min(s.y,s.z)));o=vec4(min(q,vec3(1))-b*m,m);}`;
 
   const BACK_F = HEAD + COMMON + GRADE + `
 in vec2 uv;out vec4 o;uniform float uTone;uniform mat4 uInv;uniform sampler2D uSky;uniform vec3 uEye,uDisc;uniform vec4 uMoon;uniform float uTime;
@@ -271,5 +323,5 @@ void main(){vec4 t=textureLod(uT,uv,0.);if(uIcon>.5){o=vec4(film(t.rgb/max(t.a,.
 void main(){vec4 c=textureLod(uT,uv,0.);any1=max(c.a,uIcon);if(uIcon<.5)c.a=1.;float m=dot(c.rgb,vec3(.3,.59,.11)),a=l(vec2(-1,-1)),b=l(vec2(1,-1)),d=l(vec2(-1,1)),e=l(vec2(1,1)),lo=min(m,min(min(a,b),min(d,e))),hi=max(m,max(max(a,b),max(d,e)));if(any1<.5||hi-lo<max(.03,hi*.1)){o=c;return;} /* the still picture is smooth already */
  vec2 g=vec2((d+e)-(a+b),(a+d)-(b+e));float r=max((a+b+d+e)*.03,.008);g=clamp(g/(min(abs(g.x),abs(g.y))+r),-7.,7.)*uPx;vec4 p=.5*(textureLod(uT,uv+g*-.1667,0.)+textureLod(uT,uv+g*.1667,0.)),q=p*.5+.25*(textureLod(uT,uv+g*-.5,0.)+textureLod(uT,uv+g*.5,0.));float k=dot(q.rgb,vec3(.3,.59,.11));o=k<lo||k>hi?p:q;if(uIcon<.5)o.a=1.;}`;
 
-  root.MSC.Shaders = { QUAD, TEXTURES, TEXPACK, SKY, SHADOW_V, SHADOW_F, PRE_V, PRE_F, MAIN_V, MAIN_F, ROAM_V, ROAM, RIPPLE, BACK_F, AO, AO_BLUR, TILE, NEIGH, MOTION, DOF, DOWN, UP, JOIN, FINAL, EDGE };
+  root.MSC.Shaders = { MIRROR_V, MIRROR, WATER, QUAD, TEXTURES, TEXPACK, SKY, SHADOW_V, SHADOW_F, PRE_V, PRE_F, MAIN_V, MAIN_F, ROAM_V, ROAM, RIPPLE, BACK_F, AO, AO_BLUR, TILE, NEIGH, MOTION, DOF, DOWN, UP, JOIN, FINAL, EDGE };
 })(window);

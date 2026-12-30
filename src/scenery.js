@@ -1,7 +1,7 @@
 /* Midnight Snack Club - the world around each kitchen: land, plants, weather, creatures. No GL here. */
 (function (root) {
   'use strict';
-  const M = root.MSC.Models, { paint, glow, enamel, food, matte, metal, box, face, seeded, mix, lin, toadstool, puff, raw, INK, WHITE } = M, TAU = Math.PI * 2;
+  const Town = root.MSC.Town, M = root.MSC.Models, { paint, glow, enamel, food, metal, box, face, seeded, mix, lin, toadstool, puff, raw, INK, WHITE } = M, TAU = Math.PI * 2;
   const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
   const rgb = h => [1, 3, 5].map(i => lin(parseInt(h.slice(i, i + 2), 16)));
 
@@ -57,7 +57,7 @@
   /* numbers the renderer needs for a place */
   function look(env, w, h) {
     const p = PLACES[env], s = SPAN[env] || [38, 10, 30], still = env === 'pond' ? 0 : env === 'title' ? 1.6 : 1.4;
-    return { wind: p.wind, box: [w / 2, s[1], env === 'title' ? 2 : s[1] / 2 - (env === 'forest' || env === 'clouds' || env === 'rooftops' ? 6 : 1.4), p.gust], span: [s[0], s[2], still], rect: [0, 0, w, h], cap: p.cap ? [...rgb(p.cap[0]), p.cap[1]] : null, cliff: rgb(p.cliff), second: rgb(p.second), rain: p.rain || 0 };
+    return { wind: p.wind, box: [w / 2, s[1], env === 'title' ? 2 : s[1] / 2 - (env === 'forest' || env === 'clouds' || env === 'rooftops' ? 6 : 1.4), p.gust], span: [s[0], s[2], still], rect: [0, 0, w, h], cap: p.cap ? [...rgb(p.cap[0]), p.cap[1]] : null, cliff: rgb(p.cliff), second: rgb(p.second), rain: p.rain || 0, flat: env === 'snow' ? -0.57 : p.water } /* the hole in the ice */;
   }
 
   /* ---------- the lie of the land: height at any point ---------- */
@@ -117,15 +117,6 @@
     b.push(x, y, z, 0, n, 0, s).add('disc', paint('#6fb068', { rough: 0.95, layer: 'moss', scale: 0.7, soft: 0.3 }), 0, -0.3, 0, 1.5, 0.3, 1.2).add('rock' + n % 3, stone('#8f7c8c'), 0, -0.75, 0, 1.55, 0.75, 1.25).add('rock' + (n + 1) % 3, stone('#7d6b80'), 0.1, -1.35, 0, 0.95, 0.9, 0.8);
     tree(b, -0.35, 0, -0.2, 0.75, ['#7cc26a', '#f0a0be', '#8fd0a0'][n % 3], n); rock(b, 0.75, 0, 0.3, 0.22, '#a898a8', n); b.pop();
   }
-  function house(b, x, y, z, w, h, d, n) {
-    const wall = paint(['#8a5f7c', '#6f64a8', '#9a7288', '#5f5a96'][n % 4], { rough: 0.9, layer: 'brick', scale: 0.75, seed: n % 5 }), tile = paint(['#b85a6c', '#5a6fae', '#a8668c'][n % 3], { rough: 0.8, layer: 'shingle', scale: 0.8 });
-    b.push(x, y, z).add(box(1, 1, 1, 0.012), wall, 0, h / 2, 0, w, h, d);
-    if (n % 3) { /* pitched roof */ const run = w / 2 + 0.16, rise = w * 0.38, len = Math.hypot(run, rise), a = Math.atan2(rise, run); for (const s of [-1, 1]) b.add(box(1, 0.09, 1, 0.02), tile, s * run / 2, h + rise / 2, 0, len + 0.05, 1, d + 0.3, 0, 0, -s * a); b.add(box(0.3, 0.9, 0.3, 0.03), wall, w * 0.24, h + rise * 0.75, -d * 0.2); }
-    else { /* flat roof with a tank or a garden */ b.add(box(1, 0.16, 1, 0.03), stone('#8a80a8'), 0, h + 0.05, 0, w + 0.16, 1, d + 0.16); if (n % 2) b.add('post', paint('#a8785a', { rough: 0.9, layer: 'wood' }), -w * 0.18, h + 0.3, 0, 0.42, 0.75, 0.42).add('cone', tile, -w * 0.18, h + 1.02, 0, 0.52, 0.4, 0.52); else for (let i = 0; i < 3; i++) b.add('bush' + i, leafy('#6fae72', i), (i - 1) * w * 0.26, h + 0.25, d * 0.15, 0.3, 0.26, 0.28); }
-    const cols = Math.max(2, Math.round(w / 0.75)); for (let i = 0; i < cols; i++) for (let k = 0; k < Math.min(6, Math.floor(h / 0.95)); k++) if (seeded(n * 7 + i * 3 + k * 11) > 0.38) b.add(box(0.26, 0.4, 0.05, 0.015), glow(seeded(n + i + k) > 0.7 ? '#9fd0ff' : '#ffc062', 2), (i - (cols - 1) / 2) * w / cols, h - 0.55 - k * 0.95, d / 2);
-    b.pop();
-  }
-
   /* spread things about: f(x, ground height, z, i, distance from the kitchen) */
   function scatter(L, n, r0, r1, seed, f) {
     for (let i = 0; i < n; i++) { const a = seeded(seed + i * 1.37) * TAU, r = r0 + Math.pow(seeded(seed + i * 2.71 + 50), 1.5) * (r1 - r0), c = Math.cos(a), s = Math.sin(a), x = L.cx + Math.max(-1, Math.min(1, s * 1.5)) * L.w / 2 + s * r, z = L.cz + Math.max(-1, Math.min(1, c * 1.5)) * L.h / 2 + c * r; f(x, L.at(x, z), z, i, L.out(x, z)); }
@@ -218,10 +209,10 @@
       const ix = L.w + 3.6, iz = -2.4, iy = L.at(ix, iz); b.push(ix, iy - 0.1, iz, 0, -0.5).add('ball', paint('#dbe9fb', { rough: 0.7, coat: 0.4, layer: 'brick', scale: 0.9, soft: 0.6 }), 0, 0, 0, 1.25, 1.15, 1.25).add('post', paint('#dbe9fb', { rough: 0.7, layer: 'brick', scale: 0.9 }), 0, 0.12, 0.9, 0.5, 0.75, 0.5, Math.PI / 2).add('disc', glow('#ffb35c', 1.6), 0, 0.12, 1.62, 0.36, 0.05, 0.36, Math.PI / 2).pop();
     },
     rooftops(b, L) {
-      let n = 0; /* city blocks with streets between, lower at the front so the view stays open */
+      let n = 0; L.roofs = []; /* city blocks with streets between, lower at the front so the view stays open */
       for (let j = -3; j < 5; j++) for (let i = -4; i < 6; i++) {
         const x = L.cx + (i - 0.5) * 4.6 + (j % 2) * 0.8, z = L.cz + (j - 0.6) * 4.3, d = L.out(x, z), w = 2.5 + seeded(n) * 0.9, dp = 2.4 + seeded(n + 40) * 0.8; n++;
-        const y = L.at(x, z), top = d < 1.9 ? -1.9 - seeded(n) * 2 : Math.min(headroom(L, x, z) - 2, -3.6 + seeded(n + 9) * 3.6 + Math.max(0, d - 6) * 0.25); house(b, x, y, z, w, Math.max(2, top - y), dp, n);
+        const y = L.at(x, z), top = d < 1.9 ? -2.3 - seeded(n) * 1.8 : Math.min(headroom(L, x, z) - 2, -3.6 + seeded(n + 9) * 3.6 + Math.max(0, d - 6) * 0.25); const high = Math.max(2, top - y), roof = Town.block(b, x, y, z, w, high, dp, n); if (roof === 'garden' && d > 1 && d < 8 && z < L.h) L.roofs.push([x - w * 0.22, y + high + 0.16, z + dp * 0.18]);
       }
       for (let i = 0; i < 40; i++) { const x = L.cx + (Math.floor(i / 8) - 2) * 4.6 + 0.5, z = L.cz + (i % 8 - 4) * 3.4; b.add('post', metal('#5a5080'), x, -11, z, 0.05, 1.2, 0.05).add('dot', glow('#ffc062', 4), x, -9.75, z, 0.14); }
       const cord = metal('#4a4270'); for (const [x0, z0, x1, z1, y] of [[-0.3, -0.35, -5.4, -4.2, 1.2], [L.w + 0.3, -0.35, L.w + 5.4, -4, 1.2]]) for (let k = 1; k < 10; k++) { const q = k / 10, yy = y - Math.sin(q * Math.PI) * 0.8 + q * 0.3, x = x0 + (x1 - x0) * q, z = z0 + (z1 - z0) * q; b.add('ball', glow(['#ff8a6a', '#ffd35c', '#7cf0dc', '#ff9dd0'][k % 4], 2.2), x, yy - 0.12, z, 0.1, 0.12, 0.1).add('dot', cord, x, yy, z, 0.03, 0.05, 0.03); }
@@ -229,7 +220,7 @@
   };
   /* everything still: goes to the graphics card once per kitchen */
   function build(b, g) {
-    const env = M.LOOK[g.level.id].env, L = land(env, g.w, g.h), p = PLACES[env], name = 'land:' + g.level.id;
+    const env = M.LOOK[g.level.stage].env, L = land(env, g.w, g.h), p = PLACES[env], name = 'land:' + g.level.id;
     const soil = paint(p.ground[0], { rough: 0.95, layer: p.ground[1], scale: 0.62, soft: 0.25, kind: 'land' }); for (const n of terrain(name, L)) b.add(n, soil);
     BUILD[env](b, L);
     if (env === 'clouds') { /* lawns on the floating islands */ const mats = p.grass[1].map(c => paint(c, { rough: 0.75, soft: 0.9, kind: 'grass' })); for (const [x, y, z, s] of [[-3.4, -1.9, -2.6, 1.25], [L.w + 3.4, -2.6, -1.4, 1.35], [-4.2, -4.4, L.h * 0.6, 1.5], [L.w + 3.2, -4.8, L.h * 0.75, 1.3], [L.cx - 1, -4.8, -5.5, 1.6], [L.cx + 0.4, -6.4, L.h * 0.42, 1.2]]) for (let i = 0; i < 230; i++) { const a = i * 2.4, r = Math.sqrt(i / 230) * 1.35 * s; b.add('tuft', mats[i % 3], x + Math.sin(a) * r * 0.85, y - 0.02, z + Math.cos(a) * r * 0.8, 0.34, 0.2 + seeded(i) * 0.22, 0.34, 0, i); } }
@@ -246,79 +237,76 @@
     weather(b, 'title'); const l = look('title', 0, 0); l.box[0] = 0; l.rect = [-1, -4, 1, 4]; return l;
   }
 
-  /* ---------- creatures. All face +z ---------- */
+  /* ---------- creatures: the animals are in critters.js. All face +z ---------- */
+  const { bird, moth, hopper, duck, cat, penguin, snail, frog, whale, owl, mouse, jelly, hen, crab, glider } = root.MSC.Critters.animals, { walk: gait, wander, perch, now, STILL } = root.MSC.Critters;
   function wings(b, y, z, s, flap, mat, width = 0.9) { for (const q of [-1, 1]) b.push(0, y, z, 0, 0, q * flap).add('leaf', mat, q * 0.02, 0, 0, s * width, s, s * 0.7, Math.PI / 2, 0, -q * Math.PI / 2).pop(); }
-  const eyes = (b, x, y, z, s) => { for (const q of [-1, 1]) b.add('dot', INK, q * x, y, z, s).add('dot', WHITE, q * x + s * 0.3, y + s * 0.4, z + s * 0.6, s * 0.35); };
-  function bird(b, c, t, glide) { const f = glide ? Math.sin(t * 2) * 0.15 + 0.15 : Math.sin(t * 11) * 0.75; b.add('ball', food(c), 0, 0, 0, 0.13, 0.12, 0.2).add('ball', food(c), 0, 0.08, 0.17, 0.1).add('cone', food('#ffb347'), 0, 0.07, 0.25, 0.035, 0.1, 0.035, Math.PI / 2).add('leaf', food(mix(c, '#2a1a3a', 0.25)), 0, 0, -0.16, 0.16, 0.24, 0.3, -Math.PI / 2); eyes(b, 0.06, 0.11, 0.24, 0.022); wings(b, 0.03, 0, 0.36, f, food(mix(c, '#ffffff', 0.2))); }
-  function moth(b, c, t, lit) { const m = lit ? glow(c, 1.5) : paint(c, { rough: 0.6, soft: 1 }); wings(b, 0, 0.03, 0.17, Math.sin(t * 14) * 0.9 + 0.2, m, 1.3); wings(b, 0, -0.05, 0.12, Math.sin(t * 14) * 0.9 + 0.1, m, 1.3); b.add('pill', INK, 0, 0, 0, 0.03, 0.09, 0.03, Math.PI / 2); }
-  function hopper(b, c, t, ears) { const h = Math.abs(Math.sin(t * 4)), k = matte(c); b.push(0, h * 0.26, 0, -Math.cos(t * 4) * 0.2).add('ball', k, 0, 0.17, -0.03, 0.17, 0.16, 0.22).add('ball', k, 0, 0.33, 0.14, 0.13).add('dot', matte('#ffffff'), 0, 0.2, -0.25, 0.07); if (ears) for (const q of [-1, 1]) b.add('pill', k, q * 0.05, 0.53, 0.1, 0.055, 0.15, 0.045, -0.25, 0, -q * 0.15); eyes(b, 0.07, 0.36, 0.24, 0.025); b.add('dot', paint('#ff8aa0', { rough: 0.6 }), 0, 0.32, 0.27, 0.02); for (const q of [-1, 1]) b.add('dot', k, q * 0.09, 0.03, 0.06, 0.05, 0.04, 0.09); b.pop(); }
-  function duck(b, c, s, t) { b.push(0, Math.sin(t * 2) * 0.012, 0, Math.sin(t * 1.7) * 0.04, 0, 0, s).add('ball', food(c), 0, 0.06, 0, 0.19, 0.14, 0.26).add('cone', food(c), 0, 0.1, -0.2, 0.09, 0.2, 0.09, -1).add('ball', food(c), 0, 0.31, 0.16, 0.12).add('dot', food('#ffa53a'), 0, 0.28, 0.29, 0.07, 0.025, 0.07); eyes(b, 0.07, 0.34, 0.25, 0.022); b.pop(); }
-  function cat(b, c, t, sit) { const k = matte(c), w = sit ? 0 : t * 7; b.add('ball', k, 0, 0.23, 0, 0.13, 0.13, 0.27).add('ball', k, 0, 0.4, 0.26, 0.14, 0.125, 0.12); for (const q of [-1, 1]) { b.add('cone', k, q * 0.08, 0.47, 0.25, 0.05, 0.12, 0.04); for (const e of [-1, 1]) b.add('post', k, q * 0.07, 0, e * 0.16 + Math.sin(w + q * e * 1.6) * 0.05, 0.035, 0.2, 0.035); } eyes(b, 0.06, 0.42, 0.36, 0.026); b.push(0, 0.28, -0.25, -0.5 + Math.sin(t * 2) * 0.1, 0, Math.sin(t * 1.6) * 0.35).add('pill', k, 0, 0.18, 0, 0.055, 0.2, 0.055).pop(); }
-  function penguin(b, t, slide) { const r = Math.sin(t * 7) * 0.14; b.push(0, slide ? 0.13 : 0, 0, slide ? 1.45 : 0, 0, slide ? 0 : r).add('ball', food('#39406e'), 0, 0.27, 0, 0.2, 0.28, 0.18).add('ball', food('#ffffff'), 0, 0.24, 0.05, 0.155, 0.22, 0.15).add('cone', food('#ffb347'), 0, 0.4, 0.16, 0.04, 0.12, 0.04, Math.PI / 2); eyes(b, 0.075, 0.44, 0.155, 0.024); for (const q of [-1, 1]) b.add('pill', food('#39406e'), q * 0.21, 0.27, 0, 0.05, 0.13, 0.09, 0, 0, q * (0.45 + Math.abs(r) * 2)).add('dot', food('#ffb347'), q * 0.08, 0.02, 0.06, 0.07, 0.025, 0.1); b.pop(); }
-  function snail(b, c, t) { b.add('ball', food('#f2dcc0'), 0, 0.06, 0.05, 0.08, 0.06, 0.26 + Math.sin(t * 2) * 0.02).add('ball', paint(c, { rough: 0.3, coat: 1, soft: 0.6, glow: 0.35 }), 0, 0.2, -0.04, 0.11, 0.17, 0.17).add('thin', enamel('#fff3dc'), 0.09, 0.2, -0.04, 0.1, 0.1, 0.1, 0, 0, Math.PI / 2); for (const q of [-1, 1]) b.add('post', food('#f2dcc0'), q * 0.04, 0.09, 0.24, 0.014, 0.14, 0.014, 0.3, 0, -q * 0.3).add('dot', INK, q * 0.08, 0.23, 0.29, 0.026); }
-  function frog(b, hop) { const k = food('#7fce5a'); b.push(0, hop * 0.7, 0, -hop * 0.5).add('ball', k, 0, 0.11, 0, 0.16, 0.11, 0.19); for (const q of [-1, 1]) b.add('dot', k, q * 0.08, 0.21, 0.08, 0.06).add('dot', INK, q * 0.08, 0.225, 0.13, 0.03).add('dot', k, q * 0.16, 0.05, -0.08 - hop * 0.12, 0.06, 0.05, 0.12 + hop * 0.1); b.add('smile', INK, 0, 0.12, 0.185, 0.05).pop(); }
-  function whale(b, t) { const k = paint('#8fb4ec', { rough: 0.5, coat: 0.7, soft: 0.5, layer: 'skin', scale: 0.8 }), w = paint('#f4f8ff', { rough: 0.6, soft: 0.6 }); b.add('ball', k, 0, 0, 0, 0.95, 0.72, 1.5).add('ball', w, 0, -0.17, 0.12, 0.84, 0.6, 1.36); b.push(0, 0.05, -1.3, Math.sin(t * 1.4) * 0.28).add('cone', k, 0, 0, 0.15, 0.42, 1.1, 0.34, -Math.PI / 2); wings(b, 0.02, -0.85, 0.7, 0.2, k, 0.8); b.pop(); for (const q of [-1, 1]) b.push(q * 0.8, -0.25, 0.35, 0, 0, -q * (0.35 + Math.sin(t * 1.4) * 0.3)).add('leaf', k, 0, 0, 0, 0.6, 0.85, 0.9, Math.PI / 2, 0, -q * Math.PI / 2).pop(); eyes(b, 0.7, 0.02, 0.98, 0.085); for (let i = 0; i < 4; i++) { const u = (t * 0.5 + i / 4) % 1; b.add('dot', w, 0, 0.72 + u * 0.8, 0.3 + (i % 2 - 0.5) * u * 0.5, 0.12 * Math.sin(u * Math.PI)); } }
   function balloon(b, c, t) { b.push(0, Math.sin(t * 0.7) * 0.15, 0, 0, t * 0.1); for (let i = 0; i < 8; i++) b.push(0, 0, 0, 0, i / 8 * TAU).add('ball', paint(i % 2 ? c : '#fff3dc', { rough: 0.6, soft: 0.6, layer: 'cloth', scale: 0.8 }), 0, 0, 0.2, 0.36, 0.78, 0.5).pop(); b.add(box(0.36, 0.28, 0.36, 0.05), paint('#a8784a', { rough: 0.9, layer: 'cloth' }), 0, -1.25, 0).add('drop', glow('#ffb347', 3), 0, -0.98, 0, 0.06, 0.09, 0.06); for (const q of [-1, 1]) for (const e of [-1, 1]) b.add('post', bark('#7a5a44'), q * 0.15, -1.12, e * 0.15, 0.012, 0.5, 0.012); b.pop(); }
   const TRAIN = ['#ff7a6e', '#ffd35c', '#2fc4b8', '#7db8ff'];
   function wagon(o, i, t) { const c = enamel(TRAIN[i % 4]); o.add(box(0.5, 0.12, 0.78, 0.04), enamel('#5a4a8c'), 0, 0.16, 0); if (!i) { o.add('post', c, 0, 0.42, -0.12, 0.2, 0.52, 0.2, Math.PI / 2).add(box(0.46, 0.52, 0.32, 0.05), enamel('#ffd35c'), 0, 0.46, -0.24).add('post', enamel('#3a2c50'), 0, 0.58, 0.26, 0.07, 0.24, 0.07).add('dot', glow('#ffe9a8', 4), 0, 0.42, 0.42, 0.07); face(o, 0.4, 0.4, 0.16); for (let k = 0; k < 4; k++) { const u = (t * 0.9 + k / 4) % 1; o.add('dot', paint('#ffffff', { rough: 1, soft: 1 }), 0, 0.85 + u * 0.8, 0.26 - u * 0.7, 0.15 * Math.sin(u * Math.PI)); } } else { o.add(box(0.46, 0.3, 0.7, 0.04), c, 0, 0.36, 0); o.push(0, 0.47, 0, 0, 0, 0, 1).call([raw.berry, raw.tomato, raw.mushroom, raw.pumpkin][i - 1]).pop(); } for (const q of [-1, 1]) for (const e of [-1, 1]) o.add('disc', enamel('#3a2c50'), q * 0.25, 0.1, e * 0.22, 0.12, 0.05, 0.12, t * 8, 0, Math.PI / 2); }
-  function glider(o, i, t) { const p = paint(i ? '#ffd6e2' : '#ffffff', { rough: 0.8, soft: 0.7 }); o.push(0, 0, 0, 0, 0, Math.sin(t * 2) * 0.3); for (const q of [-1, 1]) o.add('triangle', p, q * 0.13, 0, -0.05, 0.2, 0.36, 0.02, Math.PI / 2, 0, q * 0.12); o.add('triangle', p, 0, -0.06, -0.05, 0.12, 0.34, 0.02, Math.PI / 2, 0, Math.PI / 2).pop(); }
-  function owl(o, t) { o.add('ball', matte('#a8805a'), 0, 0.24, 0, 0.22, 0.27, 0.2).add('ball', matte('#f0dcc0'), 0, 0.2, 0.07, 0.16, 0.2, 0.15); for (const q of [-1, 1]) o.add('dot', WHITE, q * 0.085, 0.36, 0.16, 0.08, 0.08, 0.03).add('dot', INK, q * 0.085, 0.36, 0.185, 0.045, t % 4 < 0.15 ? 0.006 : 0.05, 0.02).add('cone', matte('#a8805a'), q * 0.13, 0.46, 0.02, 0.05, 0.12, 0.05).add('leaf', matte('#8a6444'), q * 0.2, 0.32, -0.02, 0.24, 0.3, 0.5, 0, 0, Math.PI); o.add('cone', food('#ffb347'), 0, 0.3, 0.19, 0.03, 0.07, 0.03, 1.9).add('trunk', bark('#80604a'), 0, -3.4, 0, 0.42, 3.4, 0.42).add('disc', paint('#d9b487', { rough: 0.9, layer: 'wood' }), 0, -0.02, 0, 0.22, 0.03, 0.22); }
-  function mouse(o, i, t) { o.push(0, 0.05, 0).add('ball', matte(i ? '#d8d0e0' : '#b8a8c4'), 0, 0.12, 0, 0.13, 0.12, 0.19); for (const q of [-1, 1]) o.add('disc', matte('#ffb7c8'), q * 0.09, 0.26, 0.08, 0.07, 0.02, 0.07, Math.PI / 2); eyes(o, 0.05, 0.16, 0.17, 0.02); o.add('dot', food('#ff8aa0'), 0, 0.11, 0.2, 0.025).add('pill', matte('#ffb7c8'), 0, 0.06, -0.3, 0.02, 0.16, 0.02, Math.PI / 2 + Math.sin(t * 6) * 0.1).pop(); }
-  function jelly(o, i, t) { const p = 1 + Math.sin(t * 2.4 + i) * 0.12, c = paint(['#9ff0e8', '#ffb0e0', '#c0b0ff'][i], { rough: 0.2, coat: 1, soft: 1, glow: 0.8 }); o.add('cap', c, 0, 0, 0, 0.34 * p, 0.4 / p, 0.34 * p); face(o, 0.1, 0.33 * p, 0.2); for (let k = 0; k < 6; k++) for (let j = 0; j < 4; j++) o.add('dot', c, Math.sin(k / 6 * TAU) * 0.2 + Math.sin(t * 2 + j + k) * 0.03 * j, -0.06 - j * 0.12, Math.cos(k / 6 * TAU) * 0.2, 0.035 - j * 0.006, 0.075, 0.035 - j * 0.006); }
-  function hen(o, i, t) { const p = Math.max(0, Math.sin(t * 5 + i)) * (Math.sin(t * 0.7 + i * 2) > 0 ? 1 : 0); o.push(0, 0.16, 0, p * 0.7).add('ball', food(i % 2 ? '#fff3dc' : '#d98a5a'), 0, 0.05, -0.02, 0.15, 0.14, 0.19).add('leaf', food('#c96a4a'), 0, 0.1, -0.14, 0.22, 0.24, 0.4, -0.6).add('ball', food(i % 2 ? '#fff3dc' : '#d98a5a'), 0, 0.22, 0.13, 0.085).add('cone', food('#ffb347'), 0, 0.21, 0.2, 0.03, 0.08, 0.03, Math.PI / 2).add('heart', food('#ff5c5c'), 0, 0.32, 0.12, 0.05, 0.05, 0.05); eyes(o, 0.05, 0.24, 0.19, 0.018); o.pop(); for (const q of [-1, 1]) o.add('post', food('#ffb347'), q * 0.05, 0, 0, 0.014, 0.12, 0.014); }
+  /* the owl of the forest kitchen sits on a tall stump */
+  function perched(o, t) { owl(o, t); o.add('trunk', bark('#80604a'), 0, -3.4, 0, 0.42, 3.4, 0.42).add('disc', paint('#d9b487', { rough: 0.9, layer: 'wood' }), 0, -0.02, 0, 0.22, 0.03, 0.22); }
 
   /* moving things, drawn again every frame. t is seconds; everything loops */
   function life(b, scene, t) {
     const { env, L } = scene; let id = 0;
-    const over = (x, y, z) => { const p = scene.bus; return p ? Math.max(0, p.y + 2.2 - y) * smooth((2.8 - Math.hypot(x - p.x, z - p.z)) / 0.9) : 0; }; /* whoever comes to the parked bus goes over its roof */
+    const over = (x, y, z) => { const p = scene.bus; return p ? Math.max(0, p.y + 2.5 - y) * smooth((3.7 - Math.hypot(x - p.x, z - p.z)) / 1.1) : 0; }; /* whoever comes to the parked bus goes over its roof */
     const on = (x, y, z, yaw, s, f, ...a) => { b.object('w' + id++); b.push(x, y + over(x, y, z), z, 0, yaw, 0, s); f(b, ...a); b.pop(); };
     /* a lap round the kitchen: where, and which way it faces */
     const spot = (u, m) => { const a = u * TAU, x = Math.sin(a), z = Math.cos(a), c = q => Math.max(-1, Math.min(1, q * 1.5)); return [L.cx + c(x) * L.w / 2 + x * m, L.cz + c(z) * L.h / 2 + z * m]; };
     const lap = (u, m) => { const p = spot(u, m), q = spot(u + 0.002, m); return [p[0], p[1], Math.atan2(q[0] - p[0], q[1] - p[1])]; };
-    const walk = (u, m, s, f, ...a) => { const [x, z, r] = lap(u, m); on(x, L.at(x, z), z, r, s, f, ...a); };
+    /* Each walker has a patch of its own, r wide, on the lane m units out from the kitchen, about u of the way round: never by the
+       parked bus, in water or in another's patch. f draws it, from the pose it is in */
+    const homes = scene.homes || (scene.homes = new Map()), home = (u, m, r) => {
+      const key = u + ':' + m; let h = homes.get(key); if (h) return h;
+      for (let k = 0; k < 60; k++) { const [x, z] = spot(u + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.016, m), y = L.at(x, z), p = scene.bus; h = { x, z }; if ((!p || Math.hypot(x - p.x, z - p.z) > 4.6 + r) && (PLACES[env].water === undefined || y > PLACES[env].water + 0.25) && [...homes.values()].every(q => Math.hypot(q.x - x, q.z - z) > r + q.r + 0.3)) break; }
+      h.r = r; homes.set(key, h); return h;
+    };
+    const roam = (kind, u, m, s, f, more) => { const o = gait(kind, s, { r: Math.min(1, m - 0.45), ...more }), h = home(u, m, o.r), w = wander(u * 40 + m, t, o), x = h.x + w.x, z = h.z + w.z; b.object('w' + id++); b.push(x, L.at(x, z), z, 0, w.yaw, 0, s); f(w.p); b.pop(); };
     const fly = (u, m, y, s, f, ...a) => { const [x, z, r] = lap(u, m); on(x, y + Math.sin(t * 0.9 + m) * 0.3, z, r, s, f, ...a); };
     const blink = (n, c, y0, y1, m) => { for (let i = 0; i < n; i++) { b.object('w' + id++); const [x, z] = lap(i * 0.618 + t * 0.006 * (1 + i % 3), m + 0.8 + (i % 5) * 0.9), k = Math.max(0, Math.sin(t * 1.6 + i * 2.1)); b.add('dot', glow(c, 5), x + Math.sin(t * 0.7 + i) * 0.7, y0 + seeded(i) * (y1 - y0) + Math.sin(t + i) * 0.25, z + Math.cos(t * 0.6 + i * 2) * 0.6, 0.015 + 0.045 * k); } };
     const shooting = (every, n) => { for (let i = 0; i < n; i++) { const c = t / every + i * 0.37, u = c % 1, k = Math.floor(c) + i * 7; b.object('w' + id++, u < 0.02); if (u < 0.22) { const q = u / 0.22, x = L.cx + (seeded(k) - 0.5) * 24 + q * 10, z = -7 - seeded(k + 1) * 4, y = -2 - q * 3; b.push(x, y, z, 0, 0, -0.29).add('star', glow('#fff0b0', 5), 0, 0, 0, 0.16, 0.16, 0.16, 0, t * 6); for (let j = 1; j < 9; j++) b.add('dot', glow(j % 2 ? '#ffd35c' : '#ff9dd0', 3), -j * 0.24, 0, 0, 0.1 * (1 - j / 9)); b.pop(); } } };
     if (env === 'forest') {
       fly(t * 0.02, 3, -0.6, 1.1, bird, '#6fa8e8', t); fly(t * 0.02 - 0.018, 3.5, -0.9, 1, bird, '#ff9f7a', t + 1); fly(0.5 + t * 0.017, 5, -2, 1.2, bird, '#ffd35c', t + 2);
-      for (let i = 0; i < 3; i++) walk(i / 3 + t * 0.012, 2.6 + i * 1.5, 1.1, hopper, ['#c9a27c', '#e8d8c4', '#a88468'][i], t + i, true);
+      for (let i = 0; i < 3; i++) roam('hopper', i / 3 + 0.1, 2.2 + i * 1.1, 1.15, p => hopper(b, ['#f2d5b4', '#fff1e2', '#e6b892'][i], t + i, p));
       for (let i = 0; i < 4; i++) fly(i / 4 + t * 0.012, 1.2 + i * 0.5, -1.4 - i * 0.5, 1.2, moth, ['#ffd35c', '#9fd0ff', '#ffb0ca', '#ffffff'][i], t + i);
-      { const x = -1.9, z = 2.4; on(x, -0.55, z, 0.6 + Math.sin(t * 0.5) * 0.5, 1.15, owl, t); }
+      { const x = -1.9, z = 2.4; on(x, -0.55, z, 0.6, 1.15, perched, t); }
       blink(18, '#d8f07a', -2.6, -0.4, 1);
     } else if (env === 'farm') {
       b.object('w' + id++); b.push(-4.2, L.at(-4.2, -5.6) + 2.7, -4.62, 0, 0, t * 0.6); for (let i = 0; i < 4; i++) b.push(0, 0, 0, 0, 0, i * Math.PI / 2).add(box(0.42, 1.7, 0.04, 0.015), paint('#f6e6c8', { rough: 0.9, layer: 'cloth' }), 0.14, 1.05, 0).add(box(0.07, 2, 0.07, 0.02), bark('#7d5a44'), -0.05, 0.95, 0).pop(); b.add('ball', enamel('#b8543f'), 0, 0, 0.05, 0.14).pop();
       for (let i = 0; i < 3; i++) fly(t * 0.024 + i * 0.02, 4 + i * 0.4, 1.4 + i * 0.3, 1.1, bird, '#4a4468', t * 0.8 + i);
-      for (let i = 0; i < 4; i++) walk(i / 4, 1.9 + i * 0.5, 1, hen, i, t);
-      for (let i = 0; i < 2; i++) walk(0.4 + i * 0.5 + t * 0.008, 3 + i, 1, hopper, ['#b89070', '#e8dccc'][i], t + i, true);
+      for (let i = 0; i < 4; i++) roam('hen', i / 4 + 0.03, 1.6 + i * 0.35, 1.1, p => hen(b, i, t, p));
+      for (let i = 0; i < 2; i++) roam('hopper', 0.4 + i * 0.5, 2.8 + i * 0.6, 1.05, p => hopper(b, ['#e6b892', '#fff1e2'][i], t + i, p));
       blink(10, '#ffd35c', -0.4, 1, 1.4);
     } else if (env === 'pond') {
-      for (let i = 0; i < 4; i++) { const [x, z, r] = lap(t * 0.008 - i * (i ? 0.017 : 0) - (i ? 0.006 : 0), 1.7); on(x, -0.4, z, r, 1, duck, i ? '#ffe27a' : '#fff8ea', i ? 0.62 : 1.05, t + i); }
+      for (let i = 0; i < 4; i++) { const [x, z, r] = lap(t * 0.008 - i * (i ? 0.017 : 0) - (i ? 0.006 : 0), 1.7); on(x, -0.4, z, r, 1.1, duck, ['#ff8fb4', '#9fe0d0', '#ffd95e', '#c9a2f0'][i], i ? 0.62 : 1.05, t + i, now(i, t, 8, 2.6, ['dabble', 'flap', 'wag'])); }
       for (let i = 0; i < 3; i++) { const u = (t * 0.16 + i / 3) % 1, k = Math.floor(t * 0.16 + i / 3) + i * 5, [x, z] = lap(seeded(k), 1.8), q = Math.min(1, u / 0.17); b.object('w' + id++, u < 0.02); if (q < 1 && !over(x, -9, z)) { b.push(x + (q - 0.5) * 1.3, -0.5 + Math.sin(q * Math.PI) * 1.1, z, 0, 0, Math.cos(q * Math.PI) * 1).call(raw.fish).pop(); for (let j = 0; j < 5; j++) b.add('dot', paint('#e8fbff', { rough: 0.1, coat: 1 }), x - 0.6 + (seeded(j) - 0.5) * 0.4, -0.4 + Math.sin(Math.min(1, q * 1.6) * Math.PI) * (0.25 + seeded(j + 3) * 0.3), z + (seeded(j + 6) - 0.5) * 0.4, 0.045); } }
-      for (let i = 0; i < 3; i++) { const [x, z] = lap(0.13 + i * 0.29, 1.3 + i * 0.2), u = (t * 0.35 + i * 0.4) % 1; b.object('w' + id++); b.add('disc', paint('#5fbc7c', { rough: 0.5, coat: 0.6, layer: 'foliage', scale: 0.5 }), x, -0.37, z, 0.45, 0.04, 0.42); on(x, -0.33, z, i * 2 + Math.floor(t * 0.35 + i * 0.4) + Math.min(1, u / 0.14), 1.1, frog, u < 0.14 ? Math.sin(u / 0.14 * Math.PI) * 0.6 : 0); }
+      for (let i = 0; i < 2; i++) roam('crab', 0.3 + i * 0.45, 3.2, 1.15, p => crab(b, i, t, p));
+      for (let i = 0; i < 3; i++) { const [x, z] = lap(0.13 + i * 0.29, 1.3 + i * 0.2), f = perch(i, t, 2.8 + i * 0.4, ['croak', 'look']); b.object('w' + id++); b.add('disc', paint('#5fbc7c', { rough: 0.5, coat: 0.6, layer: 'foliage', scale: 0.5 }), x, -0.37, z, 0.45, 0.04, 0.42); on(x, -0.33, z, f.yaw, 1.15, frog, t + i, f.p); }
       for (let i = 0; i < 4; i++) fly(i / 4 + t * 0.02, 1 + i * 0.7, 0.5, 1, o => { o.add('pill', glow('#5cd8e8', 0.8), 0, 0, -0.08, 0.035, 0.16, 0.035, Math.PI / 2); wings(o, 0.02, 0.05, 0.24, Math.sin(t * 40) * 0.25, paint('#dff6ff', { rough: 0.2, coat: 1, soft: 1 }), 0.45); wings(o, 0.02, -0.04, 0.2, -Math.sin(t * 40) * 0.25, paint('#dff6ff', { rough: 0.2, coat: 1, soft: 1 }), 0.45); });
     } else if (env === 'toys') {
       const ex = L.w / 2 + 2.05, ez = L.h / 2 + 1.75; for (let i = 0; i < 5; i++) { const a = t * 0.16 - i * 0.092, x = L.cx + Math.sin(a) * ex * 1.14, z = L.cz + Math.cos(a) * ez * 1.14; on(x, -1.36, z, Math.atan2(Math.cos(a) * ex, -Math.sin(a) * ez), 1, wagon, i, t); }
       for (let i = 0; i < 2; i++) fly(t * 0.035 + i * 0.5, 3.2 + i, 1, 1.2, glider, i, t);
       { const x = -2.9, z = L.h * 0.25; on(x, -1.5, z, t * 9, 1.2, o => o.push(0, 0, 0, 0.12).add('cone', enamel('#2fc4b8'), 0, 0.5, 0, 0.42, 0.5, 0.42, Math.PI).add('disc', enamel('#ffd35c'), 0, 0.5, 0, 0.43, 0.1, 0.43).add('post', enamel('#ff7a6e'), 0, 0.6, 0, 0.05, 0.25, 0.05).add('star', enamel('#fff8ea'), 0.2, 0.61, 0, 0.12, 0.12, 0.05, -Math.PI / 2).pop()); }
-      for (let i = 0; i < 2; i++) walk(0.3 + i * 0.45 + t * 0.01, 1.05 + i * 0.1, 0.9, mouse, i, t);
+      for (let i = 0; i < 2; i++) roam('mouse', 0.3 + i * 0.45, 1.3 + i * 0.1, 1, p => mouse(b, i, t, p));
     } else if (env === 'clouds') {
-      { const u = (t * 0.018) % 1; b.object('w' + id++, u < 0.004); b.push(L.cx - 19 + u * 38, -3.3 + Math.sin(t * 0.5) * 0.4, -3.6 + Math.sin(u * 5), Math.sin(t * 0.5) * 0.06, Math.PI / 2, 0, 1.25); whale(b, t); b.pop(); }
+      { const u = (t * 0.018) % 1; b.object('w' + id++, u < 0.004); b.push(L.cx - 19 + u * 38, -3.8 + Math.sin(t * 0.5) * 0.4, -3.6 + Math.sin(u * 5), Math.sin(t * 0.5) * 0.06, Math.PI / 2, 0, 1.25); whale(b, t); b.pop(); }
       { const u = (t * 0.013 + 0.5) % 1; b.object('w' + id++, u < 0.004); b.push(L.cx + 19 - u * 38, -5.6 + Math.sin(t * 0.6) * 0.3, L.h * 0.52, 0, -Math.PI / 2, 0, 0.75); whale(b, t + 2); b.pop(); }
       on(-5.4, -0.4, -3.6, 0, 1.2, balloon, '#ff7a6e', t); on(L.w + 5.6, -1.2, 0.5, 0, 1.15, balloon, '#7db8ff', t + 2); on(L.cx + 1, -3.6, -7.5, 0, 1.3, balloon, '#ffd35c', t + 4);
       for (let i = 0; i < 5; i++) { const s = i % 2 ? 1 : -1, k = Math.ceil(i / 2), a = t * 0.02 * TAU, x = L.cx + Math.sin(a) * 9.5, z = L.cz + Math.cos(a) * 6.5, r = Math.atan2(Math.cos(a) * 9.5, -Math.sin(a) * 6.5); on(x - Math.sin(r) * k * 0.6 + Math.cos(r) * s * k * 0.5, -0.9, z - Math.cos(r) * k * 0.6 - Math.sin(r) * s * k * 0.5, r, 1.15, bird, '#ffffff', t * 0.6 + k, false); }
     } else if (env === 'mushrooms') {
-      for (let i = 0; i < 4; i++) walk(i / 4 + t * 0.003, 1.2 + i * 0.6, 1.1, snail, ['#ff9dd0', '#7cf0dc', '#ffb35c', '#b58cff'][i], t + i);
+      for (let i = 0; i < 4; i++) roam('snail', i / 4 + 0.06, 1.3 + i * 0.4, 1.2, p => snail(b, ['#ff9dd0', '#7cf0dc', '#ffb35c', '#b58cff'][i], t + i, p));
       for (let i = 0; i < 7; i++) fly(i / 7 + t * 0.01 * (1 + i % 3 * 0.35), 1 + i * 0.5, -0.2 + (i % 3) * 0.3, 1.25, moth, ['#7cf0dc', '#ff9dd0', '#b0c0ff'][i % 3], t + i, true);
       for (let i = 0; i < 3; i++) { const [x, z] = lap(0.2 + i * 0.31, 3 + i); on(x, L.at(x, z) + 1.5 + Math.sin(t * 0.8 + i) * 0.35, z, t * 0.2 + i, 0.9, jelly, i, t); }
       blink(14, '#8ff0d8', -1, 0.8, 0.9);
     } else if (env === 'snow') {
-      for (let i = 0; i < 6; i++) { const slide = i % 3 === 2; walk(i * 0.03 + (i > 2 ? 0.45 : 0) + t * 0.012, 1.3 + (i % 2) * 0.25, 1.05, penguin, t + i, slide); }
-      for (let i = 0; i < 3; i++) walk(0.2 + i / 3 + t * 0.011, 3 + i * 0.8, 1.05, hopper, '#f4f8ff', t * 1.1 + i, true);
+      for (let i = 0; i < 5; i++) { const slide = i % 3 === 2; roam('penguin', i / 5 + 0.04, 1.35 + (i % 2) * 0.35, 1.1, p => penguin(b, t + i, p, slide ? p.go : 0), slide ? { pace: 0.8, r: 0.95 } : null); }
+      for (let i = 0; i < 3; i++) roam('hopper', 0.2 + i / 3, 2.8 + i * 0.6, 1.1, p => hopper(b, '#f8f6ff', t + i * 3, p));
       for (let i = 0; i < 2; i++) fly(i / 2 + t * 0.02, 4.5, 0.9, 1.05, bird, ['#ff8a7a', '#8fc1ff'][i], t + i);
     } else if (env === 'rooftops') {
-      { const u = (t * 0.03) % 2, q = u < 1 ? u : 2 - u; on(-0.78, 0.0, 0.8 + q * (L.h - 1.8), u < 1 ? 0 : Math.PI, 1.05, cat, '#4a4468', t); } on(L.w + 0.78, 0.0, L.h * 0.3, -0.9 + Math.sin(t * 0.4) * 0.5, 1.05, cat, '#f0a860', t, true);
+      [[-0.78, '#8a5236', 0], [L.w + 0.78, '#d98a3e', 2]].forEach(([x, c, k]) => { const w = wander(k + 1, t, gait('cat', 1.1, { line: L.h - 2 })); on(x, 0, 1 + w.z, w.yaw, 1.1, cat, c, t + k, w.p); });
       for (let i = 0; i < 12; i++) { const u = (t * 0.03 * (1 + i % 3 * 0.2) + seeded(i)) % 1, s = i % 2 ? 1 : -1, x = L.cx + (Math.floor(i / 2) - 2.5) * 4.6 + 0.2 + s * 0.35, z = L.cz + (u - 0.5) * 44 * s; b.object('w' + id++, u < 0.01); b.push(x, -10.85, z, 0, s > 0 ? 0 : Math.PI).add(box(0.42, 0.3, 0.85, 0.1), enamel(TRAIN[i % 4])); for (const e of [-1, 1]) b.add('dot', glow('#fff0c0', 5), e * 0.14, 0, 0.44, 0.07).add('dot', glow('#ff4a3a', 3), e * 0.14, 0, -0.44, 0.06); b.pop(); }
       for (let i = 0; i < 6; i++) { const u = (t * 0.02 + i / 6) % 1, [x, z] = lap(i * 0.17 + 0.6, 2 + (i % 3) * 1.6); b.object('w' + id++, u < 0.01); b.push(x + Math.sin(t * 0.4 + i) * 0.4, -7 + u * 11, z, 0, t * 0.2, 0, Math.min(1, u * 8, (1 - u) * 8)).add('sack', paint('#ffb06a', { rough: 0.8, soft: 1, glow: 1.2, layer: 'cloth' }), 0, 0, 0, 0.2, 0.36, 0.2).add('dot', glow('#ffd35c', 4), 0, 0, 0, 0.07).pop(); }
+      L.roofs.slice(0, 4).forEach(([x, y, z], i) => on(x, y, z, 0.4 + i, 1.1, cat, ['#c98d62', '#8a5236', '#e2ad62'][i % 3], t + i * 3, { ...STILL, act: 'loaf', e: 1, s: t }));
       shooting(7, 3); fly(t * 0.02, 5, 0.4, 1, bird, '#8f86c8', t);
     }
   }
@@ -327,5 +315,5 @@
     for (let i = 0; i < 4; i++) { b.object('t' + (i + 1)); const a = t * 0.5 + i * 1.7; b.push(Math.sin(a) * (2 + i) + (i % 2 ? 2 : -2), 0.9 + Math.sin(t * 1.3 + i) * 0.25, Math.cos(a * 1.3) * 1.2 + 0.3, 0, a + 1.6, 0, 1.2); moth(b, ['#ffd35c', '#9fd0ff', '#ffb0ca', '#ffffff'][i], t + i); b.pop(); }
     for (let i = 0; i < 3; i++) { const u = (t * 0.5 + i * 0.7) % 30; b.object('t' + (i + 6), u < 0.05); b.push(15 - u, 5 + i * 0.35 + Math.sin(t + i) * 0.1, -6 - i * 0.4, 0, -Math.PI / 2, 0, 1.2); bird(b, '#ffe9f2', t * 0.7 + i); b.pop(); }
   }
-  root.MSC.Scenery = { build, life, title, titleLife, land, look, PLACES, tree, fir, rock, house, floating, stone, noise, fbm, rgb, FLAKES, bird, moth, hopper, duck, cat, penguin, snail, frog, whale, balloon, hen, jelly, mouse, owl, glider, wagon };
+  root.MSC.Scenery = { build, life, title, titleLife, land, look, PLACES, tree, fir, rock, floating, stone, noise, fbm, rgb, FLAKES, bird, moth, hopper, duck, cat, penguin, snail, frog, whale, balloon, hen, jelly, mouse, owl, crab, glider, wagon };
 })(typeof window !== 'undefined' ? window : globalThis);

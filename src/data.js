@@ -1,172 +1,413 @@
-/* Midnight Snack Club - ingredients, recipes, levels. */
+/* Midnight Snack Club - ingredients, baking, recipes, stages and their levels. */
 (function (root) {
   'use strict';
-  /* chop: needs the board first. cook: which cookware can take it afterwards. */
+  /* mix: goes into a mixing bowl. work: what a board does to it (chop with the knife, roll with the pin).
+     made: comes out of a bowl, not out of a crate. The rest goes on a plate as it is. */
   const INGREDIENTS = {
-    leaf: { name: 'Starleaf', chop: true },
-    tomato: { name: 'Tomato', chop: true },
-    berry: { name: 'Berry', chop: true },
-    pumpkin: { name: 'Pumpkin', chop: true, cook: ['pot'] },
-    mushroom: { name: 'Mushroom', chop: true, cook: ['pot', 'pan'] },
-    fish: { name: 'Fish', chop: true, cook: ['pan'] },
-    rice: { name: 'Rice', cook: ['pot'] },
-    batter: { name: 'Batter', cook: ['pan'] },
-    nori: { name: 'Nori' },
-    tortilla: { name: 'Tortilla' }
+    flour: { name: 'Flour', mix: true },
+    egg: { name: 'Egg', mix: true },
+    milk: { name: 'Milk', mix: true },
+    butter: { name: 'Butter', mix: true },
+    berry: { name: 'Strawberry', work: 'chop' },
+    apple: { name: 'Apple', work: 'chop' },
+    tomato: { name: 'Tomato', work: 'chop' },
+    choc: { name: 'Chocolate', work: 'chop' },
+    cream: { name: 'Whipped cream' },
+    cheese: { name: 'Cheese' },
+    dough: { name: 'Bread dough', work: 'roll', made: true },
+    pastry: { name: 'Butter pastry', work: 'roll', made: true },
+    batter: { name: 'Cake batter', made: true },
+    choux: { name: 'Choux paste', made: true }
   };
-  const POT_RECIPES = [
-    { out: 'rice:boil', need: ['rice'], time: 6 },
-    { out: 'soup:pumpkin', need: ['pumpkin', 'pumpkin', 'pumpkin'], time: 9 },
-    { out: 'soup:mushroom', need: ['mushroom', 'mushroom', 'mushroom'], time: 9 },
-    { out: 'soup:stew', need: ['mushroom', 'mushroom', 'pumpkin'], time: 9 }
-  ];
-  const PAN_TIME = 6;
+  /* what the mixer makes. A mix may grow into a bigger one: dough plus an egg is cake batter */
+  const MIXES = {
+    dough: ['flour', 'milk'],
+    pastry: ['flour', 'butter'],
+    batter: ['flour', 'milk', 'egg'],
+    choux: ['flour', 'butter', 'egg']
+  };
+  const MIX_TIME = 1.8; /* seconds for each thing in the bowl */
+  /* what the oven makes of it, as it is or rolled flat first */
+  const BAKES = {
+    loaf: { from: 'dough' }, crust: { from: 'dough', rolled: true },
+    croissant: { from: 'pastry' }, shell: { from: 'pastry', rolled: true },
+    sponge: { from: 'batter' }, puff: { from: 'choux' }
+  };
+  const BAKE_TIME = 7;
   const RECIPES = {
-    salad: { name: 'Starleaf Salad', parts: ['leaf:chop'], score: 16 },
-    gardenSalad: { name: 'Garden Salad', parts: ['leaf:chop', 'tomato:chop'], score: 24 },
-    pumpkinSoup: { name: 'Pumpkin Soup', parts: ['soup:pumpkin'], score: 36 },
-    mushroomSoup: { name: 'Mushroom Soup', parts: ['soup:mushroom'], score: 36 },
-    stew: { name: 'Hollow Stew', parts: ['soup:stew'], score: 40 },
-    riceBall: { name: 'Moon Rice Ball', parts: ['rice:boil', 'nori'], score: 26 },
-    fishBall: { name: 'Fishy Rice Ball', parts: ['rice:boil', 'nori', 'fish:fry'], score: 38 },
-    fishTaco: { name: 'Fish Taco', parts: ['tortilla', 'fish:fry', 'leaf:chop'], score: 38 },
-    mushTaco: { name: 'Mushroom Taco', parts: ['tortilla', 'mushroom:fry'], score: 30 },
-    pancake: { name: 'Sleepy Pancakes', parts: ['batter:fry'], score: 22 },
-    berryPancake: { name: 'Berry Pancakes', parts: ['batter:fry', 'berry:chop'], score: 32 }
+    baguette: { name: 'Baguette', parts: ['loaf'], score: 22 },
+    tomatoToast: { name: 'Tomato Baguette', parts: ['loaf', 'tomato:chop'], score: 32 },
+    cheeseToast: { name: 'Cheese Baguette', parts: ['loaf', 'cheese'], score: 28 },
+    cheesePizza: { name: 'Cheese Pizza', parts: ['crust', 'cheese'], score: 32 },
+    pizza: { name: 'Tomato Pizza', parts: ['crust', 'tomato:chop', 'cheese'], score: 42 },
+    croissant: { name: 'Croissant', parts: ['croissant'], score: 22 },
+    chocCroissant: { name: 'Chocolate Croissant', parts: ['croissant', 'choc:chop'], score: 32 },
+    appleTart: { name: 'Apple Tart', parts: ['shell', 'apple:chop'], score: 38 },
+    berryTart: { name: 'Strawberry Tart', parts: ['shell', 'cream', 'berry:chop'], score: 44 },
+    creamCake: { name: 'Cream Cake', parts: ['sponge', 'cream'], score: 34 },
+    berryCake: { name: 'Strawberry Cake', parts: ['sponge', 'cream', 'berry:chop'], score: 46 },
+    chocCake: { name: 'Chocolate Cake', parts: ['sponge', 'choc:chop'], score: 42 },
+    creamPuff: { name: 'Cream Puff', parts: ['puff', 'cream'], score: 34 },
+    eclair: { name: 'Chocolate Eclair', parts: ['puff', 'cream', 'choc:chop'], score: 46 }
   };
 
   /* Map legend
-     . floor   ~ ice   (space) void   X wall   # counter   C chopping board
-     S stove+pot   F stove+pan   P serving hatch   R plate return   W sink
+     . floor   ~ ice   (space) void   X wall   # counter   C board
+     M mixer with a bowl   O oven with a tray   P serving belt   R plate return   W sink
      T bin   E counter+extinguisher   D counter+plate   > < ^ v belts   @ portal
      1 2 chefs. Crates: */
-  const CRATES = { l: 'leaf', t: 'tomato', p: 'pumpkin', m: 'mushroom', r: 'rice', n: 'nori', f: 'fish', o: 'tortilla', b: 'batter', s: 'berry' };
+  const CRATES = { f: 'flour', e: 'egg', m: 'milk', b: 'butter', s: 'berry', a: 'apple', t: 'tomato', c: 'choc', k: 'cream', h: 'cheese' };
 
-  const LEVELS = [
+  const pad = (x, y, dx, dy, o) => ({ x, y, w: 1.6, h: 1.6, dx, dy, period: 7, phase: 0, ...o });
+  const cloud = (x, phase, o) => ({ x, y: 5, w: 1.8, h: 1.3, dx: 0, dy: 0.7, period: 6, phase, ...o });
+  /* Each stage is a place with three levels. All levels of a stage have the same outer size, since the land around fits it */
+  const STAGES = [
     {
-      id: 'treehouse', name: 'Treehouse Nook', time: 150, gap: 15, patience: 80, stars: [80, 200, 340],
-      menu: ['salad', 'gardenSalad'], weights: [2, 1],
-      tip: 'Grab food, put it on a board, press Use to chop, then plate it and serve at the hatch.',
+      id: 'treehouse', name: 'Treehouse Nook',
       theme: { sky: ['#40356f', '#7c5a94'], floor: ['#d9a877', '#cf9b6a'], top: '#ffe3b3', side: '#b97a4f', voidKind: 'leaves' },
-      map: ['##l#l##t#t###',
-            '#...........C',
-            '#...........C',
-            'D...1###2...P',
-            'D...........P',
-            '#...........R',
-            'C...........#',
-            '##T##C#D#####']
+      levels: [
+        {
+          title: 'First Loaf', time: 150, gap: 17, patience: 90, stars: [50, 120, 190], menu: ['baguette'], weights: [1], burn: 2,
+          tip: 'Put flour and milk in a mixer. Bake the dough in an oven, plate it, and set it on the serving belt.',
+          map: ['##f#f#m#m##T#',
+                'M...........#',
+                'M...........P',
+                '#...1###2...P',
+                'D...........R',
+                'D...........#',
+                'O...........#',
+                '##O##T##E#D##']
+        },
+        {
+          title: 'Tomato Toast', time: 165, gap: 18, patience: 95, stars: [50, 110, 170], menu: ['baguette', 'tomatoToast'], weights: [1, 2], burn: 1.5,
+          tip: 'Tomatoes go on a board first: press Use to chop. Then add them to the plate.',
+          map: ['##f#m###t#t##',
+                'M...........C',
+                'M...........C',
+                '#..1.###.2..#',
+                'D...........P',
+                'D...........P',
+                'O...........R',
+                '##O#T##E##D##']
+        },
+        {
+          title: 'Bread Rush', time: 180, gap: 16, patience: 95, stars: [50, 120, 190], menu: ['baguette', 'tomatoToast', 'cheeseToast'], weights: [1, 2, 2],
+          tip: 'A long counter splits the room. Hand things over it, and take bread out before it burns!',
+          map: ['#f#m#t#h#t###',
+                'M.....#.....C',
+                'M.....#.....C',
+                '#..1..#..2..#',
+                'D.....#.....P',
+                'D...........P',
+                '#...........R',
+                '#O#O#T#E#D###']
+        }]
     },
     {
-      id: 'pumpkin', name: 'Pumpkin Porch', time: 180, gap: 20, patience: 100, stars: [70, 150, 250],
-      menu: ['pumpkinSoup', 'mushroomSoup'], weights: [1, 1],
-      tip: 'Soup needs three chopped pieces in one pot. Do not let it burn. Wash the plates!',
+      id: 'pumpkin', name: 'Pumpkin Porch',
       theme: { sky: ['#2f2a5e', '#a1566a'], floor: ['#c98f7d', '#bf8270'], top: '#ffd9a8', side: '#9b5a5f', voidKind: 'leaves' },
-      map: ['##p#p###m#m##',
-            'C...........C',
-            'C.....#.....C',
-            '#..1..#..2..#',
-            'D.....#.....S',
-            'D.....#.....S',
-            'D...........#',
-            '##WR#PP#E##T#']
+      levels: [
+        {
+          title: 'Pizza Night', time: 180, gap: 20, patience: 105, stars: [80, 170, 270], menu: ['cheesePizza'], weights: [1],
+          tip: 'Pizza dough goes on a board: press Use to roll it flat, then bake it. Wash the plates!',
+          map: ['##f#m###h#h##',
+                'M...........C',
+                'M.....#.....C',
+                '#..1..#..2..#',
+                'D.....#.....O',
+                'D.....#.....O',
+                'D...........#',
+                '##WR#PP#E##T#']
+        },
+        {
+          title: 'Tomato Harvest', time: 190, gap: 20, patience: 120, stars: [50, 110, 180], menu: ['cheesePizza', 'pizza'], weights: [1, 2],
+          tip: 'Boards roll dough and chop tomatoes. Share them out!',
+          map: ['#f#m###t#h#t#',
+                'C.....#.....M',
+                'C.....#.....M',
+                '#..1.....2..#',
+                'O.....#.....D',
+                'O.....#.....D',
+                '#...........D',
+                '#T#E#PP#RW###']
+        },
+        {
+          title: 'Orchard Feast', time: 210, gap: 20, patience: 115, stars: [90, 190, 300], menu: ['cheesePizza', 'pizza', 'appleTart'], weights: [1, 2, 2],
+          tip: 'Flour and butter make pastry. Roll it flat for a tart, and add chopped apple.',
+          map: ['#f#m#b#a#t#h#',
+                'M...........C',
+                'M..##...##..C',
+                '#..1.....2..#',
+                'D...........O',
+                'D..##...##..O',
+                'D...........#',
+                '##WR#PP#E##T#']
+        }]
     },
     {
-      id: 'pond', name: 'Lily Pond', time: 180, gap: 20, patience: 100, stars: [80, 180, 300],
-      menu: ['riceBall', 'fishBall'], weights: [3, 2],
-      tip: 'Hold Use to aim, let go to throw. Ride the lily pad, or just throw it all across.',
+      id: 'pond', name: 'Lily Pond',
       theme: { sky: ['#1f3b63', '#2f6f7e'], floor: ['#9ccf9b', '#8fc48f'], top: '#fff0c7', side: '#5f8f77', voidKind: 'water' },
-      platforms: [{ x: 6, y: 3.6, w: 1.6, h: 1.6, dx: 1.4, dy: 0, period: 7, phase: 0 }],
-      map: ['#r#r##   ##SS##',
-            'n.....   .....F',
-            'n.....   .....F',
-            '#..1..   ..2..#',
-            '#.....   .....P',
-            'C.....   .....P',
-            'C.....   .....R',
-            '#f#f#T   EDDTW#']
+      levels: [
+        {
+          title: 'Across the Water', time: 180, gap: 19, patience: 105, stars: [90, 200, 320], menu: ['croissant'], weights: [1],
+          tip: 'Hold Use to throw: the longer you hold, the farther it flies. Or ride the lily pad.',
+          platforms: [pad(6, 3.6, 1.4, 0)],
+          map: ['#f#b##   ##OO##',
+                'M.....   .....#',
+                'M.....   .....#',
+                '#..1..   ..2..#',
+                '#.....   .....P',
+                '#.....   .....P',
+                '#.....   .....R',
+                '#f#b#T   EDDTW#']
+        },
+        {
+          title: 'Two Lily Pads', time: 190, gap: 19, patience: 110, stars: [70, 160, 260], menu: ['croissant', 'chocCroissant'], weights: [1, 2],
+          tip: 'Chop chocolate on this bank, bake on the other. Two pads drift between them.',
+          platforms: [pad(6, 1.2, 1.4, 0), pad(6, 5, 1.4, 0, { phase: 0.5 })],
+          map: ['#f#b##   ##O#O#',
+                'M.....   .....D',
+                'M.....   .....D',
+                '#..1..   ..2..#',
+                'C.....   .....P',
+                'C.....   .....P',
+                '#.....   .....R',
+                '#c#c#T   E#DTW#']
+        },
+        {
+          title: 'The Narrow Bridge', time: 210, gap: 20, patience: 115, stars: [80, 170, 280], menu: ['croissant', 'chocCroissant', 'berryTart'], weights: [1, 2, 2],
+          tip: 'One bridge, one chef wide. Throwing is quicker than queueing.',
+          map: ['#f#b##   ##O#O#',
+                'M.....   .....E',
+                'M.....   .....T',
+                '#..1.......2..#',
+                'C.....   .....P',
+                'C.....   .....P',
+                'T.....   .....R',
+                '#c#s#k   #DDWD#']
+        }]
     },
     {
-      id: 'attic', name: 'Toybox Attic', time: 180, gap: 20, patience: 105, stars: [70, 160, 260],
-      menu: ['mushTaco', 'fishTaco'], weights: [1, 1],
-      tip: 'The attic is split. Send food along the belt to the other side.',
+      id: 'attic', name: 'Toybox Attic', split: true,
       theme: { sky: ['#4b2f63', '#8a4f7d'], floor: ['#a9b6e6', '#9dabdf'], top: '#ffe9d1', side: '#7a6bb5', voidKind: 'night' },
-      map: ['#o#l###X##F#F##',
-            'C......X......#',
-            'C..1...X...2..P',
-            '#......X......P',
-            '#.>>>>>>>>>>#.R',
-            '#......X......#',
-            'C......X......W',
-            '#f#m#T#X#E#DDT#']
+      levels: [
+        {
+          title: 'Apple Express', time: 180, gap: 21, patience: 110, stars: [50, 110, 180], menu: ['appleTart'], weights: [1],
+          tip: 'The attic is split. Send pastry and apples along the belt to the other side.',
+          map: ['#f#b###X##O#O##',
+                'C......X......#',
+                'C..1...X...2..P',
+                '#......X......P',
+                '#.>>>>>>>>>>#.R',
+                '#......X......#',
+                'M......X......W',
+                '#a#M#T#X#E#DDT#']
+        },
+        {
+          title: 'Strawberry Line', time: 200, gap: 21, patience: 115, stars: [70, 150, 250], menu: ['appleTart', 'berryTart'], weights: [1, 2],
+          tip: 'One side makes pastry, the other side does all the rest. Keep it coming!',
+          map: ['#f#b###X#a#s#k#',
+                'C......X......C',
+                'C..1...X...2..#',
+                '#.>>>>>>>>>>#.P',
+                '#......X......P',
+                'M......X......R',
+                'M......X......W',
+                '##T####XOEODDT#']
+        },
+        {
+          title: 'There and Back', time: 220, gap: 22, patience: 125, stars: [70, 150, 240], menu: ['appleTart', 'berryTart', 'croissant'], weights: [1, 2, 1],
+          tip: 'The ovens are on the left, the plates on the right. Send plates over, and get them back full.',
+          map: ['#f#b#O#X#a#s#k#',
+                'M......X......C',
+                'M..1...X...2..C',
+                '#.>>>>>>>>>>#.P',
+                '#.#<<<<<<<<<<.P',
+                '#......X......R',
+                'O......X......W',
+                '##C#T#EX#DDDT##']
+        }]
     },
     {
-      id: 'clouds', name: 'Cloud Bakery', time: 200, gap: 21, patience: 110, stars: [100, 230, 380],
-      menu: ['pancake', 'berryPancake'], weights: [1, 1],
-      tip: 'Three islands, drifting clouds. Watch your step: the way down is long and fluffy.',
+      id: 'clouds', name: 'Cloud Bakery',
       theme: { sky: ['#5c6fc4', '#f2a7b8'], floor: ['#fff4fb', '#f1e4f6'], top: '#ffd3df', side: '#b58ac9', voidKind: 'sky' },
-      platforms: [
-        { x: 6, y: 1.6, w: 1.6, h: 1.6, dx: 1.4, dy: 0, period: 7, phase: 0 },
-        { x: 3.6, y: 5, w: 1.8, h: 1.3, dx: 0, dy: 0.7, period: 6, phase: 0 },
-        { x: 9.6, y: 5, w: 1.8, h: 1.3, dx: 0, dy: 0.7, period: 6, phase: 0.5 }],
-      map: ['#b#b##   ##F#F#',
-            's.....   .....#',
-            's..1..   ..2..F',
-            'C.....   .....#',
-            '#CT...   ...TE#',
-            '               ',
-            '               ',
-            '  #.........#  ',
-            '  #DTDPP#WR##  ']
+      levels: [
+        {
+          title: 'Cream Clouds', time: 200, gap: 21, patience: 115, stars: [80, 180, 290], menu: ['creamCake'], weights: [1],
+          tip: 'Cake needs flour, milk and an egg. Three islands, drifting clouds: watch your step!',
+          platforms: [pad(6, 1.6, 1.4, 0), cloud(3.6, 0), cloud(9.6, 0.5)],
+          map: ['#f#e##   ##O#O#',
+                'm.....   .....#',
+                'M.1...   ...2.D',
+                'M.....   .....#',
+                '#kT...   ...TE#',
+                '               ',
+                '               ',
+                '  #.........#  ',
+                '  #DTDPP#WR##  ']
+        },
+        {
+          title: 'Berry Skies', time: 210, gap: 21, patience: 120, stars: [100, 210, 340], menu: ['creamCake', 'berryCake'], weights: [1, 2],
+          tip: 'Strawberries here, cream over there. Throw what you can!',
+          platforms: [pad(6, 1.6, 1.4, 0), cloud(3.6, 0), cloud(9.6, 0.5)],
+          map: ['#f#e#m   #O#O##',
+                'M.....   .....#',
+                'M.1...   ...2.E',
+                '#.....   .....T',
+                '#sC...   ...Ck#',
+                '               ',
+                '               ',
+                '  #.........#  ',
+                '  #DTDPP#WR##  ']
+        },
+        {
+          title: 'Stormy Sponge', time: 225, gap: 21, patience: 125, stars: [100, 210, 330], menu: ['creamCake', 'berryCake', 'chocCake'], weights: [1, 2, 2],
+          tip: 'The wind is up: the clouds move faster today.',
+          platforms: [pad(6, 1.6, 1.4, 0, { period: 5 }), cloud(3.6, 0, { period: 4.4 }), cloud(9.6, 0.5, { period: 4.4 })],
+          map: ['#f#e#m   #O#O##',
+                'M.....   .....#',
+                'M.1...   ...2.E',
+                'C.....   .....T',
+                '#sc...   ...kD#',
+                '               ',
+                '               ',
+                '  C.........#  ',
+                '  #DT#PP#WR##  ']
+        }]
     },
     {
-      id: 'hollow', name: 'Mushroom Hollow', time: 200, gap: 20, patience: 110, stars: [80, 190, 310],
-      menu: ['stew', 'pumpkinSoup', 'gardenSalad'], weights: [2, 1, 2],
-      tip: 'Step in a glowing ring to pop out of the other one, or hand things over the middle.',
+      id: 'hollow', name: 'Mushroom Hollow',
       theme: { sky: ['#1f2b4d', '#4f3f86'], floor: ['#8fa8a0', '#839d96'], top: '#f3d9ff', side: '#6a5a9c', voidKind: 'night' },
-      map: ['#p#m#m#X#l#t###',
-            'C......X......C',
-            'C..@...#..@...C',
-            '#......#......#',
-            '#..1...#...2..P',
-            'S......#......P',
-            'S......X......R',
-            '##E#T##X#DDTW##']
+      levels: [
+        {
+          title: 'Puff Portal', time: 200, gap: 20, patience: 115, stars: [100, 210, 340], menu: ['creamPuff'], weights: [1],
+          tip: 'Flour, butter and an egg make choux. Step in a glowing ring to pop out of the other one.',
+          map: ['#f#e#b#X#k#k###',
+                'M......X......#',
+                'M..@...#...@..#',
+                '#......#......#',
+                '#..1...#...2..P',
+                '#......#......P',
+                '#......X......R',
+                '#D#T#D#X#OEODW#']
+        },
+        {
+          title: 'Eclair Echo', time: 215, gap: 20, patience: 130, stars: [70, 160, 260], menu: ['creamPuff', 'eclair'], weights: [1, 2],
+          tip: 'Hand things over the middle, or take the ring.',
+          map: ['#f#e#b#X#k#c###',
+                'M......X......C',
+                'M..@...#...@..C',
+                '#......#......#',
+                '#..1...#...2..P',
+                'O......#......P',
+                'O......X......R',
+                '#E#T#D#X#DDTW##']
+        },
+        {
+          title: 'Deep Hollow', time: 230, gap: 21, patience: 125, stars: [80, 170, 270], menu: ['creamPuff', 'eclair', 'creamCake'], weights: [1, 2, 2],
+          tip: 'Butter for choux, milk for cake. Read the card before you fill the bowl.',
+          map: ['#f#e#b#X#k#c#m#',
+                'M......X......C',
+                'M.@....#......C',
+                '#......#......#',
+                '#..1...#...2..P',
+                'O......#......P',
+                'O......X....@.R',
+                '#E#T#D#X#DDTW##']
+        }]
     },
     {
-      id: 'rink', name: 'Frosted Rink', time: 200, gap: 20, patience: 110, stars: [90, 210, 340],
-      menu: ['riceBall', 'fishBall', 'mushTaco'], weights: [2, 1, 2],
-      tip: 'Slippery! Steer early, and mind the hole in the middle.',
+      id: 'rink', name: 'Frosted Rink',
       theme: { sky: ['#2b4a7f', '#8fb7dd'], floor: ['#d8f1ff', '#c9e7fa'], top: '#ffffff', side: '#7ba3d0', voidKind: 'water' },
-      map: ['##r#n#m##SS#F##',
-            'C~~~~~~~~~~~~~F',
-            'C~~~~~   ~~~~~#',
-            '#~~1~~   ~~2~~P',
-            'o~~~~~   ~~~~~P',
-            'D~~~~~   ~~~~~R',
-            'D~~~~~~~~~~~~~#',
-            '#D#f##T##E##W##']
+      levels: [
+        {
+          title: 'Thin Ice', time: 200, gap: 20, patience: 115, stars: [100, 210, 330], menu: ['croissant', 'creamPuff'], weights: [1, 2],
+          tip: 'Slippery! Steer early, and mind the hole in the middle.',
+          map: ['##f#b#e##OO#k##',
+                'M~~~~~~~~~~~~~#',
+                'M~~~~~   ~~~~~#',
+                '#~~1~~   ~~2~~P',
+                '#~~~~~   ~~~~~P',
+                'D~~~~~   ~~~~~R',
+                'D~~~~~~~~~~~~~#',
+                '#D####T##E##W##']
+        },
+        {
+          title: 'Twin Holes', time: 215, gap: 20, patience: 120, stars: [90, 190, 310], menu: ['croissant', 'chocCroissant', 'creamCake'], weights: [1, 2, 2],
+          tip: 'Two holes now, and a slippery cross between them.',
+          map: ['#f#b#e#m##O#O##',
+                'M~~~~~~~~~~~~~#',
+                'M~~   ~~~   ~~#',
+                '#~~1~~~~~~2~~~P',
+                'C~~   ~~~   ~~P',
+                'C~~~~~~~~~~~~~R',
+                'D~~~~~~~~~~~~~#',
+                '#D#k#c#T#E#DW##']
+        },
+        {
+          title: 'Ice Cream Cakes', time: 230, gap: 21, patience: 125, stars: [80, 170, 280], menu: ['creamPuff', 'berryCake', 'chocCroissant'], weights: [1, 2, 2],
+          tip: 'Everything is on ice. Hold Use longer to throw over the hole.',
+          map: ['#f#b#e#m#s#O#O#',
+                'M~~~~~~~~~~~~~#',
+                'M~~~~     ~~~~#',
+                '#~~1~     ~2~~P',
+                'C~~~~     ~~~~P',
+                'C~~~~     ~~~~R',
+                'D~~~~~~~~~~~~~#',
+                '#D#k#c#T#E#DW##']
+        }]
     },
     {
-      id: 'comet', name: 'Comet Rooftop', time: 240, gap: 22, patience: 125, stars: [90, 210, 350],
-      menu: ['pumpkinSoup', 'fishTaco', 'berryPancake'], weights: [1, 1, 1],
-      tip: 'The big one! Two belts, two comets, every trick you know.',
+      id: 'comet', name: 'Comet Rooftop',
       theme: { sky: ['#191536', '#5a3b86'], floor: ['#8d86c9', '#827bbf'], top: '#ffe08f', side: '#5b4a94', voidKind: 'night' },
-      platforms: [
-        { x: 7, y: 2, w: 1.6, h: 1.6, dx: 1.4, dy: 0, period: 7, phase: 0 },
-        { x: 7, y: 6.2, w: 1.6, h: 1.6, dx: 1.4, dy: 0, period: 7, phase: 0.5 }],
-      map: ['#p#f#o#   #b#s#l#',
-            'C.....#   #.....C',
-            'C......   ......C',
-            '#..1...   ...2..#',
-            '#.....>>>>#.....#',
-            'S.....#<<<<.....F',
-            'S......   ......F',
-            '#......   ......#',
-            '#TEDD#W   RPP#TE#']
+      levels: [
+        {
+          title: 'City Orders', time: 240, gap: 22, patience: 130, stars: [80, 180, 290], menu: ['pizza', 'appleTart', 'croissant'], weights: [2, 2, 1],
+          tip: 'Two belts, two comets. One side mixes, the other side bakes.',
+          platforms: [pad(7, 2, 1.4, 0), pad(7, 6.2, 1.4, 0, { phase: 0.5 })],
+          map: ['#f#m#b#   #t#h#a#',
+                'M.....#   #.....C',
+                'M......   ......C',
+                '#..1...   ...2..#',
+                '#.....>>>>#.....#',
+                'D.....#<<<<.....O',
+                'D......   ......O',
+                '#......   ......#',
+                '#TCDD#W   RPP#TE#']
+        },
+        {
+          title: 'Sweet Skyline', time: 250, gap: 22, patience: 155, stars: [80, 170, 270], menu: ['berryTart', 'eclair', 'chocCake'], weights: [1, 1, 1],
+          tip: 'Three mixes from four crates. Say out loud what you are making!',
+          platforms: [pad(7, 2, 1.4, 0, { period: 6 }), pad(7, 6.2, 1.4, 0, { period: 6, phase: 0.5 })],
+          map: ['#f#b#e#   #k#c#s#',
+                'M.....#   #.....C',
+                'M......   ......C',
+                'm..1...   ...2..#',
+                '#.....>>>>#.....#',
+                'O.....#<<<<.....D',
+                'O......   ......D',
+                '#......   ......#',
+                '#TE#D#W   RPP#T##']
+        },
+        {
+          title: 'The Grand Bake', time: 270, gap: 22, patience: 160, stars: [70, 150, 230], menu: ['pizza', 'berryCake', 'eclair', 'appleTart'], weights: [1, 1, 1, 1],
+          tip: 'The last one! Every crate, every trick you know.',
+          platforms: [pad(7, 2, 1.4, 0, { period: 6 }), pad(7, 6.2, 1.4, 0, { period: 6, phase: 0.5 })],
+          map: ['#f#m#b#   #t#h#k#',
+                'M.....#   #.....C',
+                'M......   ......C',
+                'e..1...   ...2..s',
+                '#.....>>>>#.....a',
+                'O.....#<<<<.....c',
+                'O......   ......D',
+                '#......   ......D',
+                '#TE#D#W   RPP#T##']
+        }]
     }
   ];
+  /* all levels in a row. stage: the id of its place, part: 0, 1 or 2 */
+  const LEVELS = STAGES.flatMap((s, n) => s.levels.map((l, k) => ({ ...l, id: s.id + '-' + (k + 1), stage: s.id, stageNo: n, part: k, code: (n + 1) + '-' + (k + 1), place: s.name, name: l.title, split: !!s.split, theme: s.theme })));
 
   root.MSC = root.MSC || {};
-  root.MSC.Data = { INGREDIENTS, POT_RECIPES, PAN_TIME, RECIPES, CRATES, LEVELS };
+  root.MSC.Data = { INGREDIENTS, MIXES, MIX_TIME, BAKES, BAKE_TIME, RECIPES, CRATES, STAGES, LEVELS };
 })(typeof window !== 'undefined' ? window : globalThis);

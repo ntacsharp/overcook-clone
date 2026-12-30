@@ -29,26 +29,28 @@ for (const level of Data.LEVELS) {
     assert.ok(level.map.every(r => r.length === level.map[0].length), level.map.map(r => r.length).join());
     const g = start(level.id);
     assert.equal(g.players.length, 2);
-    const need = new Set(['C', 'P', 'R', 'D', 'T']);
+    const need = new Set(['P', 'R', 'D', 'T', 'M', 'O', 'E', 'W']), crate = i => Object.keys(Data.CRATES).find(k => Data.CRATES[k] === i);
+    if (level.stage === 'treehouse') need.delete('W'); /* the first stage has plates to spare */
     for (const r of g.menu) for (const part of r.parts) {
-      const pot = Data.POT_RECIPES.find(q => q.out === part), [type, how] = part.split(':');
-      if (pot) need.add('S'); if (how === 'fry') need.add('F');
-      for (const i of pot ? pot.need : [type]) need.add(Object.keys(Data.CRATES).find(k => Data.CRATES[k] === i));
+      const bake = Data.BAKES[part], type = part.split(':')[0];
+      if (bake ? bake.rolled : Data.INGREDIENTS[type].work) need.add('C');
+      for (const i of bake ? Data.MIXES[bake.from] : [type]) need.add(crate(i));
     }
-    if (need.has('S') || need.has('F')) { need.add('E'); need.add('W'); }
+    /* and nothing on the shelves that no order asks for */
+    for (const t of g.tiles) if (t.crate) assert.ok(need.has(t.ch), 'useless crate of ' + t.crate);
     for (const ch of need) assert.ok(g.tiles.some(t => t.ch === ch), 'missing ' + ch);
   });
   test(level.id + ': both chefs can get to everything, or a belt joins the halves', () => {
     const g = start(level.id);
     const [a, b] = g.players.map(p => reach(g, p.spawn, true));
     const [a0, b0] = g.players.map(p => reach(g, p.spawn, false));
-    const useful = g.tiles.filter(t => 'CPRWTEDSF'.includes(t.ch) || t.crate);
+    const useful = g.tiles.filter(t => 'CPRWTEDMO'.includes(t.ch) || t.crate);
     for (const t of useful) {
       assert.ok(a(t) || b(t), 'unreachable ' + t.ch + ' at ' + t.x + ',' + t.y);
-      if (level.id !== 'attic') assert.ok(a(t) && b(t), 'one-sided ' + t.ch + ' at ' + t.x + ',' + t.y);
+      if (!level.split) assert.ok(a(t) && b(t), 'one-sided ' + t.ch + ' at ' + t.x + ',' + t.y);
     }
-    /* a bin and an extinguisher on foot wherever there is a stove */
-    for (const r of [a0, b0]) if (useful.some(t => t.type === 'stove' && r(t))) for (const ch of 'TE') assert.ok(useful.some(t => t.ch === ch && r(t)), 'stove without ' + ch);
+    /* a bin and an extinguisher on foot wherever there is an oven */
+    for (const r of [a0, b0]) if (useful.some(t => t.type === 'oven' && r(t))) for (const ch of 'TE') assert.ok(useful.some(t => t.ch === ch && r(t)), 'oven without ' + ch);
   });
   test(level.id + ': the bot cooks every dish on the menu', () => {
     const g = start(level.id); g.timeLeft = 9999;
@@ -72,10 +74,16 @@ for (const level of Data.LEVELS) {
       const items = [...g.tiles.map(t => t.item), ...g.players.map(p => p.held), ...g.floor.map(f => f.item)].filter(Boolean);
       const count = items.reduce((n, it) => n + (it.kind === 'plate' ? 1 : it.kind === 'dirty' ? it.n : 0), 0) + g.tiles.reduce((n, t) => n + t.clean + t.dirty, 0) + g.returns.reduce((n, r) => n + r.n, 0);
       assert.equal(count, plates, 'plates, seed ' + seed);
-      for (const k of ['pot', 'pan', 'ext']) assert.equal(items.filter(i => i.kind === k).length + g.limbo.filter(i => i.kind === k).length, g.tiles.filter(t => t.ch === { pot: 'S', pan: 'F', ext: 'E' }[k]).length, k + ', seed ' + seed);
+      for (const k of ['bowl', 'tray', 'ext']) assert.equal(items.filter(i => i.kind === k).length + g.limbo.filter(i => i.kind === k).length, g.tiles.filter(t => t.ch === { bowl: 'M', tray: 'O', ext: 'E' }[k]).length, k + ', seed ' + seed);
       const other = new Bot(g, 1); other.drop();
       const bot = new Bot(g); bot.recover();
       for (const r of g.menu) bot.cook(r);
     }
   });
 }
+test('eight stages of three levels, each stage one size, and every recipe is on some menu', () => {
+  assert.equal(Data.STAGES.length, 8); assert.equal(Data.LEVELS.length, 24);
+  for (const s of Data.STAGES) { assert.equal(s.levels.length, 3); assert.equal(new Set(s.levels.map(l => l.map.length + 'x' + l.map[0].length)).size, 1, s.id); }
+  assert.deepEqual([...new Set(Data.LEVELS.flatMap(l => l.menu))].sort(), Object.keys(Data.RECIPES).sort());
+  assert.equal(new Set(Data.LEVELS.map(l => l.id)).size, 24);
+});

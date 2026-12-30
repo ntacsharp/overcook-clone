@@ -51,7 +51,7 @@ class Bot {
     const { g } = this;
     if (h.kind === 'ing') return this.act(this.near(t => t.type === 'bin'), 'grab');
     if (h.kind === 'dirty') return this.act(this.near(t => t.type === 'sink'), 'grab');
-    if (h.kind === 'pot' || h.kind === 'pan') { const s = this.near(t => t.type === 'stove' && !t.item && !t.fire); if (s) return this.act(s, 'grab'); }
+    if (h.kind === 'bowl' || h.kind === 'tray') { const s = this.near(t => t.type === (h.kind === 'bowl' ? 'mixer' : 'oven') && !t.item && !t.fire); if (s) return this.act(s, 'grab'); }
     const free = this.near(t => t.type === 'counter' && !t.item && !t.fire);
     if (free) return this.act(free, 'grab');
     g.floor.push({ x: this.p.spawn.x, y: this.p.spawn.y, item: h }); this.p.held = null;
@@ -62,12 +62,16 @@ class Bot {
   }
   chopped(type) {
     this.act(this.near(t => t.crate === type), 'grab');
+    this.work();
+  }
+  /* what is in hand goes over the board: chopped or rolled */
+  work() {
     const b = this.near(t => t.type === 'board' && !t.item && !t.fire);
     this.act(b, 'grab'); this.act(b, 'use'); run(this.g, 1.9);
-    if (!b.item || !b.item.chopped) throw new Error('chop failed: ' + type);
+    if (!b.item || !b.item.chopped) throw new Error('the board did nothing');
     this.act(b, 'grab');
   }
-  prepared(type) { if (Data.INGREDIENTS[type].chop) this.chopped(type); else this.act(this.near(t => t.crate === type), 'grab'); }
+  prepared(type) { if (Data.INGREDIENTS[type].work) this.chopped(type); else this.act(this.near(t => t.crate === type), 'grab'); }
   plate() {
     for (let tries = 0; tries < 40; tries++) {
       const c = this.near(t => !t.fire && (t.clean > 0 || (t.item && t.item.kind === 'plate')));
@@ -82,17 +86,20 @@ class Bot {
   cook(recipe) {
     const { g } = this;
     const hot = [], cold = [];
-    const slowFirst = [...recipe.parts].sort((a, b) => b.endsWith(':fry') - a.endsWith(':fry'));
-    for (const part of slowFirst) {
-      const [type, how] = part.split(':');
-      const pot = Data.POT_RECIPES.find(r => r.out === part);
-      if (pot || how === 'fry') {
-        const kind = pot ? 'pot' : 'pan';
-        const s = this.near(t => t.type === 'stove' && t.item && t.item.kind === kind && !t.item.contents.length && !t.fire);
-        if (!s) throw new Error('no free ' + kind + ' in ' + g.level.id);
-        for (const n of pot ? pot.need : [type]) { this.prepared(n); this.act(s, 'grab'); if (this.p.held) throw new Error('cooker refused ' + n); }
-        hot.push(s);
-      } else cold.push(type);
+    for (const part of recipe.parts) {
+      const bake = Data.BAKES[part];
+      if (!bake) { cold.push(part.split(':')[0]); continue; }
+      const m = this.near(t => t.type === 'mixer' && t.item && !t.item.contents.length && !t.fire);
+      if (!m) throw new Error('no free mixer in ' + g.level.id);
+      for (const n of Data.MIXES[bake.from]) { this.prepared(n); this.act(m, 'grab'); if (this.p.held) throw new Error('bowl refused ' + n); }
+      for (let i = 0; i < 20 && m.item.state === 'cooking'; i++) run(g, 0.5);
+      if (m.item.state !== 'done') throw new Error('not mixed: ' + m.item.state);
+      this.act(m, 'grab'); if (this.p.held.type !== bake.from) throw new Error('got ' + JSON.stringify(this.p.held));
+      if (bake.rolled) this.work();
+      const o = this.near(t => t.type === 'oven' && t.item && !t.item.contents.length && !t.fire);
+      if (!o) throw new Error('no free oven in ' + g.level.id);
+      this.act(o, 'grab'); if (this.p.held) throw new Error('oven refused ' + bake.from);
+      hot.push(o);
     }
     this.plate();
     for (const s of hot) {
@@ -131,7 +138,7 @@ class Bot {
       /* loose food first: that is what frees up counters */
       const f = g.floor.find(q => q.item.kind === 'ing') || (this.near(t => t.item && t.item.kind === 'ing') ? null : g.floor[0]);
       if (f) { this.p.held = f.item; g.floor.splice(g.floor.indexOf(f), 1); this.drop(); continue; }
-      const junk = this.near(t => t.item && (t.item.kind === 'ing' || (t.type === 'board' && this.near(q => q.type === 'counter' && !q.item && !q.fire)) || (t.item.contents && (t.item.contents.length || t.type !== 'stove')) || t.item.kind === 'dirty'));
+      const junk = this.near(t => t.item && (t.item.kind === 'ing' || (t.type === 'board' && this.near(q => q.type === 'counter' && !q.item && !q.fire)) || (t.item.contents && (t.item.contents.length || !['mixer', 'oven'].includes(t.type))) || t.item.kind === 'dirty'));
       if (!junk) break;
       const it = junk.item;
       this.act(junk, 'grab');
