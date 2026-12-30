@@ -1,15 +1,15 @@
 /* Midnight Snack Club - the rules. No DOM here: Node can run it. */
 (function (root) {
   'use strict';
-  const { INGREDIENTS, POT_RECIPES, PAN_TIME, RECIPES, CRATES } = root.MSC.Data;
+  const { INGREDIENTS, MIXES, MIX_TIME, BAKES, BAKE_TIME, RECIPES, CRATES } = root.MSC.Data;
 
   const R = 0.31, SPEED = 4.3, DASH_SPEED = 10.5, DASH_TIME = 0.17, DASH_COOLDOWN = 0.55;
-  const CHOP_TIME = 1.8, WASH_TIME = 1.8, BURN_TIME = 12, THROW_RANGE = 5, THROW_SPEED = 9.5;
-  const RESPAWN = 3, RETURN_DELAY = 5, BELT_SPEED = 1.5, MAX_ORDERS = 5;
+  const CHOP_TIME = 1.8, WASH_TIME = 1.8, BURN_TIME = 12, THROW_NEAR = 1.2, THROW_FAR = 7, THROW_GROW = 5.2, THROW_SPEED = 9.5;
+  const RESPAWN = 3, RETURN_DELAY = 5, BELT_SPEED = 1.5, BELT_OUT = 1, MAX_ORDERS = 5;
   const HOLDS = new Set(['counter', 'board', 'belt']);          // take any item
-  const FLAMMABLE = new Set(['counter', 'board', 'belt', 'stove']);
+  const FLAMMABLE = new Set(['counter', 'board', 'belt', 'oven']);
   const DIRS = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
-  const TYPES = { '.': 'floor', '1': 'floor', '2': 'floor', '~': 'ice', ' ': 'void', X: 'wall', '#': 'counter', C: 'board', S: 'stove', F: 'stove', P: 'hatch', R: 'return', W: 'sink', T: 'bin', E: 'counter', D: 'counter', '>': 'belt', '<': 'belt', '^': 'belt', v: 'belt', '@': 'portal' };
+  const TYPES = { '.': 'floor', '1': 'floor', '2': 'floor', '~': 'ice', ' ': 'void', X: 'wall', '#': 'counter', C: 'board', M: 'mixer', O: 'oven', P: 'hatch', R: 'return', W: 'sink', T: 'bin', E: 'counter', D: 'counter', '>': 'belt', '<': 'belt', '^': 'belt', v: 'belt', '@': 'portal' };
   const WALKABLE = new Set(['floor', 'ice', 'portal']);
 
   function rngFrom(seed) {
@@ -30,9 +30,13 @@
   /* what a loose ingredient counts as on a plate */
   function partOf(it) {
     if (it.kind !== 'ing') return null;
-    if (INGREDIENTS[it.type].chop) return it.chopped ? it.type + ':chop' : null;
-    return INGREDIENTS[it.type].cook ? null : it.type;
+    const d = INGREDIENTS[it.type];
+    if (d.mix || d.made) return null;
+    return d.work ? (it.chopped ? it.type + ':chop' : null) : it.type;
   }
+
+  /* how high thrown food is after d tiles of a throw that is `range` long */
+  const arc = (d, range) => { const k = Math.min(1, d / range); return 0.4 * (1 - k) + Math.sin(Math.PI * k) * (0.3 + 0.09 * range); };
 
   class Game {
     constructor(level, opts = {}) {
@@ -43,9 +47,9 @@
       this.w = level.map[0].length;
       this.menu = level.menu.map(id => ({ id, ...RECIPES[id] }));
       this.menuParts = new Set(this.menu.flatMap(r => r.parts));
-      this.potRecipes = POT_RECIPES.filter(r => this.menuParts.has(r.out));
+      this.mixes = Object.keys(MIXES).filter(m => [...this.menuParts].some(p => BAKES[p] && BAKES[p].from === m)).map(out => ({ out, need: MIXES[out] }));
       this.tiles = []; this.players = []; this.floor = []; this.flying = [];
-      this.limbo = []; this.returns = []; this.orders = []; this.events = [];
+      this.limbo = []; this.returns = []; this.leaving = []; this.orders = []; this.events = [];
       this.phase = 'ready'; this.countdown = 3; this.t = 0;
       this.timeLeft = level.time + (this.cozy ? 60 : 0);
       this.score = 0; this.combo = 0; this.nextOrder = level.gap; this.orderId = 0;
@@ -65,8 +69,8 @@
         if (CRATES[ch]) t.crate = CRATES[ch];
         if (DIRS[ch]) t.dir = DIRS[ch];
         const home = t;
-        if (ch === 'S') t.item = { kind: 'pot', contents: [], state: 'empty', prog: 0, over: 0, home };
-        if (ch === 'F') t.item = { kind: 'pan', contents: [], state: 'empty', prog: 0, over: 0, home };
+        if (ch === 'M') t.item = { kind: 'bowl', contents: [], state: 'empty', prog: 0, over: 0, home };
+        if (ch === 'O') t.item = { kind: 'tray', contents: [], state: 'empty', prog: 0, over: 0, home };
         if (ch === 'E') t.item = { kind: 'ext', home };
         if (ch === 'D') t.item = { kind: 'plate', parts: [] };
         if (ch === 'R') this.returnTile = t;
@@ -75,9 +79,21 @@
         this.tiles.push(t);
       }
       this.portals = this.tiles.filter(t => t.type === 'portal');
-      this.players = spawns.map((s, i) => ({ i, x: s.x, y: s.y, spawn: s, vx: 0, vy: 0, fx: 0, fy: 1, held: null, work: null, aiming: false, spraying: false, dashT: 0, dashCd: 0, falling: 0, dead: 0, moving: false, heart: 0, portalLock: false, prev: {} }));
+      this.layBelt();
+      this.players = spawns.map((s, i) => ({ i, x: s.x, y: s.y, spawn: s, vx: 0, vy: 0, fx: 0, fy: 1, held: null, work: null, aiming: false, range: THROW_NEAR, spraying: false, dashT: 0, dashCd: 0, falling: 0, dead: 0, moving: false, heart: 0, portalLock: false, prev: {} }));
     }
 
+    /* the serving belt: every hatch tile runs straight out over the edge of the kitchen it stands on, and BELT_OUT
+       tiles past it. `rail`: which of its long sides are the edge of the belt, not another lane */
+    layBelt() {
+      for (const t of this.tiles) if (t.type === 'hatch') {
+        const [dx, dy] = t.dir = t.x === this.w - 1 ? [1, 0] : t.x === 0 ? [-1, 0] : t.y === 0 ? [0, -1] : [0, 1];
+        t.rail = [-1, 1].map(s => this.at(t.x - dy * s, t.y + dx * s) !== 'hatch');
+      }
+    }
+    /* left, top, right, bottom of the kitchen with its serving belt */
+    get reach() { const r = [0, 0, this.w, this.h]; for (const t of this.tiles) if (t.type === 'hatch') { const [dx, dy] = t.dir; if (dx) r[dx > 0 ? 2 : 0] = dx > 0 ? this.w + BELT_OUT : -BELT_OUT; else r[dy > 0 ? 3 : 1] = dy > 0 ? this.h + BELT_OUT : -BELT_OUT; } return r; }
+    at(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? null : this.tiles[y * this.w + x].type; }
     tile(x, y) { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= this.w || y >= this.h ? null : this.tiles[y * this.w + x]; }
     solid(t) { return !!t && !WALKABLE.has(t.type) && t.type !== 'void'; }
     platformAt(x, y) { return this.platforms.find(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h); }
@@ -102,8 +118,9 @@
       this.separate();
       this.stepFlying(dt);
       this.stepFloor();
-      this.stepStoves(dt);
+      this.stepCookers(dt);
       this.stepBelts(dt);
+      this.leaving = this.leaving.filter(d => (d.gone += dt * BELT_SPEED) < d.len);
       this.stepFire(dt);
       this.stepReturns(dt);
       this.stepOrders(dt);
@@ -165,11 +182,12 @@
       /* Use: loose food -> aim and throw; extinguisher -> spray; empty hands -> work */
       const holdsFood = p.held && p.held.kind === 'ing';
       if (hit('use')) {
-        if (holdsFood) p.aiming = true;
+        if (holdsFood) { p.aiming = true; p.range = THROW_NEAR; }
         else if (!p.held) this.startWork(p);
       }
       if (p.aiming && !holdsFood) p.aiming = false;
       if (p.aiming && up('use')) this.throwItem(p);
+      else if (p.aiming && !hit('use')) p.range = Math.min(THROW_FAR, p.range + THROW_GROW * dt); /* the longer the hold, the farther */
       if (p.held && p.held.kind === 'ext' && inp.use) this.spray(p, dt);
 
       /* movement */
@@ -300,6 +318,8 @@
         return null;
       }
       const it = t.item;
+      if (t.type === 'mixer' && it && !it.contents.length) return null; /* an empty bowl stays on its mixer */
+      if (it && it.kind === 'bowl' && it.state === 'done') return this.scrape(it);
       if (it) { t.item = null; t.beltT = 0; t.prog = 0; if (it.hot) it.hot = false; }
       return it;
     }
@@ -332,8 +352,8 @@
         case 'crate':
           if (h.kind === 'ing') { if (h.type !== t.crate || h.chopped) return false; p.held = null; return true; }
           return !!this.combine(h, { kind: 'ing', type: t.crate });
-        case 'stove':
-          if (h.kind !== 'pot' && h.kind !== 'pan') return false;
+        case 'mixer': case 'oven':
+          if (h.kind !== (t.type === 'oven' ? 'tray' : 'bowl')) return false;
           t.item = h; p.held = null;
           return true;
         default:
@@ -345,35 +365,43 @@
     trash(h) {
       if (h.kind === 'ing') return true;
       if (h.kind === 'plate' && h.parts.length) { h.parts = []; return true; }
-      if ((h.kind === 'pot' || h.kind === 'pan') && h.contents.length) { this.empty(h); return true; }
+      if ((h.kind === 'bowl' || h.kind === 'tray') && h.contents.length) { this.empty(h); return true; }
       return false;
     }
     empty(c) { c.contents = []; c.state = 'empty'; c.prog = 0; c.over = 0; }
 
     canPlate(parts, extra) { const all = [...parts, ...extra]; return this.menu.some(r => within(all, r.parts)); }
+    /* the oven's result for a dough, or undefined when nobody ordered it */
+    bakeOf(type, rolled) { return Object.keys(BAKES).find(b => BAKES[b].from === type && !!BAKES[b].rolled === !!rolled && this.menuParts.has(b)); }
+    mixOf(c) { const m = this.mixes.find(q => sameParts(q.need, c.contents)); return m && m.out; }
+    /* take the finished dough out of a bowl */
+    scrape(c) { const type = this.mixOf(c); this.empty(c); return { kind: 'ing', type }; }
     addToCooker(c, ing) {
-      const def = INGREDIENTS[ing.type];
-      if (c.state === 'done' || c.state === 'burnt') return false;
-      if (!def.cook || !def.cook.includes(c.kind) || !!def.chop !== !!ing.chopped) return false;
-      if (c.kind === 'pan') { if (c.contents.length || !this.menuParts.has(ing.type + ':fry')) return false; }
-      else if (!this.potRecipes.some(r => within([...c.contents, ing.type], r.need))) return false;
-      c.contents.push(ing.type); c.state = 'cooking';
+      if (c.state === 'burnt') return false;
+      if (c.kind === 'tray') {
+        const out = c.contents.length ? null : this.bakeOf(ing.type, ing.chopped);
+        if (!out) return false;
+        c.contents.push(out);
+      } else {
+        if (!this.mixes.some(m => within([...c.contents, ing.type], m.need))) return false;
+        c.contents.push(ing.type);
+      }
+      c.state = 'cooking';
       return true;
     }
-    cookerPart(c) {
-      if (c.state !== 'done') return null;
-      return c.kind === 'pan' ? c.contents[0] + ':fry' : this.potRecipes.find(r => sameParts(r.need, c.contents)).out;
-    }
+    cookerPart(c) { return c.state === 'done' && c.kind === 'tray' ? c.contents[0] : null; }
     /* Merge the held item with another one. Returns which of the two is used up, or null. */
     combine(h, o) {
       const plateAdd = (pl, parts) => { if (!parts.length || !this.canPlate(pl.parts, parts)) return false; pl.parts.push(...parts); return true; };
-      const cooker = x => x.kind === 'pot' || x.kind === 'pan';
+      const cooker = x => x.kind === 'bowl' || x.kind === 'tray';
+      const pour = (tray, bowl) => { if (tray.kind !== 'tray' || bowl.kind !== 'bowl' || bowl.state !== 'done' || !this.addToCooker(tray, { type: this.mixOf(bowl) })) return null; this.empty(bowl); return {}; };
       const scoop = (pl, c) => { const q = this.cookerPart(c); if (!q || !plateAdd(pl, [q])) return false; this.empty(c); return true; };
       if (h.kind === 'dirty' && o.kind === 'dirty') { o.n += h.n; return { eatHeld: true }; }
       if (h.kind === 'ing' && o.kind === 'plate') { const q = partOf(h); return q && plateAdd(o, [q]) ? { eatHeld: true } : null; }
       if (h.kind === 'plate' && o.kind === 'ing') { const q = partOf(o); return q && plateAdd(h, [q]) ? { eatTarget: true } : null; }
       if (h.kind === 'ing' && cooker(o)) return this.addToCooker(o, h) ? { eatHeld: true } : null;
       if (cooker(h) && o.kind === 'ing') return this.addToCooker(h, o) ? { eatTarget: true } : null;
+      if (cooker(h) && cooker(o)) return pour(h, o) || pour(o, h);
       if (h.kind === 'plate' && cooker(o)) return scoop(h, o) ? {} : null;
       if (cooker(h) && o.kind === 'plate') return scoop(o, h) ? {} : null;
       if (h.kind === 'plate' && o.kind === 'plate') {
@@ -386,7 +414,7 @@
     /* ---------- chopping and washing ---------- */
     workable(t) {
       if (!t || t.fire > 0) return null;
-      if (t.type === 'board' && t.item && t.item.kind === 'ing' && !t.item.chopped && INGREDIENTS[t.item.type].chop) return 'chop';
+      if (t.type === 'board' && t.item && t.item.kind === 'ing' && !t.item.chopped) { const how = INGREDIENTS[t.item.type].work; if (how === 'chop' || (how === 'roll' && this.bakeOf(t.item.type, true))) return how; }
       if (t.type === 'sink' && t.dirty > 0) return 'wash';
       return null;
     }
@@ -397,18 +425,18 @@
       const kind = this.workable(t);
       if (!kind || p.held || this.target(p) !== t) { p.work = null; return; }
       const before = Math.floor(t.prog * 7);
-      t.prog += dt / (kind === 'chop' ? CHOP_TIME : WASH_TIME);
+      t.prog += dt / (kind === 'wash' ? WASH_TIME : CHOP_TIME);
       if (Math.floor(t.prog * 7) !== before) this.emit(kind, t.x + 0.5, t.y + 0.5, { food: t.item && t.item.type });
       if (t.prog < 1) return;
       t.prog = 0;
-      if (kind === 'chop') { t.item.chopped = true; this.emit('chopped', t.x + 0.5, t.y + 0.5); p.work = null; }
+      if (kind !== 'wash') { t.item.chopped = true; this.emit('chopped', t.x + 0.5, t.y + 0.5); p.work = null; }
       else { t.dirty--; t.clean++; this.emit('washed', t.x + 0.5, t.y + 0.5); if (!t.dirty) p.work = null; }
     }
 
     /* ---------- throwing ---------- */
     throwItem(p) {
       p.aiming = false;
-      this.flying.push({ x: p.x, y: p.y, vx: p.fx * THROW_SPEED, vy: p.fy * THROW_SPEED, d: 0, by: p.i, item: p.held, z: 0.4 });
+      this.flying.push({ x: p.x, y: p.y, vx: p.fx * THROW_SPEED, vy: p.fy * THROW_SPEED, d: 0, range: p.range, by: p.i, item: p.held, z: 0.4 });
       p.held = null;
       this.emit('throw', p.x, p.y);
     }
@@ -425,16 +453,16 @@
       this.flying = this.flying.filter(f => {
         const px = f.x, py = f.y;
         f.x += f.vx * dt; f.y += f.vy * dt; f.d += THROW_SPEED * dt;
-        f.z = 0.4 * (1 - f.d / THROW_RANGE) + Math.sin(Math.PI * Math.min(1, f.d / THROW_RANGE)) * 0.7;
+        f.z = arc(f.d, f.range);
         for (const p of this.players) {
           if ((p.i === f.by && f.d < 1.5) || p.held || p.dead || p.falling) continue;
           if (Math.hypot(p.x - f.x, p.y - f.y) < 0.55) { p.held = f.item; p.work = null; this.emit('catch', p.x, p.y); return false; }
         }
         const t = this.tile(f.x, f.y);
         if (t && t.type === 'wall') { this.settle(px, py, f); return false; }
-        const done = f.d >= THROW_RANGE;
+        const done = f.d >= f.range;
         const centred = t && Math.hypot(t.x + 0.5 - f.x, t.y + 0.5 - f.y) < 0.38;
-        if (t && this.solid(t) && (done || (centred && f.d > THROW_RANGE * 0.45)) && this.landOn(t, f.item)) { this.emit('land', f.x, f.y); return false; }
+        if (t && this.solid(t) && (done || (centred && f.d > f.range - 0.5)) && this.landOn(t, f.item)) { this.emit('land', f.x, f.y); return false; }
         if (!done) return true;
         this.settle(f.x, f.y, f);
         return false;
@@ -487,25 +515,20 @@
       });
     }
 
-    /* ---------- cooking, belts, fire ---------- */
-    cookNeed(c) {
-      if (c.kind === 'pan') return PAN_TIME;
-      const r = this.potRecipes.find(q => within(c.contents, q.need));
-      return r ? r.time * c.contents.length / r.need.length : 1;
-    }
-    stepStoves(dt) {
+    /* ---------- mixing, baking, belts, fire ---------- */
+    cookNeed(c) { return c.kind === 'tray' ? BAKE_TIME : MIX_TIME * c.contents.length; }
+    stepCookers(dt) {
       for (const t of this.tiles) {
         const c = t.item;
-        if (t.type !== 'stove' || !c) continue;
-        c.hot = c.contents.length > 0 && c.state !== 'burnt' && t.fire <= 0;
+        if ((t.type !== 'oven' && t.type !== 'mixer') || !c) continue;
+        c.hot = c.contents.length > 0 && c.state !== 'burnt' && t.fire <= 0 && !(c.kind === 'bowl' && c.state === 'done');
         if (!c.hot) continue;
         if (c.state === 'cooking') {
           const need = this.cookNeed(c);
           c.prog = Math.min(need, c.prog + dt);
-          const full = c.kind === 'pan' || this.potRecipes.some(r => sameParts(r.need, c.contents));
-          if (c.prog >= need && full) { c.state = 'done'; c.over = 0; this.emit('ding', t.x + 0.5, t.y + 0.5); }
-        } else if (c.state === 'done') {
-          const limit = BURN_TIME * (this.cozy ? 2 : 1), before = Math.floor(c.over * 2);
+          if (c.prog >= need && (c.kind === 'tray' || this.mixOf(c))) { c.state = 'done'; c.over = 0; c.danger = 0; this.emit('ding', t.x + 0.5, t.y + 0.5); }
+        } else if (c.state === 'done') { /* only trays burn */
+          const limit = BURN_TIME * (this.cozy ? 2 : 1) * (this.level.burn || 1), before = Math.floor(c.over * 2);
           c.over += dt;
           c.danger = Math.max(0, (c.over / limit - 0.4) / 0.6);
           if (c.danger > 0 && Math.floor(c.over * 2) !== before) this.emit('warn', t.x + 0.5, t.y + 0.5);
@@ -570,6 +593,7 @@
     }
     deliver(plate, t) {
       this.returns.push({ t: RETURN_DELAY, n: 1 });
+      this.leaving.push({ parts: plate.parts, x: t.x + 0.5, y: t.y + 0.5, dir: t.dir, gone: 0, len: 0.45 + BELT_OUT });
       const i = this.orders.findIndex(o => sameParts(o.recipe.parts, plate.parts));
       const x = t.x + 0.5, y = t.y + 0.5;
       if (i < 0) { this.combo = 0; this.stats.wrong++; this.emit('wrong', x, y); return; }
@@ -584,5 +608,5 @@
   }
 
   root.MSC.Game = Game;
-  root.MSC.Rules = { partOf, within, sameParts, WALKABLE, THROW_RANGE, R };
+  root.MSC.Rules = { partOf, within, sameParts, WALKABLE, THROW_NEAR, THROW_FAR, BELT_OUT, arc, R };
 })(typeof window !== 'undefined' ? window : globalThis);

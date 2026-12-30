@@ -47,6 +47,7 @@
     put: t => note(sfxBus, 'triangle', 380, 240, t, 0.09, 0.25),
     nope: t => note(sfxBus, 'square', 170, 140, t, 0.09, 0.06),
     chop: t => { hiss(sfxBus, t, 0.05, 0.35, 1900); note(sfxBus, 'triangle', 260, 130, t, 0.05, 0.2); },
+    roll: t => { hiss(sfxBus, t, 0.12, 0.1, 700); note(sfxBus, 'sine', 150, 120, t, 0.1, 0.16); },
     wash: t => hiss(sfxBus, t, 0.14, 0.16, 3200),
     chopped: t => { note(sfxBus, 'sine', 660, 660, t, 0.09, 0.2); note(sfxBus, 'sine', 880, 880, t + 0.07, 0.14, 0.2); },
     washed: t => note(sfxBus, 'sine', 990, 1400, t, 0.16, 0.18),

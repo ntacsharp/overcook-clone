@@ -220,7 +220,7 @@
   };
   /* everything still: goes to the graphics card once per kitchen */
   function build(b, g) {
-    const env = M.LOOK[g.level.id].env, L = land(env, g.w, g.h), p = PLACES[env], name = 'land:' + g.level.id;
+    const env = M.LOOK[g.level.stage].env, L = land(env, g.w, g.h), p = PLACES[env], name = 'land:' + g.level.id;
     const soil = paint(p.ground[0], { rough: 0.95, layer: p.ground[1], scale: 0.62, soft: 0.25, kind: 'land' }); for (const n of terrain(name, L)) b.add(n, soil);
     BUILD[env](b, L);
     if (env === 'clouds') { /* lawns on the floating islands */ const mats = p.grass[1].map(c => paint(c, { rough: 0.75, soft: 0.9, kind: 'grass' })); for (const [x, y, z, s] of [[-3.4, -1.9, -2.6, 1.25], [L.w + 3.4, -2.6, -1.4, 1.35], [-4.2, -4.4, L.h * 0.6, 1.5], [L.w + 3.2, -4.8, L.h * 0.75, 1.3], [L.cx - 1, -4.8, -5.5, 1.6], [L.cx + 0.4, -6.4, L.h * 0.42, 1.2]]) for (let i = 0; i < 230; i++) { const a = i * 2.4, r = Math.sqrt(i / 230) * 1.35 * s; b.add('tuft', mats[i % 3], x + Math.sin(a) * r * 0.85, y - 0.02, z + Math.cos(a) * r * 0.8, 0.34, 0.2 + seeded(i) * 0.22, 0.34, 0, i); } }

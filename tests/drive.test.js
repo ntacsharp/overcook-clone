@@ -10,14 +10,15 @@ const D = globalThis.MSC.Drive, DT = 1 / 60, none = { x: 0, z: 0, dash: false };
 function towards(d, x, z, slow) { const l = Math.hypot(x - d.x, z - d.z) || 1, k = slow ? 0.5 : 1; return { x: (x - d.x) / l * k, z: (z - d.z) / l * k, dash: false }; }
 function clear(d) { for (const s of D.SOLID) assert.ok(Math.hypot(d.x - s.x, d.z - s.z) > s.r + D.BUS - 0.08, 'inside something at ' + d.x.toFixed(1) + ',' + d.z.toFixed(1)); assert.ok(D.inside(d.x, d.z) > D.BUS - 0.08, 'off the map'); }
 
-test('there is one stop for each kitchen, in order, and nothing stands on the road or in a stop', () => {
-  assert.deepEqual(D.STOPS.map(s => s.id), Data.LEVELS.map(l => l.id));
+test('there is one stop for each of the 24 kitchens, in order, three to a land, and nothing stands on the road or in a stop', () => {
+  assert.deepEqual(D.STOPS.map(s => s.id), Data.LEVELS.map(l => l.id)); assert.deepEqual(D.MARKS.map(m => m.id), Data.STAGES.map(l => l.id));
   for (const s of D.ALL) {
     assert.ok(D.nearest(s.x, s.z).d > D.WIDE + s.r, 'on the road: ' + JSON.stringify(s));
     for (const p of D.STOPS) assert.ok(Math.hypot(s.x - p.x, s.z - p.z) > s.r + D.BUS + 0.6, 'in the way of ' + p.id);
   }
   D.STOPS.forEach((a, i) => D.STOPS.forEach((b, k) => { if (i < k) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > D.PAD * 2 + 1, a.id + ' touches ' + b.id); }));
-  for (const s of D.STOPS) assert.ok(D.coast(s.mark.x, s.mark.z) > 2.5, s.id + ' stands in the sea');
+  for (const m of D.MARKS) assert.ok(D.coast(m.x, m.z) > 2.5, m.id + ' stands in the sea');
+  for (const s of D.STOPS) assert.ok(!D.BRIDGE[s.at], s.id + ' is on a bridge');
 });
 /* the shortest way over the roads: neighbours in a run, and points of other roads that touch */
 function way(from, to) {
@@ -26,7 +27,7 @@ function way(from, to) {
   const out = [to]; while (out[0] !== from) { assert.ok(back[out[0]] !== undefined, 'no road there'); out.unshift(back[out[0]]); } return out;
 }
 test('the roads join up: the bus can follow them from each stop to the next, and to the end of the pier', () => {
-  const d = new D.Drive(0, true); let hits = 0; const ends = [...D.STOPS.slice(1).map(s => s.at), D.ROAD.length - 1, D.STOPS[4].at, D.STOPS[0].at];
+  const d = new D.Drive(0, true); let hits = 0; const ends = [...D.STOPS.slice(1).map(s => s.at), D.RUNS[5].to, D.STOPS[12].at, D.STOPS[0].at];
   for (const end of ends) { const path = way(D.nearest(d.x, d.z).i, end); let k = 0, t = 0; const goal = D.ROAD[end]; for (; t < 60 * 25 && Math.hypot(goal.x - d.x, goal.z - d.z) > 1.2; t++) { while (k < path.length - 1 && Math.hypot(D.ROAD[path[k]].x - d.x, D.ROAD[path[k]].z - d.z) < 2) k++; const p = D.ROAD[path[k]]; d.step(DT, towards(d, p.x, p.z, k > path.length - 6)); hits += d.events.filter(e => e.type === 'bump').length; d.events.length = 0; } assert.ok(t < 60 * 25, 'never reached point ' + end); }
   assert.equal(hits, 0);
 });
@@ -58,7 +59,7 @@ test('it starts on the road before a stop, or parked in it', () => {
 });
 test('whatever you do, dashing too, it stays on the map and out of solid things', () => {
   for (const dt of [1 / 60, 1 / 30]) for (let run = 0; run < 12; run++) {
-    const d = new D.Drive(run % 8);
+    const d = new D.Drive(run * 5 % 24);
     for (let t = 0; t < 1500; t++) { const k = Math.floor(t / 25) + run * 71; d.step(dt, { x: Math.round(D.rnd(k) * 2.98 - 1.49), z: Math.round(D.rnd(k + 0.4) * 2.98 - 1.49), dash: t % 4 < 2 }); clear(d); assert.ok(Number.isFinite(d.v + d.yaw)); }
   }
 });
@@ -82,14 +83,15 @@ test('two players push together, and opposite pushes cancel out', () => {
   const w = D.Drive.wheel([{ x: 1, y: 0 }, { x: 0, y: 1 }]); assert.ok(Math.abs(Math.hypot(w.x, w.z) - 1) < 1e-9 && w.x > 0 && w.z > 0); assert.equal(D.Drive.wheel([{ x: 1, y: 0 }, { x: 1, y: 0 }]).x, 1);
 });
 test('every kitchen has its own land, with its stop, landmark, things and animals in it', () => {
-  assert.equal(new Set(D.SITES.map(s => s.land)).size, Data.LEVELS.length);
-  D.STOPS.forEach((s, i) => { assert.equal(D.region(s.x, s.z).a, i, s.id); assert.equal(D.region(s.mark.x, s.mark.z).a, i, s.id + ' landmark'); assert.equal(D.HOMES[i].length, 4); assert.ok(D.PROPS.filter(p => p.land === D.SITES[i].land).length >= 3); });
+  assert.equal(new Set(D.SITES.map(s => s.land)).size, Data.STAGES.length);
+  D.STOPS.forEach((s, i) => { assert.equal(s.n, Data.LEVELS[i].stageNo); assert.equal(D.region(s.x, s.z).a, s.n, s.id); });
+  D.MARKS.forEach((m, i) => { assert.equal(D.region(m.x, m.z).a, i, m.id + ' landmark'); assert.equal(D.HOMES[i].length, 4); assert.ok(D.PROPS.filter(p => p.land === D.SITES[i].land).length >= 3); });
   for (const p of [...D.PROPS, ...D.POOLS]) assert.equal(D.landAt(p.x, p.z), p.land); for (const k of ['owl', 'windmill', 'corn', 'train', 'balloon', 'igloo', 'peak']) assert.ok(D.PROPS.some(p => p.kind === k), k); assert.ok(D.POOLS.some(p => p.land === 'pond'));
   D.HOMES.forEach(l => l.forEach(h => { for (const s of D.ALL) assert.ok(Math.hypot(h.x - s.x, h.z - s.z) > s.r + 1.3, 'an animal lives inside ' + s.kind); assert.ok(D.nearest(h.x, h.z).d > D.WIDE + 0.8); }));
 });
 test('from the camera, nothing tall hides the road, a stop or the bus standing in it', () => {
   for (const p of D.PROPS) for (let k = 0; k <= p.h * D.HIDE; k += 0.2) { assert.ok(D.nearest(p.x, p.z - k).d > D.WIDE, p.kind + ' hides the road'); for (const s of D.STOPS) assert.ok(Math.hypot(s.x - p.x, s.z - p.z + k) > D.PAD * 0.9, p.kind + ' hides ' + s.id); }
-  for (const s of D.STOPS) assert.ok(s.mark.z - s.z < 0.6 || Math.abs(s.mark.x - s.x) > 3.4, s.id + ' stands in front of its stop');
+  for (const m of D.MARKS) for (const s of D.STOPS) assert.ok(m.z - s.z < 0.6 || m.z - s.z > 6 || Math.abs(m.x - s.x) > 3.4, m.id + ' stands in front of ' + s.id);
 });
 test('where a road has no bridge there is firm ground under all of it, and it is never painted as sea', () => {
   for (const r of D.RUNS) for (let i = r.from, n = 0; i <= r.to; i++) { if (D.BRIDGE[i]) n++; else { assert.ok(n === 0 || n > 3, 'a stray plank before point ' + i); n = 0; } }
@@ -114,6 +116,6 @@ test('small things never stop the bus: it drives right through and they rustle o
   }
 });
 test('it is never in deep water on its tires, however it zigzags along the shore', () => {
-  let swaps = 0, wet = 0; for (let run = 0; run < 40; run++) { const a = run * 0.9, d = new D.Drive(run % 8, true); for (let t = 0; t < 1200; t++) { const k = Math.floor(t / (9 + run % 14)) + run * 53, out = D.coast(d.x, d.z) > 0.2 ? 1 : -1, e = 0.4, gx = D.coast(d.x + e, d.z) - D.coast(d.x - e, d.z), gz = D.coast(d.x, d.z + e) - D.coast(d.x, d.z - e), l = Math.hypot(gx, gz) || 1, q = (D.rnd(k) - 0.5) * 2; d.step(run % 2 ? DT : 1 / 30, { x: -gx / l * out + Math.sin(a + k) * q, z: -gz / l * out + Math.cos(a + k) * q, dash: t % 70 === 3 }); assert.ok(!d.wet || d.sail, 'sinks at ' + d.x.toFixed(1) + ',' + d.z.toFixed(1)); wet += d.wet; swaps += d.events.filter(q => q.type === 'afloat').length; d.events.length = 0; } }
+  let swaps = 0, wet = 0; for (let run = 0; run < 40; run++) { const a = run * 0.9, d = new D.Drive(run * 5 % 24, true); for (let t = 0; t < 1200; t++) { const k = Math.floor(t / (9 + run % 14)) + run * 53, out = D.coast(d.x, d.z) > 0.2 ? 1 : -1, e = 0.4, gx = D.coast(d.x + e, d.z) - D.coast(d.x - e, d.z), gz = D.coast(d.x, d.z + e) - D.coast(d.x, d.z - e), l = Math.hypot(gx, gz) || 1, q = (D.rnd(k) - 0.5) * 2; d.step(run % 2 ? DT : 1 / 30, { x: -gx / l * out + Math.sin(a + k) * q, z: -gz / l * out + Math.cos(a + k) * q, dash: t % 70 === 3 }); assert.ok(!d.wet || d.sail, 'sinks at ' + d.x.toFixed(1) + ',' + d.z.toFixed(1)); wet += d.wet; swaps += d.events.filter(q => q.type === 'afloat').length; d.events.length = 0; } }
   assert.ok(swaps > 100 && wet > 1000, swaps + ' swaps, ' + wet + ' wet');
 });

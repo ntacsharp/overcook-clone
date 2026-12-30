@@ -6,7 +6,6 @@
   const LIFT = 0.3;                                   // counter height
   const TEAM = ['#ff7a6e', '#2fc4b8'];
   const FONT = '"Arial Rounded MT Bold", ui-rounded, "Nunito", "Segoe UI", sans-serif';
-  const HOW = { chop: 'knife', fry: 'pan', boil: 'pot' };
 
   let bits = [], pops = [], shake = 0, clock = 0, cache = null;
   const walk = [0, 0], cheer = [0, 0];
@@ -65,34 +64,43 @@
   }
 
   /* ---------- furniture ---------- */
+  /* one lane of the serving belt: over the counter, out past the kitchen's edge and through a gate */
+  function serving(c, t, now) {
+    const L = 1 + root.MSC.Rules.BELT_OUT; c.rotate(Math.atan2(t.dir[1], t.dir[0])); box(c, -0.5, -0.5, L, 1, 0.02, '#2f8f88', 0.03);
+    c.save(); c.beginPath(); c.rect(-0.5, -0.5, L, 1); c.clip(); const o = (now * 1.5) % 0.5; for (let i = -2; i < L * 2; i++) stroke(c, '#a8f0dc', 0.07, p => { const a = i * 0.5 + o; p.moveTo(a - 0.08, -0.16); p.lineTo(a + 0.06, 0); p.lineTo(a - 0.08, 0.16); }); c.restore();
+    [-1, 1].forEach((s, i) => { if (t.rail[i]) box(c, -0.5, s * 0.45 - 0.05, L, 0.1, 0.02, '#ffcf4d', 0.03); }); box(c, L - 0.68, -0.5, 0.17, 1, 0.06, '#8a5cf0', 0.035); star(c, L - 0.6, 0, 0.1, '#ffe08f');
+  }
+  /* on an empty board: a big knife if this menu chops, a rolling pin if it rolls */
+  function tools(c, g) {
+    const pin = g.bakeOf('dough', true) || g.bakeOf('pastry', true), cut = !pin || [...g.menuParts].some(p => p.endsWith(':chop'));
+    if (cut) { c.save(); c.translate(pin ? 0.16 : 0, 0.02); c.rotate(pin ? 0.12 : 0.45); c.scale(1.7, 1.7); method(c, 'knife'); c.restore(); }
+    if (pin) { c.save(); c.translate(cut ? -0.16 : 0, 0.02); c.rotate(cut ? 0.5 : 0); c.scale(1.25, 1.25); method(c, 'pin'); c.restore(); }
+  }
   function furniture(c, g, t, th, now) {
     const { x, y } = t, below = g.tile(x, y + 1), open = !below || !g.solid(below);
     const wall = t.type === 'wall', lift = wall ? 0.75 : LIFT;
     const top = wall ? shade(th.side, 0.25) : th.top, side = wall ? shade(th.side, -0.1) : th.side;
     if (open) {
       box(c, x, y + 1 - lift - 0.1, 1, lift + 0.1, [0, 0, 0.08, 0.08], side, 0.04);
-      if (!wall && t.type !== 'sink' && t.type !== 'stove') { box(c, x + 0.14, y + 1 - lift + 0.09, 0.72, lift - 0.16, 0.05, shade(side, 0.13)); blob(c, x + 0.5, y + 1 - lift + 0.14, 0.05, 0.03, '#ffe08f'); }
-      if (t.type === 'stove') { box(c, x + 0.12, y + 1 - lift + 0.06, 0.76, lift - 0.1, 0.06, '#5b4a78'); c.globalAlpha = 0.75; blob(c, x + 0.5, y + 1 - lift / 2 + 0.02, 0.2, 0.05, t.item && t.item.hot ? '#ffb347' : '#7d6a9e'); c.globalAlpha = 1; }
+      if (!wall && t.type !== 'sink' && t.type !== 'oven') { box(c, x + 0.14, y + 1 - lift + 0.09, 0.72, lift - 0.16, 0.05, shade(side, 0.13)); blob(c, x + 0.5, y + 1 - lift + 0.14, 0.05, 0.03, '#ffe08f'); }
+      if (t.type === 'oven') { box(c, x + 0.12, y + 1 - lift + 0.06, 0.76, lift - 0.1, 0.06, '#5b4a78'); c.globalAlpha = 0.75; blob(c, x + 0.5, y + 1 - lift / 2 + 0.02, 0.2, 0.05, t.item && t.item.hot ? '#ffb347' : '#7d6a9e'); c.globalAlpha = 1; }
     }
     box(c, x, y - lift, 1, 1, 0.07, top, 0.04);
     c.save(); c.translate(x + 0.5, y + 0.5 - lift);
     if (wall) { c.globalAlpha = 0.3; star(c, 0, 0, 0.17, '#fff'); c.globalAlpha = 1; }
     else {
       c.globalAlpha = 0.45; box(c, -0.42, -0.42, 0.84, 0.1, 0.05, '#fff'); c.globalAlpha = 1;
-      if (t.type === 'board') { box(c, -0.37, -0.29, 0.74, 0.6, 0.12, '#d99b62', 0.04); box(c, -0.3, -0.23, 0.6, 0.47, 0.08, '#efbd85'); if (!t.item) { box(c, 0.08, -0.12, 0.08, 0.13, 0.03, '#8a5a9c', 0.03); box(c, 0.06, 0, 0.12, 0.22, 0.04, '#eef2ff', 0.03); } }
-      if (t.type === 'stove') { box(c, -0.42, -0.38, 0.84, 0.76, 0.12, '#75649b', 0.04); blob(c, 0, 0, 0.29, 0.24, '#443558'); const hot = t.item && t.item.hot; blob(c, 0, 0, 0.21, 0.17, hot ? '#ff9d47' : '#5d4b78'); blob(c, 0, 0, 0.1, 0.08, hot ? '#ffe08f' : '#443558'); }
+      if (t.type === 'board') { box(c, -0.37, -0.29, 0.74, 0.6, 0.12, '#d99b62', 0.04); box(c, -0.3, -0.23, 0.6, 0.47, 0.08, '#efbd85'); if (!t.item) tools(c, g); }
+      if (t.type === 'mixer') { box(c, -0.42, -0.36, 0.84, 0.74, 0.14, '#ff8fa8', 0.04); box(c, -0.12, -0.5, 0.24, 0.26, 0.08, '#ff6f90', 0.04); }
+      if (t.type === 'oven') { const hot = t.item && t.item.hot; box(c, -0.46, -0.46, 0.92, 0.86, 0.12, '#d2705a', 0.04); box(c, -0.37, -0.36, 0.74, 0.3, [0.14, 0.14, 0, 0], hot ? '#ff9d47' : '#4a3540'); for (const x of [-0.3, 0, 0.3]) box(c, x - 0.1, -0.45, 0.2, 0.07, 0.02, '#b9574a'); }
       if (t.type === 'sink') { box(c, -0.44, -0.34, 0.5, 0.68, 0.14, '#9fb4e8', 0.04); box(c, -0.38, -0.25, 0.38, 0.52, 0.1, '#74d3ea'); for (let i = 0; i < 4; i++) blob(c, -0.29 + (i % 2) * 0.17, -0.13 + i * 0.09 + Math.sin(now * 2 + i) * 0.015, 0.06, 0.05, 'rgba(255,255,255,.8)'); stroke(c, INK, 0.1, p => { p.moveTo(-0.19, -0.42); p.lineTo(-0.19, -0.26); }); stroke(c, '#dfe6ff', 0.05, p => { p.moveTo(-0.19, -0.42); p.lineTo(-0.19, -0.26); }); }
-      if (t.type === 'bin') { blob(c, 0, 0.05, 0.36, 0.3, '#6d5a94', true); blob(c, 0, 0.03, 0.26, 0.2, '#2e2140'); for (const s of [-1, 1]) { blob(c, s * 0.11, -0.03, 0.065, 0.075, '#fff'); blob(c, s * 0.11, -0.01, 0.03, 0.04, INK); } }
-      if (t.type === 'hatch') {
-        const q = 0.5 + Math.sin(now * 3 + y) * 0.15; box(c, -0.46, -0.46, 0.92, 0.92, 0.14, '#6b4fa0'); c.globalAlpha = q; box(c, -0.4, -0.4, 0.8, 0.8, 0.12, '#a583e0'); c.globalAlpha = 1;
-        path(c, p => { p.arc(0, 0, 0.24, 0.6, TAU - 0.6); p.quadraticCurveTo(-0.02, 0, 0.198, 0.135); p.closePath(); }, '#ffe08f', 0.04);
-        for (let i = 0; i < 3; i++) star(c, 0.18 + Math.sin(i * 9) * 0.12, -0.18 + i * 0.18, 0.05, '#fff3cf');
-      }
+      if (t.type === 'bin') { blob(c, 0, 0.05, 0.36, 0.3, '#6d5a94', true); blob(c, 0, 0.03, 0.26, 0.2, '#2e2140'); }
       if (t.type === 'return') { box(c, -0.4, -0.36, 0.8, 0.72, 0.12, shade(th.side, 0.35), 0.035); stroke(c, '#fff', 0.05, p => { p.arc(0, 0, 0.2, 0.5, 5); p.lineTo(0.02, -0.26); }); }
       if (t.type === 'crate') { box(c, -0.42, -0.4, 0.84, 0.8, 0.12, '#a86d43', 0.045); box(c, -0.33, -0.31, 0.66, 0.6, 0.08, '#6f4530'); for (const [a, b] of [[-0.12, -0.08], [0.12, -0.08]]) { c.save(); c.translate(a, b); c.scale(0.8, 0.8); Art.ingredient(c, { type: t.crate }); c.restore(); } c.save(); c.translate(0, 0.06); Art.ingredient(c, { type: t.crate }); c.restore(); box(c, -0.42, 0.24, 0.84, 0.17, 0.06, '#c98a55', 0.04); }
-      if (t.type === 'belt') {
-        box(c, -0.5, -0.38, 1, 0.76, 0.02, '#5a4a7a', 0.03); c.save(); c.beginPath(); c.rect(-0.5, -0.33, 1, 0.66); c.clip(); c.rotate(Math.atan2(t.dir[1], t.dir[0]));
-        const o = (now * 1.5) % 0.5; for (let i = -2; i < 3; i++) stroke(c, '#8d7bb5', 0.07, p => { const a = i * 0.5 + o; p.moveTo(a - 0.08, -0.16); p.lineTo(a + 0.06, 0); p.lineTo(a - 0.08, 0.16); }); c.restore();
+      if (t.type === 'belt' || t.type === 'hatch') {
+        const serve = t.type === 'hatch', flat = t.dir[0] !== 0; if (serve) { serving(c, t, now); c.restore(); return; } box(c, flat ? -0.5 : -0.38, flat ? -0.38 : -0.5, flat ? 1 : 0.76, flat ? 0.76 : 1, 0.02, '#5a4a7a', 0.03); c.save(); c.beginPath(); c.rect(-0.5, -0.5, 1, 1); c.clip(); c.rotate(Math.atan2(t.dir[1], t.dir[0]));
+        const o = (now * 1.5) % 0.5; for (let i = -2; i < 3; i++) stroke(c, '#8d7bb5', 0.07, p => { const a = i * 0.5 + o; p.moveTo(a - 0.08, -0.16); p.lineTo(a + 0.06, 0); p.lineTo(a - 0.08, 0.16); });
+        c.restore();
       }
     }
     c.restore();
@@ -152,7 +160,7 @@
   function onEvent(e, g) {
     const { x, y } = e, up = y - LIFT;
     switch (e.type) {
-      case 'chop': puff(x, up, 3, [{ leaf: '#a6e69a', tomato: '#ff9483', pumpkin: '#ffc988', mushroom: '#e3cdf3', fish: '#ffd0bf', berry: '#ffa9bb' }[e.food] || '#fff'], { v: 1.8, up: 1.5, g: 7, r: 0.05 }); break;
+      case 'chop': case 'roll': puff(x, up, 3, [{ dough: '#fbe6bd', pastry: '#ffe59a', tomato: '#ff9483', apple: '#cfe88a', choc: '#a5673f', berry: '#ffa9bb' }[e.food] || '#fff'], { v: 1.8, up: 1.5, g: 7, r: 0.05 }); break;
       case 'chopped': puff(x, up, 6, ['#fff3a8', '#fff'], { shape: 'star', r: 0.09 }); break;
       case 'wash': puff(x - 0.2, up, 2, ['#fff', '#bdf0ff'], { up: 1, r: 0.07 }); break;
       case 'washed': puff(x + 0.2, up, 5, ['#fff'], { shape: 'star' }); break;
@@ -188,8 +196,8 @@
   /* ---------- whole frame ---------- */
   function view(g, W, H) {
     const top = Math.min(150, H * 0.2), bottom = Math.min(72, H * 0.1);
-    const s = Math.min((W - 40) / g.w, (H - top - bottom) / (g.h + 0.7));
-    return { s, x: (W - g.w * s) / 2, y: top + (H - top - bottom - (g.h + 0.7) * s) / 2 + 0.45 * s, top };
+    const [x0, y0, x1, y1] = g.reach, w = x1 - x0, h = y1 - y0 + 0.7, s = Math.min((W - 40) / w, (H - top - bottom) / h);
+    return { s, x: (W - w * s) / 2 - x0 * s, y: top + (H - top - bottom - h * s) / 2 + (0.45 - y0) * s, top };
   }
   function scene(c, g, o, now, dt) {
     const th = g.level.theme, list = [];
@@ -207,6 +215,7 @@
     }]);
     for (const f of g.floor) list.push([f.y, () => { c.globalAlpha = 0.2; blob(c, f.x, f.y + 0.12, 0.25, 0.1, INK); c.globalAlpha = 1; c.save(); c.translate(f.x, f.y - 0.06); Art.item(c, f.item, now); c.restore(); }]);
     g.players.forEach((p, i) => { if (!p.dead) list.push([p.y, () => chef(c, g, p, i, o, now, dt)]); });
+    for (const d of g.leaving) list.push([d.y + d.dir[1] * d.gone + 1.01, () => { const k = 1.12 * Math.min(1, 0.4 + (d.len - d.gone) * 2); c.save(); c.translate(d.x + d.dir[0] * d.gone, d.y + d.dir[1] * d.gone - LIFT - 0.05); c.scale(k, k); Art.plate(c, d.parts); c.restore(); }]);
     for (const f of g.flying) list.push([f.y + 1.5, () => { c.globalAlpha = 0.22; blob(c, f.x, f.y, 0.2, 0.09, INK); c.globalAlpha = 1; c.save(); c.translate(f.x, f.y - f.z - 0.2); c.rotate(f.d * 1.6); c.scale(1.15, 1.15); Art.item(c, f.item, now); c.restore(); }]);
     list.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
 
@@ -215,13 +224,13 @@
       if (p.dead || p.falling || g.phase !== 'play') return;
       const t = !p.aiming && g.target(p);
       if (t) { box(c, t.x + 0.04 + i * 0.05, t.y - LIFT + 0.04 + i * 0.05, 0.92 - i * 0.1, 0.92 - i * 0.1, 0.12); c.lineWidth = 0.07; c.strokeStyle = TEAM[i]; c.stroke(); }
-      if (p.aiming) for (let k = 1; k <= 8; k++) { const d = k / 8 * Rules.THROW_RANGE, z = Math.sin(Math.PI * k / 8) * 0.7 + 0.35 * (1 - k / 8); blob(c, p.x + p.fx * d, p.y + p.fy * d - z, k === 8 ? 0.17 : 0.065, k === 8 ? 0.13 : 0.065, TEAM[i], 0.035); }
+      if (p.aiming) for (let k = 1; k <= 8; k++) { const d = k / 8 * p.range, z = Rules.arc(d, p.range); blob(c, p.x + p.fx * d, p.y + p.fy * d - z, k === 8 ? 0.17 : 0.065, k === 8 ? 0.13 : 0.065, TEAM[i], 0.035); }
     });
     for (const t of g.tiles) {
       const x = t.x + 0.5, y = t.y - LIFT - 0.12, it = t.item;
       if (t.prog > 0 && (t.type === 'board' || t.type === 'sink')) bar(c, x, y, t.prog, '#7ed98a');
       if (!it || !it.contents || !it.contents.length) continue;
-      if (it.kind === 'pot') { /* what is inside */
+      if (it.kind === 'bowl' && it.state !== 'done') { /* what is inside */
         const n = it.contents.length; it.contents.forEach((k, j) => { c.save(); c.translate(x + (j - (n - 1) / 2) * 0.27, y - 0.24); blob(c, 0, 0, 0.14, 0.14, '#fff', 0.03); c.scale(0.4, 0.4); Art.ingredient(c, { type: k }); c.restore(); });
       }
       if (it.state === 'cooking') bar(c, x, y, it.prog / g.cookNeed(it), '#ffb347');
@@ -243,7 +252,7 @@
     const held = () => { if (!p.held) return; c.save(); c.translate(p.fx * 0.3, -0.24 + Math.max(-0.12, p.fy * 0.12)); Art.item(c, p.held, now); c.restore(); };
     if (p.fy < -0.35) held();
     c.save(); c.scale(1.18, 1.18);
-    Art.chef(c, o.chefs[i], { fx: p.fx, fy: p.fy, walk: walk[i], moving: p.moving, carry: !!p.held, work: p.work ? (p.work.type === 'board' ? 'chop' : 'wash') : '', t: now + i * 1.3, scarf: TEAM[i], cheer: cheer[i] > 0 || p.heart > 0 });
+    Art.chef(c, o.chefs[i], { fx: p.fx, fy: p.fy, walk: walk[i], moving: p.moving, carry: !!p.held, work: p.work ? (g.workable(p.work) || 'chop') : '', t: now + i * 1.3, scarf: TEAM[i], cheer: cheer[i] > 0 || p.heart > 0 });
     c.restore();
     if (p.fy >= -0.35) held();
     if (o.solo === i || (o.solo === undefined && g.phase === 'ready')) { const y = -1.2 + Math.sin(now * 5) * 0.05; path(c, q => { q.moveTo(-0.13, y); q.lineTo(0.13, y); q.lineTo(0, y + 0.16); q.closePath(); }, TEAM[i], 0.045); }
@@ -253,14 +262,16 @@
 
   /* ---------- order cards, score, clock ---------- */
   function method(c, kind) {
-    if (kind === 'knife') { box(c, -0.04, 0.02, 0.09, 0.17, 0.03, '#8a5a9c', 0.03); box(c, -0.05, -0.2, 0.13, 0.24, 0.05, '#eef2ff', 0.03); }
-    if (kind === 'pot') { stroke(c, INK, 0.07, p => { p.moveTo(-0.24, -0.04); p.lineTo(0.24, -0.04); }); box(c, -0.17, -0.11, 0.34, 0.26, 0.07, '#7d8fe0', 0.035); }
-    if (kind === 'pan') { stroke(c, INK, 0.08, p => { p.moveTo(0.08, 0.05); p.lineTo(0.27, 0.14); }); blob(c, -0.04, 0.02, 0.19, 0.12, '#e77f93', 0.035); blob(c, -0.04, 0.02, 0.12, 0.07, '#6b4257'); }
+    if (kind === 'knife') { path(c, p => { p.moveTo(-0.07, 0.05); p.lineTo(-0.07, -0.24); p.quadraticCurveTo(0.12, -0.17, 0.11, 0.05); p.closePath(); }, '#eef2ff', 0.03); box(c, -0.06, 0.04, 0.09, 0.18, 0.03, '#8a5a9c', 0.03); }
+    if (kind === 'bowl') { path(c, p => { p.moveTo(-0.21, -0.08); p.bezierCurveTo(-0.18, 0.22, 0.18, 0.22, 0.21, -0.08); p.closePath(); }, '#7cc8e8', 0.035); stroke(c, INK, 0.05, p => { p.moveTo(0, 0); p.lineTo(0.12, -0.22); }); }
+    if (kind === 'pin') { c.save(); c.rotate(-0.5); box(c, -0.27, -0.03, 0.54, 0.06, 0.03, '#e8546e', 0.03); box(c, -0.17, -0.075, 0.34, 0.15, 0.06, '#d9a062', 0.035); c.restore(); }
+    if (kind === 'oven') { path(c, p => { p.moveTo(-0.2, 0.17); p.lineTo(-0.2, -0.02); p.bezierCurveTo(-0.2, -0.26, 0.2, -0.26, 0.2, -0.02); p.lineTo(0.2, 0.17); p.closePath(); }, '#d2705a', 0.035); path(c, p => { p.moveTo(-0.11, 0.15); p.lineTo(-0.11, 0.02); p.bezierCurveTo(-0.11, -0.12, 0.11, -0.12, 0.11, 0.02); p.lineTo(0.11, 0.15); p.closePath(); }, '#ffb347'); }
   }
+  /* a card's shopping list, in groups: what goes in the bowl together, then how it goes on; toppings alone */
   function partsOf(recipe) {
-    return recipe.parts.flatMap(part => {
-      const pot = Data.POT_RECIPES.find(r => r.out === part), [type, how] = part.split(':');
-      return pot ? pot.need.map(n => ({ type: n, how: 'pot', chop: Data.INGREDIENTS[n].chop })) : [{ type, how: HOW[how], chop: false }];
+    return recipe.parts.map(part => {
+      const bake = Data.BAKES[part], [type, chop] = part.split(':');
+      return bake ? { items: Data.MIXES[bake.from], how: bake.rolled ? ['bowl', 'pin', 'oven'] : ['bowl', 'oven'] } : { items: [type], how: chop ? ['knife'] : [] };
     });
   }
   /* pictures made by the 3D renderer, by name; empty when drawing flat */
@@ -268,19 +279,15 @@
   function setIcons(v) { icons = v; sprites = new Map(); }
   const picture = (c, name, x, y, size) => c.drawImage(icons[name], x - size / 2, y - size / 2, size, size);
   function cardFace(c, w, h, recipe) {
-    if (icons) {
-      picture(c, 'dish ' + recipe.id, w / 2, h * 0.37, h * 0.72);
-      const l = partsOf(recipe), z = Math.min(h * 0.34, (w - 8) / l.length);
-      l.forEach((p, i) => { const cx = w / 2 + (i - (l.length - 1) / 2) * z; picture(c, p.type, cx, h * 0.74, z * 1.06); if (p.how) { c.save(); c.translate(cx, h * 0.92); c.scale(h * 0.22, h * 0.22); method(c, p.how); c.restore(); } });
-      return;
+    if (icons) picture(c, 'dish ' + recipe.id, w / 2, h * 0.36, h * 0.72);
+    else { c.save(); c.translate(w / 2, h * 0.37); c.scale(h * 0.74, h * 0.74); Art.plate(c, recipe.parts); c.restore(); }
+    const groups = partsOf(recipe), n = groups.reduce((s, q) => s + q.items.length, 0), z = Math.min(h * 0.31, (w - 10 - (groups.length - 1) * 5) / n); let x = (w - n * z - (groups.length - 1) * 5) / 2;
+    for (const q of groups) {
+      const wide = q.items.length * z; if (q.items.length > 1) { c.globalAlpha = 0.5; box(c, x - 1, h * 0.61, wide + 2, h * 0.37, 7, '#cfe6f2'); c.globalAlpha = 1; }
+      q.items.forEach((type, i) => { const cx = x + (i + 0.5) * z, cy = h * 0.73; if (icons) picture(c, type, cx, cy, z * 1.08); else { c.save(); c.translate(cx, cy); c.scale(z * 1.25, z * 1.25); Art.ingredient(c, { type }); c.restore(); } });
+      q.how.forEach((k, i) => { const s = Math.min(h * 0.24, wide / q.how.length * 1.9); c.save(); c.translate(x + (i + 0.5) * wide / q.how.length, h * 0.905); c.scale(s, s); method(c, k); c.restore(); });
+      x += wide + 5;
     }
-    c.save(); c.translate(w / 2, h * 0.38); c.scale(h * 0.74, h * 0.74); Art.plate(c, recipe.parts); c.restore();
-    const list = partsOf(recipe), cell = Math.min(h * 0.29, (w - 12) / list.length);
-    list.forEach((p, i) => {
-      const cx = w / 2 + (i - (list.length - 1) / 2) * cell, cy = h * 0.72;
-      c.save(); c.translate(cx, cy); c.scale(cell * 1.3, cell * 1.3); Art.ingredient(c, { type: p.type }); c.restore();
-      if (p.how) { c.save(); c.translate(cx, h * 0.9); c.scale(h * 0.24, h * 0.24); method(c, p.how); c.restore(); }
-    });
   }
   function card(c, x, y, w, h, order, now) {
     const q = order.t / order.max, late = q < 0.25, enter = Math.min(1, order.age * 4), wob = late ? Math.sin(now * 18) * 2 : 0;
@@ -338,14 +345,14 @@
         if (p.dead || p.falling || g.phase !== 'play' || (o.solo !== undefined && o.solo !== i)) return;
         const t = !p.aiming && g.target(p), top = 0.6, q = 0.05 + i * 0.06;
         if (t) line(TEAM[i], v.s * 0.06, [[t.x + q, t.y + q], [t.x + 1 - q, t.y + q], [t.x + 1 - q, t.y + 1 - q], [t.x + q, t.y + 1 - q]].map(k => at(k[0], top, k[1])));
-        if (p.aiming) for (let k = 1; k <= 8; k++) { const d = k / 8 * Rules.THROW_RANGE, s = at(p.x + p.fx * d, 0.75 * (1 - k / 8) + Math.sin(Math.PI * k / 8) * 0.7 + 0.08, p.y + p.fy * d); blob(c, s[0], s[1], v.s * (k === 8 ? 0.18 : 0.07), v.s * (k === 8 ? 0.12 : 0.07), TEAM[i], 3); }
+        if (p.aiming) for (let k = 1; k <= 8; k++) { const d = k / 8 * p.range, s = at(p.x + p.fx * d, Rules.arc(d, p.range) + 0.35 * (1 - k / 8) + 0.08, p.y + p.fy * d); blob(c, s[0], s[1], v.s * (k === 8 ? 0.18 : 0.07), v.s * (k === 8 ? 0.12 : 0.07), TEAM[i], 3); }
       });
       for (const t of g.tiles) {
         const it = t.item, x = t.x + 0.5, z = t.y + 0.5;
         if (t.prog > 0 && (t.type === 'board' || t.type === 'sink')) badge(at(x, 1.05, z), v.s, () => bar(c, 0, 0, t.prog, '#7ed98a'));
         if (!it || !it.contents || !it.contents.length) continue;
         const p = at(x, 1.15, z);
-        if (it.kind === 'pot' && icons) { const n = it.contents.length; it.contents.forEach((k, j) => { const cx = p[0] + (j - (n - 1) / 2) * v.s * 0.32, cy = p[1] - v.s * 0.3; blob(c, cx, cy, v.s * 0.165, v.s * 0.165, '#fff8ea', 2.5); picture(c, k, cx, cy, v.s * 0.3); }); }
+        if (it.kind === 'bowl' && it.state !== 'done' && icons) { const n = it.contents.length; it.contents.forEach((k, j) => { const cx = p[0] + (j - (n - 1) / 2) * v.s * 0.32, cy = p[1] - v.s * 0.3; blob(c, cx, cy, v.s * 0.165, v.s * 0.165, '#fff8ea', 2.5); picture(c, k, cx, cy, v.s * 0.3); }); }
         badge(p, v.s, () => {
           if (it.state === 'cooking') bar(c, 0, 0, it.prog / g.cookNeed(it), '#ffb347');
           else if (it.state === 'done' && it.hot && it.danger > 0) { if (Math.sin(now * (8 + it.danger * 16)) > -0.3) { path(c, q => { q.moveTo(0, -0.38); q.lineTo(0.27, 0.08); q.lineTo(-0.27, 0.08); q.closePath(); }, it.danger > 0.6 ? '#ff6b5e' : '#ffd35c', 0.06); box(c, -0.03, -0.22, 0.06, 0.15, 0.03, INK); blob(c, 0, -0.01, 0.035, undefined, INK); } }
@@ -364,9 +371,9 @@
   }
   /* small still picture of a level for the level list */
   function thumb(cv, level) {
-    const g = new root.MSC.Game(level, { seed: 1 }), c = cv.getContext('2d'), s = Math.min(cv.width / (g.w + 0.6), cv.height / (g.h + 0.9));
+    const g = new root.MSC.Game(level, { seed: 1 }), c = cv.getContext('2d'), [x0, y0, x1, y1] = g.reach, w = x1 - x0, h = y1 - y0, s = Math.min(cv.width / (w + 0.6), cv.height / (h + 0.9));
     backdrop(c, cv.width, cv.height, level.theme);
-    c.translate((cv.width - g.w * s) / 2, (cv.height - (g.h + 0.4) * s) / 2 + 0.4 * s); c.scale(s, s); floorTiles(c, g, level.theme);
+    c.translate((cv.width - w * s) / 2 - x0 * s, (cv.height - (h + 0.4) * s) / 2 + (0.4 - y0) * s); c.scale(s, s); floorTiles(c, g, level.theme);
     const keep = [bits, pops]; g.players = []; scene(c, g, { chefs: [] }, 1, 0); [bits, pops] = keep;
   }
   function reset() { bits = []; pops = []; shake = 0; cheer[0] = cheer[1] = 0; }

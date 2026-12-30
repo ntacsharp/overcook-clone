@@ -1,7 +1,7 @@
 /* Midnight Snack Club - screens, saving and the main loop. */
 (function (root) {
   'use strict';
-  const { Data, Game, Art, Render, Audio, Input, World, Drive: { Drive, STOPS } } = root.MSC;
+  const { Data, Game, Art, Render, Audio, Input, World, Drive: { Drive, STOPS, MARKS } } = root.MSC;
   const STEP = 1 / 60, KEY = 'midnight-snack-club.v1';
   const stage = document.getElementById('stage'), ui = document.getElementById('ui'), ctx = stage.getContext('2d');
   const save = { best: {}, chefs: ['flan', 'mochi'], cozy: false, solo: false, music: 0.5, sfx: 0.7, input: null, look: 'auto', blur: false, sharp: 1, camera: !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
@@ -57,36 +57,48 @@
   /* ---------- screens ---------- */
   function title() {
     game = null; Input.playing = false; Audio.music('menu');
-    show('title', '<h1><span>Midnight</span><span>Snack Club</span></h1><p class="light">Four small spirits, one borrowed kitchen, and a very hungry night.</p><button class="big" autofocus data-a="play">Play</button><div class="row"><button data-a="how">How to play</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button></div>');
+    show('title', '<h1><span>Midnight</span><span>Snack Club</span></h1><p class="light">Ten small spirits, one borrowed kitchen, and a very hungry night.</p><button class="big" autofocus data-a="play">Play</button><div class="row"><button data-a="how">How to play</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button></div>');
     on('[data-a]', b => ({ play: chefs, how: how, keys: () => keys(title), gfx: () => graphics(title), sound: () => sound(title) })[b.dataset.a]());
   }
+  let picked = [0, 0]; /* when each player's chef was picked: that is when their move begins */
   function chefs() {
-    const side = i => '<div class="panel p' + (i + 1) + '"><strong>' + (save.solo ? (i ? 'Your second chef' : 'Your chef') : 'Player ' + (i + 1)) + '</strong><canvas width="380" height="380"></canvas><strong data-n style="font-size:24px"></strong><span class="muted" data-b></span><div class="row"><button data-turn="' + i + ',-1" aria-label="Previous chef">◀</button><button data-turn="' + i + ',1" aria-label="Next chef">▶</button></div><span class="muted" data-pad></span></div>';
-    const s = show('chefs', '<h2>Pick your spirits</h2><div class="pick">' + side(0) + side(1) + '</div><div class="row"><button data-solo>One person</button><button data-cozy>Cozy mode</button></div><p class="light" data-note></p><div class="row"><button data-back>Back</button><button class="big" autofocus data-go>To the kitchens</button></div>', {
+    picked = [t + 0.35, t + 0.9];
+    const side = i => '<div class="panel p' + (i + 1) + '"><strong>' + (save.solo ? (i ? 'Your second chef' : 'Your chef') : 'Player ' + (i + 1)) + '</strong><canvas class="stand" width="380" height="380"></canvas><strong data-n style="font-size:24px"></strong><span class="muted" data-b></span><div class="faces">' + Art.CHEFS.map(d => '<button data-face="' + i + ',' + d.id + '" aria-label="' + d.name + '"><canvas width="104" height="104"></canvas></button>').join('') + '</div><span class="muted" data-pad></span></div>';
+    let drawn; const s = show('chefs', '<h2>Pick your spirits</h2><div class="pick">' + side(0) + side(1) + '</div><div class="row"><button data-solo>One person</button><button data-cozy>Cozy mode</button></div><p class="light" data-note></p><div class="row"><button data-back>Back</button><button class="big" autofocus data-go>To the kitchens</button></div>', {
       back: title,
       frame: () => {
-        if (solid() !== 'on') s.querySelectorAll('.pick canvas').forEach((cv, i) => {
-          const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 380, 380); c.translate(190, 330); c.scale(300, 300);
-          Art.chef(c, save.chefs[i], { fx: Math.sin(t + i * 2) * 0.5, fy: 0.6, t: t + i, walk: 0, scarf: Render.TEAM[i], cheer: (t + i * 2) % 5 > 4 });
+        if (solid() !== 'on') s.querySelectorAll('.stand').forEach((cv, i) => {
+          const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 380, 380); c.translate(190, 345); c.scale(212, 212);
+          Art.chef(c, save.chefs[i], { fx: Math.sin(t + i * 2) * 0.5, fy: 0.6, t: t + i, walk: 0, scarf: Render.TEAM[i], cheer: (t + i * 2) % 5 > 4, move: Art.move(save.chefs[i], t - picked[i]) });
         });
+        const icons = solid() === 'on' && world.icons; if (icons !== drawn) { drawn = icons; s.querySelectorAll('[data-face]').forEach(b => { const id = b.dataset.face.split(',')[1], c = b.firstElementChild.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 104, 104); if (icons) c.drawImage(icons['chef ' + id], 0, 0); else { c.translate(52, 95); c.scale(88, 88); Art.chef(c, id, { fx: 0, fy: 0.6, t: 1 }); } }); }
         const list = Input.pads();
         s.querySelectorAll('[data-pad]').forEach((e, i) => { e.textContent = (Input.padFor(i, list) ? 'Gamepad, or ' : '') + 'keys ' + ['up', 'left', 'down', 'right'].map(a => Input.keysFor(i, a)).join(' '); });
       }
     });
     const paint = () => {
-      s.querySelectorAll('.pick .panel').forEach((p, i) => { const d = Art.CHEFS.find(q => q.id === save.chefs[i]); p.querySelector('[data-n]').textContent = d.name; p.querySelector('[data-b]').textContent = d.blurb; });
+      s.querySelectorAll('.pick .panel').forEach((p, i) => { const d = Art.CHEFS.find(q => q.id === save.chefs[i]); p.querySelector('[data-n]').textContent = d.name; p.querySelector('[data-b]').innerHTML = d.blurb + '<br><b>★ ' + d.move + '</b>'; p.querySelectorAll('[data-face]').forEach(b => { const on = b.dataset.face === i + ',' + d.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); });
       s.querySelector('[data-solo]').classList.toggle('on', save.solo); s.querySelector('[data-cozy]').classList.toggle('on', save.cozy);
       s.querySelector('[data-note]').textContent = save.solo ? 'One person: you run both chefs. Press the Heart button to swap.' : save.cozy ? 'Cozy mode: more time, patient customers, slow burning, no penalties.' : 'Two people, one kitchen. Try Cozy mode for a calmer first night.';
     };
     paint();
-    on('[data-turn]', b => { const [i, d] = b.dataset.turn.split(',').map(Number), n = Art.CHEFS.length; save.chefs[i] = Art.CHEFS[(Art.CHEFS.findIndex(q => q.id === save.chefs[i]) + d + n) % n].id; store(); paint(); });
+    on('[data-face]', b => { const [i, id] = b.dataset.face.split(','); save.chefs[i] = id; picked[i] = t; Audio.play('ding'); store(); paint(); });
     on('[data-solo]', () => { save.solo = !save.solo; store(); chefs(); });
     on('[data-cozy]', () => { save.cozy = !save.cozy; store(); paint(); });
     on('[data-back]', title); on('[data-go]', levels);
   }
   const photos = [];
-  function open(i) { return i === 0 || !!save.best[Data.LEVELS[i].id] || !!save.best[Data.LEVELS[i - 1].id]; }
-  const next = () => Math.max(0, Data.LEVELS.findIndex((l, i) => open(i) && !save.best[l.id])), state = i => !open(i) ? 0 : save.best[Data.LEVELS[i].id] ? 2 : 1;
+  let rung = -1; /* the stop that last rang its bell */
+  const L = Data.LEVELS, stageLevels = s => L.filter(l => l.stageNo === s);
+  /* a stage opens when the first kitchen of the one before it is done; its kitchens open one after another.
+     Older saves knew one kitchen per stage, by the stage's name: those stages stay open */
+  const been = s => !!save.best[Data.STAGES[s].id] || stageLevels(s).some(l => save.best[l.id]);
+  const stageOpen = s => s === 0 || been(s) || been(s - 1);
+  const open = i => stageOpen(L[i].stageNo) && (L[i].part === 0 || !!save.best[L[i].id] || !!save.best[L[i - 1].id]);
+  const next = () => Math.max(0, L.findIndex((l, i) => open(i) && !save.best[l.id]));
+  /* what a stop on the map looks like: closed, new, done */
+  const state = i => !open(i) ? 0 : save.best[L[i].id] ? 2 : 1;
+  const before = i => L[i].part ? L[i - 1].name : Data.STAGES[L[i].stageNo - 1].name;
   function levels() { if (noDrive || solid() === 'off') list(); else drive(); }
   /* the night route: drive the bus to a kitchen and press Grab or Use there */
   function drive() {
@@ -102,22 +114,26 @@
     const i = trip.stop; if (!press) fresh = true; else if (fresh) { fresh = false; if (i >= 0 && open(i)) return start(i); if (i >= 0) Audio.play('wrong'); }
     try { world.drive(trip, W, H, ratio, dt, { chefs: save.chefs, k: acc / STEP, state, wide: raw.some(p => p.heart) }); } catch (e) { console.warn('The night route is off:', e.message); noDrive = true; return list(); }
     for (const e of trip.events.slice(heard)) Audio.play(e.type); trip.events.length = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, stage.width, stage.height); ctx.scale(ratio, ratio);
-    STOPS.forEach((s, k) => { const p = world.spot(s.mark.x, 4.4, s.mark.z); if (!p || k === i) return; const z = Math.max(17, Math.min(30, H * 0.62 / p[2])), b = save.best[s.id]; Render.text(ctx, (k + 1) + '. ' + Data.LEVELS[k].name, p[0], p[1], z, open(k) ? '#fff0d8' : '#cfc6e2'); if (b) Render.text(ctx, '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars), p[0], p[1] + z * 1.25, z, '#ffd35c'); });
+    const at = (x, y, z, big) => { const p = world.spot(x, y, z); return p && [...p, Math.max(big ? 17 : 14, Math.min(big ? 30 : 24, H * (big ? 0.62 : 0.5) / p[2]))]; };
+    MARKS.forEach((m, k) => { const p = at(m.x, 4.4, m.z, true); if (p) Render.text(ctx, (k + 1) + '. ' + Data.STAGES[k].name, p[0], p[1], p[3], stageOpen(k) ? '#fff0d8' : '#cfc6e2'); });
+    STOPS.forEach((s, k) => { const p = k !== i && at(s.x, 0.1, s.z + 1.5), b = save.best[L[k].id]; if (p) Render.text(ctx, L[k].code + (b ? ' ' + '★'.repeat(b.stars) : ''), p[0], p[1], p[3], !open(k) ? '#cfc6e2' : b ? '#ffd35c' : '#ffffff'); });
     const key = i + ' ' + (i < 0 ? '' : state(i)); if (key === card) return; card = key;
-    const kbd = a => '<kbd>' + Input.keysFor(0, a) + '</kbd> or <kbd>' + Input.keysFor(1, a) + '</kbd>', l = Data.LEVELS[i], b = l && save.best[l.id];
-    ui.querySelector('.sign').innerHTML = i < 0 ? 'Drive into a glowing circle. ' + kbd('dash') + ' to dash, hold ' + kbd('heart') + ' to see the whole map.' : '<strong>' + (i + 1) + '. ' + l.name + '</strong> <span class="stars" aria-label="' + (b ? b.stars : 0) + ' of 3 stars">' + starsHtml(b ? b.stars : 0) + '</span><div>' + (open(i) ? (b ? 'Best ' + b.score + '. ' : 'New! ') + 'Press ' + kbd('grab') + ' to cook here.' : 'Closed for now. Finish ' + Data.LEVELS[i - 1].name + ' first.') + '</div>';
-    if (i >= 0) Audio.play(open(i) ? 'ding' : 'warn');
+    const kbd = a => '<kbd>' + Input.keysFor(0, a) + '</kbd> or <kbd>' + Input.keysFor(1, a) + '</kbd>', l = L[i], b = l && save.best[l.id];
+    ui.querySelector('.sign').innerHTML = i < 0 ? 'Drive into a glowing circle. ' + kbd('dash') + ' to dash, hold ' + kbd('heart') + ' to see the whole map.' : '<strong>' + l.code + ' ' + l.name + '</strong><div class="where">' + l.place + '</div>' + (open(i) ? stars(b) + '<div>' + (b ? 'Best ' + b.score + '. ' : '') + 'Press ' + kbd('grab') + ' to cook here.</div>' : '<div>Closed for now. Cook in ' + before(i) + ' first.</div>');
+    if (i >= 0 && i !== rung) Audio.play(open(i) ? 'ding' : 'warn'); rung = i;
   }
+  const stars = b => '<span class="stars" aria-label="' + (b ? b.stars : 0) + ' of 3 stars">' + starsHtml(b ? b.stars : 0) + '</span>';
   function list() {
     game = null; Audio.music('menu');
     const first = next();
-    const s = show('levels', '<h2>Tonight’s kitchens</h2><div class="levels">' + Data.LEVELS.map((l, i) => {
+    const s = show('levels', '<h2>Tonight’s kitchens</h2><div class="levels">' + L.map((l, i) => {
       const b = save.best[l.id];
-      return '<button class="level" data-l="' + i + '"' + (open(i) ? '' : ' disabled') + (i === first ? ' autofocus' : '') + '><canvas width="400" height="240"></canvas><span>' + (i + 1) + '. ' + l.name + '</span><span class="stars" aria-label="' + (b ? b.stars : 0) + ' of 3 stars">' + starsHtml(b ? b.stars : 0) + '</span><small>' + (open(i) ? (b ? 'Best ' + b.score : 'New!') : 'Finish the kitchen before it') + '</small></button>';
+      return (l.part ? '' : '<h3>' + (l.stageNo + 1) + '. ' + l.place + '</h3>') + '<button class="level" data-l="' + i + '"' + (open(i) ? '' : ' disabled') + (i === first ? ' autofocus' : '') + '><canvas width="400" height="240"></canvas><span>' + l.code + ' ' + l.name + '</span>' + stars(b) + '<small>' + (open(i) ? (b ? 'Best ' + b.score : 'New!') : 'Finish ' + before(i) + ' first') + '</small></button>';
     }).join('') + '</div>' + (noDrive ? '<p class="light">The driving map did not start. Refresh the page (F5) to bring it back.</p>' : '') + '<div class="row"><button data-back>Back</button>' + (noDrive || solid() === 'off' ? '' : '<button data-drive>Drive there</button>') + '</div>', { back: chefs });
-    const pics = [...s.querySelectorAll('canvas')]; pics.forEach((cv, i) => { if (photos[i] && solid() === 'on') cv.getContext('2d').drawImage(photos[i], 0, 0); else Render.thumb(cv, Data.LEVELS[i]); });
+    const pics = [...s.querySelectorAll('canvas')]; pics.forEach((cv, i) => { if (photos[i] && solid() === 'on') cv.getContext('2d').drawImage(photos[i], 0, 0); else Render.thumb(cv, L[i]); });
+    const at = s.querySelector('[data-l="' + first + '"]'); if (at) at.scrollIntoView({ block: 'center' });
     onFrame = () => { /* one 3D picture per frame, kept for next time */
-      const i = Data.LEVELS.findIndex((_, k) => !photos[k]); if (i < 0 || solid() !== 'on') return;
+      const i = L.findIndex((_, k) => { if (photos[k]) return false; const r = pics[k].getBoundingClientRect(); return r.bottom > -100 && r.top < H + 100; }); if /* only those in sight */ (i < 0 || solid() !== 'on') return;
       try { photos[i] = world.thumb(Data.LEVELS[i], 400, 240); } catch (e) { fail(e); return; }
       const c = pics[i].getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(photos[i], 0, 0);
     };
@@ -127,14 +143,15 @@
     const k = a => '<kbd>' + Input.keysFor(0, a) + '</kbd> or <kbd>' + Input.keysFor(1, a) + '</kbd>';
     show('how', '<h2>How to play</h2><div class="panel how">' + [
       ['Pick a kitchen', 'Drive the snack bus with your move keys; it goes the way you push. Dash works too, and holding Heart shows the whole map. Stop in a glowing circle and press Grab or Use.'],
-      ['Grab ' + k('grab'), 'Pick up, put down, take a plate, scoop from a pot, serve at the purple moon hatch.'],
-      ['Use ' + k('use'), 'Empty hands at a board: chop. At the sink: wash. Holding food: aim, let go to throw. Holding the extinguisher: spray.'],
+      ['Grab ' + k('grab'), 'Pick up, put down, take dough out of a bowl, lift a bake onto a plate, serve on the yellow conveyor belt.'],
+      ['Use ' + k('use'), 'Empty hands at a board: chop, or roll dough flat. At the sink: wash. Holding food: throw. A tap throws it close, a longer hold throws it farther; let go when the marker is where you want it. Holding the extinguisher: spray.'],
       ['Dash ' + k('dash'), 'A quick burst. Mind the edges, and each other.'],
       ['Heart ' + k('heart'), 'Send some love. Do it together, close by, for a surprise.'],
-      ['Orders', 'Cards along the top show each dish and how to make its parts. Serve the left one first to build a combo, up to x4.'],
-      ['Cooking', 'Soup takes three chopped pieces, rice takes one scoop. Take food off when the warning flashes, or it catches fire.'],
-      ['Burnt it?', 'Put out the flames, then empty the pot into the bin. You keep the pot.'],
-      ['Plates', 'Dirty plates come back by the hatch. Wash them in the sink.']
+      ['Orders', 'Cards along the top show each bake. Things in one blue box go in the same bowl. Serve the left one first to build a combo, up to x4.'],
+      ['Baking', 'Mix in a bowl: flour and milk is bread dough, flour and butter is pastry. With an egg they turn into cake batter and choux. Then bake it. Take it out when the warning flashes, or it catches fire.'],
+      ['Flat or not', 'Rolled dough bakes into a pizza base, rolled pastry into a tart. Not rolled, they become a baguette and a croissant.'],
+      ['Burnt it?', 'Put out the flames, then empty the tray into the bin. You keep the tray. The same goes for a wrong mix in a bowl.'],
+      ['Plates', 'Dirty plates come back beside the serving belt. Wash them in the sink.']
     ].map(r => '<div><h3>' + r[0] + '</h3>' + r[1] + '</div>').join('') + '</div><button data-back autofocus>Got it</button>', { back: title });
     on('[data-back]', title);
   }
@@ -245,7 +262,9 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(menuBack, 0, 0); ctx.scale(ratio, ratio);
     const foods = Object.keys(Art.raw), s = Math.max(60, H * 0.1);
     foods.forEach((f, i) => { const x = ((i * 0.137 + t * 0.012) % 1.1 - 0.05) * W, y = H * (0.12 + ((i * 0.37) % 0.55)) + Math.sin(t + i) * 12; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.7 + i) * 0.3); ctx.scale(s, s); ctx.globalAlpha = 0.55; Art.ingredient(ctx, { type: f }); ctx.restore(); });
-    if (App.screen === 'title') Art.CHEFS.forEach((d, i) => { ctx.save(); const k = Math.min(W * 0.17, H * 0.24); ctx.translate(W * (0.13 + (i > 1 ? 0.5 : 0) + (i % 2) * 0.12 + (i > 1 ? 0.12 : 0)), H * 0.96 - Math.abs(Math.sin(t * 3 + i * 0.8)) * 14); ctx.scale(k, k); Art.chef(ctx, d.id, { fx: i > 1 ? -0.4 : 0.4, fy: 0.5, t: t + i, walk: 0, scarf: Render.TEAM[i % 2], cheer: (t + i) % 4 > 3 }); ctx.restore(); });
+    if (App.screen === 'title') Art.CHEFS.map((d, i) => [d, i]).sort((p, q) => (q[1] > 3) - (p[1] > 3)).forEach(([d, i]) => { /* four in front, six behind them */
+      const rear = i > 3, j = rear ? i - 4 : i, right = rear ? j > 2 : j > 1, n = rear ? j % 3 : j % 2, k = Math.min(W * 0.17, H * 0.24) * (rear ? 0.8 : 1), x = rear ? 0.06 + n * 0.1 : 0.1 + n * 0.13; ctx.save();
+      ctx.translate(W * (right ? 1 - x : x), H * (rear ? 0.8 : 0.97)); ctx.scale(k, k); Art.chef(ctx, d.id, { fx: right ? -0.4 : 0.4, fy: 0.5, t: t + i, walk: 0, scarf: Render.TEAM[i % 2], move: Art.move(d.id, (t + 18 - i * 2) % 20) }); ctx.restore(); });
   }
   let hearts = [false, false];
   function inputs() {
@@ -279,7 +298,7 @@
     } else if (trip && mode === 'off') list();
     else if (trip && mode === 'on') road(dt);
     else if (mode === 'on') {
-      const pick = App.screen === 'chefs' ? [...ui.querySelectorAll('.pick canvas')].map((e, i) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, id: save.chefs[i] }; }) : null;
+      const pick = App.screen === 'chefs' ? [...ui.querySelectorAll('.stand')].map((e, i) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, id: save.chefs[i], move: t - picked[i] }; }) : null;
       try { world.menu(W, H, ratio, dt, pick); } catch (e) { fail(e); return; }
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, stage.width, stage.height); pace(real);
     } else { menuScene(dt); if (trip) Render.text(ctx, 'Warming up the bus…', W / 2, H * 0.45, Math.min(46, W / 22), '#ffd35c'); }

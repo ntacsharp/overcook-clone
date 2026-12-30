@@ -1,7 +1,7 @@
 # Midnight Snack Club
 
-A cute two-player couch co-op cooking game. Four little snack spirits sneak into
-odd kitchens at night and cook for whoever is hungry. An original game: its own
+A cute two-player couch co-op cooking game. Ten little snack spirits sneak into
+odd kitchens at night and bake for whoever is hungry. An original game: its own
 characters, kitchens, art and music.
 
 ## Play
@@ -12,7 +12,7 @@ Press F11 for full screen.
 |---|---|---|---|
 | Move | W A S D | Arrow keys | Stick or D-pad |
 | Grab / put down / serve | F | K or Num 1 | A |
-| Use: chop, wash, spray, throw | G | L or Num 2 | X |
+| Use: chop, roll, wash, spray, throw | G | L or Num 2 | X |
 | Dash | H | ; or Num 3 | B |
 | Heart | T | O or Num 0 | Y |
 
@@ -23,15 +23,20 @@ Press F11 for full screen.
   of its kitchen. Trees, pumpkins, flowers and other small things do not stop the bus:
   they turn see-through while you drive through them. Only big things block the way.
   Ponds and the sea are open too: on water the tires turn into swimming rings by themselves.
-  Stop in a glowing circle and press Grab or Use. Tab (Select on a gamepad) shows all kitchens as cards
+  Every kitchen has its own circle, three in each land. Stop in a glowing one and press Grab or Use. Tab (Select on a gamepad) shows all kitchens as cards
   instead, Esc (Start) goes back.
 - Esc pauses. Keys can be changed under Controls.
 - One gamepad goes to Player 2, two go to both. Swap them under Controls.
-- Throw: hold food, hold Use to aim, let go.
+- Throw: with food in hand, hold Use. The longer you hold, the farther it goes; let go to throw.
 - If keys get ignored when you both press a lot, open Controls and use the key
   tester. Many keyboards cannot send that many keys at once; a gamepad fixes it.
 - Num keys need Num Lock on.
 - Cozy mode (on the chef screen) gives more time and removes penalties.
+
+## Chefs
+Flan, Pip, Mochi, Nimbus, Bao, Cinna, Ginger, Dottie, Toasty and Minty. Pick one on the chef
+screen and they show their own move, from a bunny backflip to a toaster jump. Click them again to see
+it once more. The chefs differ in looks only: all cook, run and throw alike.
 
 ## Graphics
 The game is drawn in 3D: soft shadows, ambient occlusion, clearcoat paint, sky
@@ -52,9 +57,20 @@ On a laptop with two graphics cards the browser may pick the weak one. In Window
 open Settings > System > Display > Graphics, add your browser, set it to High
 performance, and restart the browser.
 
+## Baking
+1. Mix in a bowl on a mixer. Flour + milk is bread dough, flour + butter is pastry. Add an egg
+   to them for cake batter and choux paste.
+2. Roll it on a board (Use) for a pizza base or a tart shell, or leave it for a baguette or a croissant.
+3. Bake it in an oven, and take it out before it burns.
+4. Put it on a plate with the rest: chopped fruit, tomato or chocolate, cream, cheese.
+5. Set the plate on the yellow serving belt, which carries it out of the kitchen.
+
+The cards along the top show all this in pictures: things in one blue box share a bowl.
+
 ## Kitchens
 Treehouse Nook, Pumpkin Porch, Lily Pond, Toybox Attic, Cloud Bakery, Mushroom
-Hollow, Frosted Rink, Comet Rooftop. Finishing one opens the next.
+Hollow, Frosted Rink, Comet Rooftop: eight stages with three kitchens each, 24 in all.
+Finishing a kitchen opens the next one of its stage; the first one also opens the next stage.
 
 ## Change it
 Kitchens, recipes, times and star goals are in `src/data.js`; maps are drawn as

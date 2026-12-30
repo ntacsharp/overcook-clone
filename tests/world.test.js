@@ -31,7 +31,7 @@ for (const [W, H] of [[1920, 1080], [1280, 760], [1024, 768], [2560, 1080]]) tes
   }
 });
 test('the sweep is over before the count reaches one', () => {
-  const g = start('treehouse'), w = stage(); g.phase = 'ready';
+  const g = start('treehouse-1'), w = stage(); g.phase = 'ready';
   g.countdown = 2.9; w.gameCamera(g, 1280, 720, 0.016, {}); assert.equal(w.steady, false);
   g.countdown = 1.0; w.gameCamera(g, 1280, 720, 0.016, {}); assert.equal(w.steady, true);
 });
@@ -43,7 +43,7 @@ test('drawing glides between rules steps but never across a jump', () => {
 test('every kitchen can be furnished with everything happening at once', () => {
   for (const l of Data.LEVELS) {
     const g = start(l.id), w = stage(), b = new M.Parts(), lights = [];
-    for (const t of g.tiles) { if (t.item && t.item.contents) { t.item.contents = t.item.kind === 'pot' ? ['pumpkin'] : ['mushroom']; t.item.state = 'cooking'; t.item.hot = true; t.item.danger = 0.5; } if (t.type === 'sink') { t.dirty = 2; t.clean = 2; } if (t.type === 'counter' && !t.item) t.fire = 0.5; }
+    for (const t of g.tiles) { if (t.item && t.item.contents) { t.item.contents = t.item.kind === 'bowl' ? ['flour', 'egg'] : [Object.keys(Data.BAKES)[t.x % 6]]; t.item.prog = 1; t.item.state = 'cooking'; t.item.hot = true; t.item.danger = 0.5; } if (t.type === 'sink') { t.dirty = 2; t.clean = 2; } if (t.type === 'counter' && !t.item) t.fire = 0.5; }
     g.players[0].held = { kind: 'dirty', n: 2 }; g.players[1].spraying = true;
     g.floor.push({ item: { kind: 'ing', type: 'berry' }, x: 2, y: 2 });
     for (const type of ['served', 'chop', 'splash', 'bigheart', 'fire', 'portal']) w.event({ type, x: 2, y: 2 }, g);
@@ -107,14 +107,14 @@ test('on Medium and Low the camera does not move at all while cooking', () => {
   }
 });
 test('the still opening shot cuts to the whole kitchen before the count reaches one', () => {
-  const g = start('pond'), w = stage(); w.engine.quality = 'medium'; g.phase = 'ready'; const at = c => { g.countdown = c; return JSON.stringify(w.gameCamera(g, 1920, 950, 0.016, {})); };
+  const g = start('pond-1'), w = stage(); w.engine.quality = 'medium'; g.phase = 'ready'; const at = c => { g.countdown = c; return JSON.stringify(w.gameCamera(g, 1920, 950, 0.016, {})); };
   const open = at(2.9); assert.equal(w.steady, false); assert.equal(at(2.2), open); const wide = at(1.8); assert.notEqual(wide, open); assert.equal(w.steady, true); assert.equal(at(0.5), wide); g.phase = 'play'; assert.equal(at(0), wide);
 });
 test('what never moves is drawn once, and again only when the camera or the kitchen changes', () => {
   const e = Object.create(E.Engine.prototype); let parts = 0, id = 0;
   const gl = new Proxy({}, { get: (o, k) => k === 'drawElementsInstanced' ? (...a) => { parts += a[4]; } : k === 'checkFramebufferStatus' ? () => 1 : k === 'getInternalformatParameter' ? () => [4] : typeof k === 'string' && k.startsWith('create') ? () => ({ id: id++ }) : typeof k === 'string' && k === k.toUpperCase() ? 1 : () => null });
   const prog = { u: { uFar: { at: 0 } } }; Object.assign(e, { gl, canvas: {}, quality: 'medium', scale: 1, targets: null, liveSets: [0, 1].map(() => ({ buf: {}, vaos: new Map() })), meshes: new Map(), common: { mirror: { u: { uVP: { at: 0 }, uFlat: { at: 0 } } } }, progs: { medium: { main: prog, ao: prog } }, use: () => {}, quad: () => {} });
-  const g = start('treehouse'), w = stage(), near = new M.Parts(), far = new M.Parts(), live = new M.Parts(), wild = new M.Parts(); M.kitchen(near, g); const place = V.build(far, g); V.life(wild, place, 1); w.engine.quality = 'medium'; w.furnish(g, live, []);
+  const g = start('treehouse-1'), w = stage(), near = new M.Parts(), far = new M.Parts(), live = new M.Parts(), wild = new M.Parts(); M.kitchen(near, g); const place = V.build(far, g); V.life(wild, place, 1); w.engine.quality = 'medium'; w.furnish(g, live, []);
   const base = { w: 1920, h: 950, dpr: 1, near: [e.freeze(near)], far: [e.freezeWide(far)], parts: live, wild, scene: place.look, mood: { light: [0.4, 0.8, 0.3], sunlight: [1, 1, 1], fog: [0, 0, 0, 0], exposure: 1, saturation: 1 }, sky: {}, center: [5, 0, 4], radius: 8, lights: [], time: 1, dt: 0.016, hold: true };
   const frame = o => { parts = 0; e.render({ ...base, cam: w.gameCamera(g, 1920, 950, 0.016, {}), ...o }); return parts; }; g.phase = 'play';
   const first = frame(), second = frame(); assert.equal(e.stills, 1); assert.ok(second < first * 0.6, second + ' of ' + first); frame(); assert.equal(e.stills, 1);
@@ -149,12 +149,12 @@ test('the night map: a landmark at every stop, nothing broken, light enough for 
   let tri = 0; const at = [];
   for (const [name, q] of b.batches) { tri += M.mesh(name + '~').idx.length / 3 * q.n; for (let i = 0; i < q.n; i++) { const m = q.data.subarray(i * 36, i * 36 + 36); assert.ok(m.every(Number.isFinite), name); if (!/route|road|kerb|tuft/.test(name)) at.push([m[3], m[11]]); } }
   assert.ok(tri < 370000, 'triangles: ' + tri);
-  assert.equal(D.STOPS.length, globalThis.MSC.Data.LEVELS.length);
-  for (const [i, s] of D.STOPS.entries()) { assert.equal(s.id, globalThis.MSC.Data.LEVELS[i].id); assert.ok(at.filter(p => Math.hypot(p[0] - s.mark.x, p[1] - s.mark.z) < 3).length > 5, s.id); }
+  assert.equal(D.MARKS.length, globalThis.MSC.Data.STAGES.length);
+  for (const s of D.MARKS) { assert.ok(at.filter(p => Math.hypot(p[0] - s.x, p[1] - s.z) < 3).length > 5, s.id); }
 });
 test('the bus and the signs draw in every state', () => {
   const { Route, Models: M } = globalThis.MSC, b = new M.Parts();
-  for (const dash of [0, 1]) for (const id of ['flan', 'pip', 'mochi', 'nimbus']) { b.clear(); Route.bus(b, { t: 1, v: dash ? 15 : -3, steer: 1, spin: 2, lean: 0.05, dash, stop: false, chefs: [id, id], team: ['#ff7a6e', '#2fc4b8'], cheer: true }); assert.ok(b.count > 40, id); }
+  for (const dash of [0, 1]) for (const id of M.SPIRITS) { b.clear(); Route.bus(b, { t: 1, v: dash ? 15 : -3, steer: 1, spin: 2, lean: 0.05, dash, stop: false, chefs: [id, id], team: ['#ff7a6e', '#2fc4b8'], cheer: true }); assert.ok(b.count > 40, id); }
   for (const k of [0, 1, 2]) { b.clear(); Route.signs(b, 1, () => k, 0); for (const q of b.batches.values()) assert.ok(q.data.subarray(0, q.n * 36).every(Number.isFinite)); }
 });
 test('driving draws a frame: seen from the front and above, the bus always in view, never more than eight lights', () => {
@@ -179,8 +179,8 @@ test('driving draws a frame: seen from the front and above, the bus always in vi
 });
 test('the map and the kitchens share their lands, and the bus waits by each kitchen without hiding it', () => {
   const { Drive: D, Route, Data, Game } = globalThis.MSC;
-  Data.LEVELS.forEach((l, i) => {
-    assert.equal(D.SITES[i].land, M.LOOK[l.id].env, l.id); const g = new Game(l, { seed: 1 }), b = new M.Parts(), place = V.build(b, g); Route.park(b, place); const p = place.bus;
+  Data.LEVELS.forEach(l => {
+    assert.equal(D.SITES[l.stageNo].land, M.LOOK[l.stage].env, l.id); const g = new Game(l, { seed: 1 }), b = new M.Parts(), place = V.build(b, g); Route.park(b, place); const p = place.bus;
     assert.ok(p.z < -1.4 || p.x < -1.6 || p.x > g.w + 1.6, l.id + ': the bus is on the kitchen'); assert.ok(p.z < 0 || p.y + 2 < 1.4, l.id + ': it would hide the counters');
   });
   for (const l of Data.LEVELS) { /* nothing that moves goes through the parked bus */

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { Data, start } = require('./helpers');
-for (const f of ['models', 'critters', 'town', 'scenery']) require(path.join(__dirname, '..', 'src', f + '.js'));
+for (const f of ['art', 'models', 'critters', 'town', 'scenery']) require(path.join(__dirname, '..', 'src', f + '.js'));
 const M = globalThis.MSC.Models, V = globalThis.MSC.Scenery;
 
 function check(b, label) {
@@ -21,15 +21,15 @@ const one = (f, label) => { const b = new M.Parts(); f(b); check(b, label); retu
 test('every food, dish and tool can be built in every state', () => {
   for (const [type, d] of Object.entries(Data.INGREDIENTS)) {
     one(b => M.item(b, { kind: 'ing', type }, 0), type);
-    if (d.chop) one(b => M.item(b, { kind: 'ing', type, chopped: true }, 0), type + ' chopped');
-    if (d.cook && d.cook.includes('pan')) for (const state of ['cooking', 'done', 'burnt']) one(b => M.item(b, { kind: 'pan', contents: [type], state, hot: true }, 1), type + ' pan ' + state);
+    if (d.work) one(b => M.item(b, { kind: 'ing', type, chopped: true }, 0), type + ' chopped');
   }
   for (const r of Object.values(Data.RECIPES)) for (let n = 0; n <= r.parts.length; n++) one(b => M.item(b, { kind: 'plate', parts: r.parts.slice(0, n) }, 0), r.name);
-  for (const r of Data.POT_RECIPES) for (const state of ['cooking', 'done', 'burnt']) one(b => M.item(b, { kind: 'pot', contents: r.need, state, hot: true }, 1), r.out);
+  for (const [m, need] of Object.entries(Data.MIXES)) for (let n = 0; n <= need.length; n++) for (const state of ['cooking', 'done']) one(b => M.item(b, { kind: 'bowl', contents: need.slice(0, n), state, hot: true, prog: 1 }, 1), m);
+  for (const out of Object.keys(Data.BAKES)) for (const state of ['cooking', 'done', 'burnt']) one(b => M.item(b, { kind: 'tray', contents: [out], state, hot: true, prog: 3 }, 1), out);
   one(b => M.item(b, { kind: 'dirty', n: 4 }, 0), 'dirty'); one(b => M.item(b, { kind: 'ext' }, 0), 'ext'); one(b => M.flame(b, 1, 1, 0), 'flame');
 });
 test('every chef in every pose', () => {
-  for (const id of ['flan', 'pip', 'mochi', 'nimbus']) for (const o of [{}, { moving: true, walk: 2 }, { carry: true }, { work: 'chop' }, { work: 'wash' }, { cheer: true }]) one(b => M.chef(b, id, { t: 1, scarf: '#ff7a6e', ...o }), id);
+  for (const id of M.SPIRITS) for (const o of [{}, { moving: true, walk: 2 }, { carry: true }, { work: 'chop' }, { work: 'roll' }, { work: 'wash' }, { cheer: true }]) one(b => M.chef(b, id, { t: 1, scarf: '#ff7a6e', ...o }), id);
 });
 test('every kitchen builds, and its scenery stays out of the play area', () => {
   for (const l of Data.LEVELS) {
@@ -44,7 +44,7 @@ test('every kitchen builds, and its scenery stays out of the play area', () => {
   }
 });
 test('meshes face outwards', () => {
-  for (const n of ['ball', 'pot', 'plate', 'bowl', 'star', 'heart', 'scarf', M.box(1, 0.5, 1, 0.05)]) {
+  for (const n of ['ball', 'berry', 'plate', 'bowl', 'star', 'heart', 'scarf', M.box(1, 0.5, 1, 0.05)]) {
     const m = M.mesh(n); let v = 0;
     for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => m.idx[i + k] * 3), p = m.pos; v += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) + p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]); }
     assert.ok(v > 0, n);
@@ -63,6 +63,18 @@ test('the light shapes used by scenery are sound, and making one leaves the full
   }
 });
 test('every chef wears a hat with a ribbon in the colour of the player, and the caramel is one smooth skin', () => {
-  for (const id of ['flan', 'pip', 'mochi', 'nimbus']) { const b = new M.Parts(); M.chef(b, id, { t: 1, scarf: '#ff7a6e' }); assert.equal(b.batches.get('toque') && b.batches.get('toque').n, 1, id); assert.ok(b.batches.get('disc').n >= 1, id); assert.equal((b.batches.get('caramel') || { n: 0 }).n, id === 'flan' ? 1 : 0, id); }
+  for (const id of M.SPIRITS) { const b = new M.Parts(); M.chef(b, id, { t: 1, scarf: '#ff7a6e' }); assert.equal(b.batches.get('toque') && b.batches.get('toque').n, 1, id); assert.ok(b.batches.get('disc').n >= 1, id); assert.equal((b.batches.get('caramel') || { n: 0 }).n, id === 'flan' ? 1 : 0, id); }
   const g = M.mesh('caramel'); let low = 9, high = -9; for (let i = 0; i < g.pos.length; i += 3) { low = Math.min(low, g.pos[i + 1]); high = Math.max(high, g.pos[i + 1]); } assert.ok(low > 0.38 && high > 0.5, low + ' ' + high); /* no long strands */
+});
+test('ten chefs, each with a move of their own that begins and ends at rest and never jumps', () => {
+  const A = globalThis.MSC.Art; assert.equal(A.CHEFS.length, 10); assert.deepEqual(A.CHEFS.map(c => c.id).sort(), [...M.SPIRITS].sort()); assert.equal(new Set(A.CHEFS.map(c => c.move)).size, 10);
+  for (const { id } of A.CHEFS) {
+    assert.equal(A.move(id, -0.01), null); assert.equal(A.move(id, A.MOVE_TIME), null); let was = A.move(id, 0), far = 0, parts = 0;
+    const still = m => { for (const k of ['x', 'y']) assert.ok(Math.abs(m[k]) < 0.03, id + ' ' + k); for (const k of ['turn', 'roll', 'pitch']) assert.ok(Math.abs(m[k] - Math.round(m[k] / Math.PI / 2) * Math.PI * 2) < 0.05, id + ' ' + k); for (const k of ['tall', 'wide']) assert.ok(Math.abs(m[k] - 1) < 0.03, id + ' ' + k); }; still(was);
+    for (let s = 1 / 60; s < A.MOVE_TIME; s += 1 / 60) {
+      const m = A.move(id, s); for (const k in m) assert.ok(Number.isFinite(m[k]) && Math.abs(m[k] - was[k]) < (/turn|pitch|roll/.test(k) ? 1 : 0.16), id + ' jumps: ' + k + ' at ' + s.toFixed(2)); assert.ok(m.y > -0.12 && m.y < 0.7 && Math.abs(m.x) < 0.7 && m.tall > 0.5 && m.wide > 0.5, id);
+      far = Math.max(far, Math.abs(m.x) + Math.abs(m.y) + Math.abs(m.roll) + Math.abs(m.tall - 1)); const b = new M.Parts(); M.chef(b, id, { t: 1, scarf: '#ff7a6e', move: m }); if (parts) assert.equal(b.count, parts, id + ' changes its parts'); parts = b.count; was = m;
+    }
+    assert.ok(far > 0.25, id + ' hardly moves'); still(was);
+  }
 });

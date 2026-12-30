@@ -65,67 +65,35 @@
     c.globalAlpha /= 0.55;
   }
 
-  /* ---------- ingredients: raw, chopped, cooked ---------- */
+  /* ---------- ingredients: raw, chopped or rolled, baked ---------- */
   const raw = {
-    leaf(c) {
-      for (const [x, y, r, col] of [[-0.13, 0.02, 0.18, '#5fb56a'], [0.13, 0.02, 0.18, '#5fb56a'], [0, -0.1, 0.19, '#7fd07f'], [0, 0.07, 0.2, '#a6e69a']]) blob(c, x, y, r, r * 0.92, col, 0.035);
-      face(c, 0, 0.07, 0.17);
+    flour(c) {
+      path(c, p => { p.moveTo(-0.2, 0.22); p.bezierCurveTo(-0.3, 0.02, -0.17, -0.12, -0.13, -0.15); p.lineTo(0.13, -0.15); p.bezierCurveTo(0.17, -0.12, 0.3, 0.02, 0.2, 0.22); p.closePath(); }, '#f3e6cf', true);
+      blob(c, 0, -0.17, 0.16, 0.07, '#ffffff', 0.035); stroke(c, '#5aa0d8', 0.045, p => { p.moveTo(-0.15, -0.11); p.lineTo(0.15, -0.11); }); face(c, 0, 0.05, 0.17);
     },
-    tomato(c) {
-      blob(c, 0, 0.02, 0.25, 0.22, '#f4604f', true);
-      blob(c, -0.1, -0.07, 0.05, 0.035, '#ffb3a3');
-      star(c, 0, -0.18, 0.12, '#5fb56a', 0.03, 0.4);
-      face(c, 0, 0.05, 0.19);
-    },
-    pumpkin(c) {
-      blob(c, -0.14, 0.03, 0.15, 0.2, '#ef8b32', 0.04); blob(c, 0.14, 0.03, 0.15, 0.2, '#ef8b32', 0.04);
-      blob(c, 0, 0.03, 0.16, 0.22, '#ffa64a', 0.04);
-      stroke(c, '#4d8a4e', 0.08, p => { p.moveTo(0, -0.18); p.quadraticCurveTo(0.01, -0.27, 0.09, -0.27); });
-      face(c, 0, 0.05, 0.17);
-    },
-    mushroom(c) {
-      box(c, -0.1, -0.02, 0.2, 0.25, 0.09, '#fff0dc', true);
-      path(c, p => { p.moveTo(-0.28, 0.03); p.bezierCurveTo(-0.28, -0.34, 0.28, -0.34, 0.28, 0.03); p.quadraticCurveTo(0, 0.1, -0.28, 0.03); }, '#b98bdc', true);
-      blob(c, -0.12, -0.09, 0.05, 0.04, '#f3e2ff'); blob(c, 0.08, -0.15, 0.045, 0.035, '#f3e2ff'); blob(c, 0.17, -0.03, 0.035, 0.03, '#f3e2ff');
-      face(c, 0, 0.11, 0.12);
-    },
-    rice(c) {
-      path(c, p => { p.moveTo(-0.2, 0.2); p.bezierCurveTo(-0.32, 0.02, -0.17, -0.12, -0.12, -0.15); p.lineTo(0.12, -0.15); p.bezierCurveTo(0.17, -0.12, 0.32, 0.02, 0.2, 0.2); p.closePath(); }, '#e9d2ad', true);
-      blob(c, 0, -0.17, 0.16, 0.06, '#ffffff', 0.035);
-      stroke(c, '#d9695f', 0.045, p => { p.moveTo(-0.15, -0.12); p.lineTo(0.15, -0.12); });
-      face(c, 0, 0.05, 0.17);
-    },
-    nori(c) {
-      c.save(); c.rotate(-0.12);
-      box(c, -0.2, -0.2, 0.4, 0.4, 0.05, '#2f6b57', true);
-      for (let i = 0; i < 3; i++) stroke(c, '#4c9077', 0.022, p => { p.moveTo(-0.14, -0.12 + i * 0.03); p.lineTo(0.14, -0.12 + i * 0.03); });
-      face(c, 0, 0.05, 0.17); c.restore();
-    },
-    fish(c) {
-      path(c, p => { p.moveTo(0.14, 0.02); p.lineTo(0.31, -0.14); p.quadraticCurveTo(0.27, 0.02, 0.31, 0.17); p.closePath(); }, '#5aa7d8', true);
-      blob(c, -0.05, 0.02, 0.24, 0.17, '#7cc7ee', true);
-      blob(c, -0.05, 0.1, 0.15, 0.06, '#d8f3ff');
-      face(c, -0.09, 0, 0.17);
-    },
-    tortilla(c) {
-      blob(c, 0, 0.02, 0.27, 0.24, '#f7d98d', true);
-      for (const [x, y] of [[-0.14, -0.1], [0.13, -0.09], [0.17, 0.1], [-0.17, 0.12]]) blob(c, x, y, 0.035, 0.025, '#dba95a');
-      face(c, 0, 0.03, 0.19);
-    },
-    batter(c) {
-      path(c, p => { p.moveTo(-0.26, -0.07); p.bezierCurveTo(-0.24, 0.28, 0.24, 0.28, 0.26, -0.07); p.closePath(); }, '#8fd3cf', true);
-      blob(c, 0, -0.07, 0.26, 0.09, '#fff0b8', 0.04);
-      face(c, 0, 0.07, 0.17);
-    },
+    egg(c) { path(c, p => { p.moveTo(0, -0.26); p.bezierCurveTo(0.15, -0.26, 0.21, -0.02, 0.21, 0.06); p.bezierCurveTo(0.21, 0.3, -0.21, 0.3, -0.21, 0.06); p.bezierCurveTo(-0.21, -0.02, -0.15, -0.26, 0, -0.26); }, '#ffe2c4', true); face(c, 0, 0.05, 0.17); },
+    milk(c) { path(c, p => { p.moveTo(-0.17, -0.09); p.lineTo(-0.1, -0.2); p.lineTo(-0.1, -0.27); p.lineTo(0.1, -0.27); p.lineTo(0.1, -0.2); p.lineTo(0.17, -0.09); p.lineTo(0.17, 0.24); p.lineTo(-0.17, 0.24); p.closePath(); }, '#ffffff', true); box(c, -0.15, 0.12, 0.3, 0.1, 0.02, '#5aa9ee'); face(c, 0, -0.01, 0.15); },
+    butter(c) { box(c, -0.26, -0.1, 0.52, 0.28, 0.06, '#ffd84a', true); box(c, 0.07, -0.1, 0.19, 0.28, 0.05, '#7fb6f0', 0.03); face(c, -0.09, 0.03, 0.14); },
     berry(c) {
       path(c, p => { p.moveTo(0, 0.25); p.bezierCurveTo(-0.3, 0.05, -0.27, -0.16, 0, -0.14); p.bezierCurveTo(0.27, -0.16, 0.3, 0.05, 0, 0.25); }, '#ff5c7f', true);
       star(c, 0, -0.15, 0.13, '#69bd6b', 0.03, 0.4);
       for (const [x, y] of [[-0.15, -0.03], [0.15, -0.03], [0.07, 0.16], [-0.07, 0.16]]) blob(c, x, y, 0.014, 0.02, '#ffe08a');
       face(c, 0, 0.03, 0.15);
-    }
+    },
+    apple(c) { path(c, p => { p.moveTo(0, -0.12); p.bezierCurveTo(-0.16, -0.24, -0.33, -0.02, -0.2, 0.17); p.quadraticCurveTo(-0.1, 0.27, 0, 0.21); p.quadraticCurveTo(0.1, 0.27, 0.2, 0.17); p.bezierCurveTo(0.33, -0.02, 0.16, -0.24, 0, -0.12); }, '#9bd84e', true); stroke(c, '#7a4a2a', 0.05, p => { p.moveTo(0, -0.12); p.lineTo(0.03, -0.24); }); blob(c, 0.12, -0.21, 0.08, 0.04, '#5fb56a', 0.025); face(c, 0, 0.05, 0.18); },
+    tomato(c) { blob(c, 0, 0.02, 0.25, 0.22, '#f4604f', true); blob(c, -0.1, -0.07, 0.05, 0.035, '#ffb3a3'); star(c, 0, -0.18, 0.12, '#5fb56a', 0.03, 0.4); face(c, 0, 0.05, 0.19); },
+    choc(c) { box(c, -0.18, -0.25, 0.36, 0.5, 0.04, '#7a4429', true); for (const x of [-0.13, 0.02]) for (const y of [-0.21, -0.1]) box(c, x, y, 0.11, 0.08, 0.02, '#96593a'); box(c, -0.19, 0.01, 0.38, 0.24, 0.03, '#e8546e', 0.035); face(c, 0, 0.11, 0.14); },
+    cream(c) { blob(c, 0, -0.06, 0.2, 0.09, '#fff', 0.04); blob(c, 0, -0.14, 0.13, 0.08, '#fff', 0.04); blob(c, 0, -0.21, 0.06, 0.05, '#fff', 0.035); path(c, p => { p.moveTo(-0.2, -0.03); p.lineTo(0.2, -0.03); p.lineTo(0.14, 0.23); p.lineTo(-0.14, 0.23); p.closePath(); }, '#ff9dbb', true); face(c, 0, 0.08, 0.14); },
+    cheese(c) { path(c, p => { p.moveTo(-0.27, 0.02); p.lineTo(0.2, -0.2); p.quadraticCurveTo(0.27, -0.1, 0.27, 0); p.lineTo(0.27, 0.2); p.lineTo(-0.27, 0.2); p.closePath(); }, '#ffcf45', true); stroke(c, '#e5a52a', 0.025, p => { p.moveTo(-0.25, 0.03); p.lineTo(0.26, 0.01); }); blob(c, 0.14, -0.07, 0.04, 0.03, '#e5a52a'); face(c, 0, 0.09, 0.15); },
+    dough(c) { path(c, p => { p.moveTo(-0.26, 0.18); p.bezierCurveTo(-0.32, -0.26, 0.32, -0.26, 0.26, 0.18); p.quadraticCurveTo(0, 0.24, -0.26, 0.18); }, '#fbe6bd', true); face(c, 0, 0.04, 0.18); },
+    pastry(c) { for (let i = 0; i < 4; i++) box(c, -0.24, 0.11 - i * 0.09, 0.48, 0.1, 0.03, i % 2 ? '#ffd873' : '#fff0c0', 0.035); face(c, 0, 0.02, 0.16); },
+    batter(c) { path(c, p => { p.moveTo(-0.26, -0.07); p.bezierCurveTo(-0.24, 0.28, 0.24, 0.28, 0.26, -0.07); p.closePath(); }, '#ffb0c4', true); blob(c, 0, -0.07, 0.26, 0.09, '#ffe48c', 0.04); face(c, 0, 0.07, 0.17); },
+    choux(c) { blob(c, 0, 0.1, 0.25, 0.13, '#ffd98a', true); blob(c, 0, -0.05, 0.17, 0.1, '#ffd98a', 0.04); blob(c, 0.01, -0.17, 0.09, 0.08, '#ffd98a', 0.04); face(c, 0, 0.1, 0.15); }
   };
-  const PIECE = { leaf: ['#7fd07f', '#a6e69a'], tomato: ['#f4604f', '#ff9483'], pumpkin: ['#ffa64a', '#ffc988'], mushroom: ['#c9a2e6', '#fff0dc'], fish: ['#ff9f87', '#ffd0bf'], berry: ['#ff5c7f', '#ffa9bb'] };
+  const PIECE = { tomato: ['#f4604f', '#ff9483'], berry: ['#ff5c7f', '#ffa9bb'], apple: ['#9bd84e', '#fff6d0'], choc: ['#7a4429', '#a5673f'] };
   function chopped(c, type) {
+    if (type === 'dough') { blob(c, 0, 0.03, 0.29, 0.2, '#fbe6bd', true); blob(c, 0, 0.02, 0.22, 0.14, '#fff2d4'); return; }
+    if (type === 'pastry') { box(c, -0.28, -0.15, 0.56, 0.36, 0.05, '#ffe59a', true); box(c, -0.22, -0.1, 0.44, 0.25, 0.04, '#fff0c0'); return; }
     const [a, b] = PIECE[type];
     for (const [x, y, r] of [[-0.14, -0.05, -0.4], [0.13, -0.07, 0.5], [0, 0.03, 0.1], [-0.13, 0.12, 0.3], [0.14, 0.11, -0.3]]) {
       c.save(); c.translate(x, y); c.rotate(r);
@@ -134,62 +102,32 @@
       c.restore();
     }
   }
-  const cooked = {
-    fish(c) { box(c, -0.21, -0.1, 0.42, 0.21, 0.09, '#e58a4e', true); for (let i = -1; i < 2; i++) stroke(c, '#a9552f', 0.03, p => { p.moveTo(i * 0.11 - 0.03, -0.05); p.lineTo(i * 0.11 + 0.03, 0.05); }); },
-    mushroom(c) { for (const [x, y] of [[-0.12, -0.03], [0.12, -0.04], [0, 0.07]]) blob(c, x, y, 0.12, 0.08, '#a8713f', 0.035), blob(c, x, y - 0.01, 0.06, 0.03, '#d9a970'); },
-    batter(c) { blob(c, 0, 0.06, 0.25, 0.12, '#c97f3a', true); blob(c, 0, 0, 0.25, 0.12, '#f2b45f', true); blob(c, 0, -0.01, 0.18, 0.07, '#ffd28a'); },
-    rice(c) { blob(c, 0, 0.02, 0.23, 0.17, '#ffffff', true); for (const [x, y] of [[-0.1, 0], [0.05, -0.06], [0.1, 0.05], [-0.02, 0.08]]) blob(c, x, y, 0.028, 0.016, '#dfe3f3'); }
+  const mix = (a, b, k) => '#' + [1, 3, 5].map(i => { const u = parseInt(a.slice(i, i + 2), 16), v = parseInt(b.slice(i, i + 2), 16); return Math.round(u + (v - u) * k).toString(16).padStart(2, '0'); }).join('');
+  /* k: 0 pale dough, 1 golden */
+  const baked = {
+    loaf(c, k) { blob(c, 0, 0.03, 0.31, 0.12, mix('#fbe6bd', '#dc8f3c', k), true); for (const x of [-0.16, -0.05, 0.06, 0.17]) stroke(c, '#ffe3ad', 0.035, p => { p.moveTo(x - 0.03, 0.06); p.lineTo(x + 0.03, -0.04); }); },
+    crust(c, k) { blob(c, 0, 0.03, 0.29, 0.19, mix('#fbe6bd', '#d98d3c', k), true); blob(c, 0, 0.02, 0.23, 0.14, mix('#fff2d4', '#f3c67c', k)); },
+    croissant(c, k) { const f = mix('#fbe6bd', '#df9038', k); for (const [x, y, r] of [[-0.25, 0.1, 0.07], [0.25, 0.1, 0.07], [-0.17, 0.02, 0.11], [0.17, 0.02, 0.11], [0, -0.02, 0.15]]) blob(c, x, y, r, r * 0.95, f, 0.035); },
+    shell(c, k) { path(c, p => { p.moveTo(-0.28, -0.02); p.lineTo(-0.21, 0.17); p.lineTo(0.21, 0.17); p.lineTo(0.28, -0.02); p.closePath(); }, mix('#fbe6bd', '#dd9a48', k), true); blob(c, 0, -0.02, 0.28, 0.12, mix('#fff2d4', '#f7d493', k), 0.04); },
+    sponge(c, k) { box(c, -0.24, -0.06, 0.48, 0.22, 0.06, mix('#fbe6bd', '#f3bd62', k), true); blob(c, 0, -0.05, 0.24, 0.08, mix('#fbe6bd', '#dd9540', k), 0.035); },
+    puff(c, k) { blob(c, 0, 0.09, 0.24, 0.11, mix('#fbe6bd', '#e2a04a', k), true); blob(c, 0, 0, 0.2, 0.13, mix('#fbe6bd', '#e2a04a', k), 0.04); }
   };
-  function ingredient(c, it) {
-    if (it.cooked && cooked[it.type]) cooked[it.type](c);
-    else if (it.chopped) chopped(c, it.type);
-    else raw[it.type](c);
-  }
+  function ingredient(c, it) { if (it.chopped) chopped(c, it.type); else raw[it.type](c); }
 
-  /* ---------- dishes on a plate. parts look like "leaf:chop" ---------- */
-  function has(parts, p) { return parts.includes(p); }
-  function soupColor(parts) { return has(parts, 'soup:stew') ? '#c98a55' : has(parts, 'soup:mushroom') ? '#cdb0dc' : '#ffb055'; }
+  /* ---------- dishes on a plate. parts look like "loaf" or "berry:chop" ---------- */
   function dish(c, parts) {
-    if (!parts.length) return;
-    const soup = parts.find(p => p.startsWith('soup:'));
-    if (soup) {
-      path(c, p => { p.moveTo(-0.27, -0.06); p.bezierCurveTo(-0.24, 0.2, 0.24, 0.2, 0.27, -0.06); p.closePath(); }, '#fff8ea', true);
-      blob(c, 0, -0.06, 0.27, 0.1, soupColor(parts), 0.04);
-      if (soup === 'soup:pumpkin') star(c, 0, -0.06, 0.07, '#fff3c9');
-      else blob(c, -0.07, -0.07, 0.06, 0.03, '#fff0dc', 0.02), blob(c, 0.09, -0.05, 0.06, 0.03, soup === 'soup:stew' ? '#ffa64a' : '#fff0dc', 0.02);
-      return;
-    }
-    if (has(parts, 'tortilla')) {
-      path(c, p => { p.arc(0, 0.09, 0.27, Math.PI, 0); p.closePath(); }, '#e9bd63', true);
-      const fill = [['leaf:chop', '#7fd07f'], ['fish:fry', '#e58a4e'], ['mushroom:fry', '#a8713f'], ['tomato:chop', '#f4604f']].filter(f => has(parts, f[0]));
-      fill.forEach((f, i) => { for (let k = -2; k < 3; k++) blob(c, k * 0.085, -0.1 - (2 - Math.abs(k)) * 0.03 + i * 0.05, 0.065, 0.055, f[1], 0.025); });
-      path(c, p => { p.arc(0, 0.13, 0.26, Math.PI, 0); p.closePath(); }, '#f7d98d', true);
-      face(c, 0, 0.04, 0.14);
-      return;
-    }
-    if (has(parts, 'batter:fry')) {
-      for (let i = 0; i < 3; i++) blob(c, 0, 0.09 - i * 0.075, 0.23, 0.1, i % 2 ? '#e8a34f' : '#f2b45f', 0.035);
-      blob(c, 0, -0.07, 0.15, 0.05, '#ffe49b');
-      if (has(parts, 'berry:chop')) for (const x of [-0.09, 0.02, 0.11]) blob(c, x, -0.13 + Math.abs(x) * 0.3, 0.055, 0.05, '#ff5c7f', 0.025);
-      return;
-    }
-    if (has(parts, 'rice:boil')) {
-      path(c, p => { p.moveTo(0, -0.25); p.quadraticCurveTo(0.08, -0.25, 0.23, 0.08); p.quadraticCurveTo(0.25, 0.17, 0.15, 0.17); p.lineTo(-0.15, 0.17); p.quadraticCurveTo(-0.25, 0.17, -0.23, 0.08); p.quadraticCurveTo(-0.08, -0.25, 0, -0.25); }, '#ffffff', true);
-      if (has(parts, 'nori')) box(c, -0.1, 0.03, 0.2, 0.14, 0.02, '#2f6b57', 0.03);
-      if (has(parts, 'fish:fry')) blob(c, 0, -0.22, 0.1, 0.05, '#e58a4e', 0.03);
-      face(c, 0, -0.04, 0.13);
-      return;
-    }
-    /* loose parts and salads */
-    const LOOSE = { leaf: ['#7fd07f', '#a6e69a'], tomato: ['#f4604f', '#ff9483'], fish: ['#e58a4e', '#ffc38f'], mushroom: ['#a8713f', '#d9a970'], berry: ['#ff5c7f', '#ffa9bb'], nori: ['#2f6b57', '#4c9077'] };
-    parts.forEach((p, i) => {
-      const col = LOOSE[p.split(':')[0]] || ['#ddd', '#fff'];
-      const n = parts.length === 1 ? 6 : 4;
-      for (let k = 0; k < n; k++) {
-        const a = k * TAU / n + i * 0.75, r = 0.13 - i * 0.03;
-        blob(c, Math.cos(a) * r, Math.sin(a) * r * 0.6 - i * 0.05, 0.085, 0.065, k % 2 ? col[0] : col[1], 0.028);
-      }
-    });
+    const has = p => parts.includes(p), cream = has('cream'), berry = has('berry:chop'), choc = has('choc:chop'), tomato = has('tomato:chop'), cheese = has('cheese'), apple = has('apple:chop'), base = parts.find(p => baked[p]);
+    const row = (xs, y, r, col) => { for (const x of xs) blob(c, x, y + Math.abs(x) * 0.15, r, r * 0.75, col, 0.022); };
+    if (base === 'sponge' && (cream || choc)) { baked.sponge(c, 1); path(c, p => { p.moveTo(-0.25, -0.05); p.quadraticCurveTo(-0.25, 0.08, -0.17, 0.02); p.quadraticCurveTo(-0.08, 0.12, 0, 0.03); p.quadraticCurveTo(0.09, 0.12, 0.17, 0.02); p.quadraticCurveTo(0.25, 0.08, 0.25, -0.05); p.bezierCurveTo(0.2, -0.17, -0.2, -0.17, -0.25, -0.05); }, cream ? '#ffffff' : '#6b3a22', 0.035); }
+    else if (base === 'puff' && cream) { blob(c, 0, 0.12, 0.24, 0.09, '#e2a04a', true); blob(c, 0, 0.04, 0.23, 0.07, '#ffffff', 0.035); blob(c, 0, -0.05, 0.2, 0.1, choc ? '#6b3a22' : '#e2a04a', 0.04); }
+    else if (base) baked[base](c, 1);
+    if (base === 'loaf') { if (cheese) for (const x of [-0.17, 0, 0.17]) box(c, x - 0.07, -0.08, 0.14, 0.14, 0.02, '#ffcf45', 0.022); if (tomato) row([-0.19, -0.06, 0.07, 0.19], -0.05, 0.07, '#f4604f'); }
+    if (base === 'crust') { if (tomato) blob(c, 0, 0.02, 0.23, 0.14, '#e2432c'); if (cheese) blob(c, 0, 0.02, tomato ? 0.2 : 0.23, tomato ? 0.115 : 0.14, '#ffd35c'); if (tomato) for (const [x, y] of [[-0.1, 0], [0.09, -0.03], [0.03, 0.08]]) blob(c, x, y, 0.05, 0.035, '#f4604f', 0.018); }
+    if (base === 'croissant' && choc) for (const x of [-0.16, -0.08, 0, 0.08, 0.16]) stroke(c, '#6b3a22', 0.035, p => { p.moveTo(x - 0.03, 0.05); p.lineTo(x + 0.03, -0.09); });
+    if (base === 'shell') { if (cream) row([-0.16, 0, 0.16], -0.06, 0.08, '#ffffff'); if (apple) for (let i = -2; i < 3; i++) { blob(c, i * 0.09, -0.04 + (i % 2) * 0.03, 0.065, 0.05, '#fff0b8', 0.02); stroke(c, '#7dbb35', 0.02, p => p.arc(i * 0.09, -0.04 + (i % 2) * 0.03, 0.055, Math.PI, TAU)); } }
+    if (berry && base) row([-0.1, 0.1, 0], base === 'shell' ? -0.1 : -0.15, 0.065, '#ff5c7f');
+    if (choc && base === 'sponge') row([-0.13, 0, 0.13], -0.13, 0.05, '#a5673f');
+    if (!base) { if (cream) { blob(c, 0, 0.04, 0.17, 0.1, '#ffffff', 0.03); blob(c, 0, -0.06, 0.1, 0.08, '#ffffff', 0.03); } if (cheese) box(c, -0.13, -0.06, 0.26, 0.17, 0.03, '#ffcf45', 0.03); const top = parts.find(p => p.endsWith(':chop')); if (top) { c.save(); c.scale(0.8, 0.7); chopped(c, top.split(':')[0]); c.restore(); } }
   }
   function plate(c, parts, dirty) {
     blob(c, 0, 0.09, 0.33, 0.19, '#cfd6f2', true);
@@ -199,44 +137,20 @@
     else if (parts) { c.save(); c.translate(0, -0.02); dish(c, parts); c.restore(); }
   }
 
-  /* ---------- pot, pan, extinguisher ---------- */
-  function bubbles(c, t, n, col) {
-    for (let i = 0; i < n; i++) {
-      const q = (t * 1.4 + i * 0.37) % 1;
-      c.globalAlpha = 1 - q;
-      blob(c, Math.sin(i * 2.4) * 0.17, -0.13 + Math.cos(i * 3.1) * 0.05, 0.03 + q * 0.03, undefined, col);
-      c.globalAlpha = 1;
-    }
+  /* ---------- mixing bowl, tray, extinguisher ---------- */
+  function bowl(c, it, t) {
+    const n = it.contents, done = it.state === 'done';
+    path(c, p => { p.moveTo(-0.3, -0.1); p.bezierCurveTo(-0.27, 0.3, 0.27, 0.3, 0.3, -0.1); p.closePath(); }, '#7cc8e8', true); blob(c, 0, -0.1, 0.3, 0.11, '#4f93b8', 0.04);
+    if (n.length) blob(c, 0, -0.09, 0.25, 0.08, n.length > 1 ? (n.includes('butter') ? '#ffe48f' : n.includes('egg') ? '#ffdf80' : '#f7deae') : n[0] === 'butter' ? '#ffd84a' : n[0] === 'egg' ? '#ffb52f' : '#ffffff');
+    if (done) blob(c, 0, -0.13, 0.19, 0.08, n.includes('butter') ? '#ffe9a6' : '#fbe6bd', 0.03);
+    if (it.hot) { const a = t * 12; stroke(c, INK, 0.07, p => { p.moveTo(Math.cos(a) * 0.1, -0.09 + Math.sin(a) * 0.03); p.lineTo(0, -0.42); }); stroke(c, '#dfe6ff', 0.035, p => { p.moveTo(Math.cos(a) * 0.1, -0.09 + Math.sin(a) * 0.03); p.lineTo(0, -0.42); }); }
+    face(c, 0, 0.07, 0.16, it.hot || done ? '' : 'sleepy');
   }
-  function pot(c, it, t) {
-    const burnt = it.state === 'burnt', full = it.contents.length;
-    stroke(c, INK, 0.13, p => { p.moveTo(-0.34, -0.03); p.lineTo(0.34, -0.03); });
-    stroke(c, '#ffd86e', 0.06, p => { p.moveTo(-0.34, -0.03); p.lineTo(0.34, -0.03); });
-    path(c, p => { p.moveTo(-0.28, -0.12); p.lineTo(-0.25, 0.14); p.quadraticCurveTo(-0.23, 0.22, -0.12, 0.22); p.lineTo(0.12, 0.22); p.quadraticCurveTo(0.23, 0.22, 0.25, 0.14); p.lineTo(0.28, -0.12); p.closePath(); }, '#7d8fe0', true);
-    const col = burnt ? '#40303a' : it.contents[0] === 'rice' ? '#f6f8ff' : it.contents.includes('mushroom') ? (it.contents.includes('pumpkin') ? '#c98a55' : '#cdb0dc') : '#ffb055';
-    blob(c, 0, -0.12, 0.28, 0.1, '#5868b8', 0.04);
-    if (full) {
-      blob(c, 0, -0.11, 0.235, 0.075, col);
-      if (it.hot && !burnt) bubbles(c, t, 4, '#ffffff');
-    }
-    face(c, 0, 0.06, 0.17, burnt ? 'worried' : it.hot ? '' : 'sleepy');
-  }
-  function pan(c, it, t) {
-    const burnt = it.state === 'burnt';
-    stroke(c, INK, 0.13, p => { p.moveTo(0.2, 0.08); p.lineTo(0.42, 0.2); });
-    stroke(c, '#ff9f87', 0.06, p => { p.moveTo(0.2, 0.08); p.lineTo(0.42, 0.2); });
-    blob(c, -0.02, 0.07, 0.3, 0.17, '#c9647c', true);
-    blob(c, -0.02, 0.03, 0.3, 0.16, '#e77f93', 0.04);
-    blob(c, -0.02, 0.04, 0.23, 0.11, '#6b4257');
-    if (it.contents.length) {
-      c.save(); c.translate(-0.02, 0.01); c.scale(0.8, 0.75);
-      if (burnt) blob(c, 0, 0.02, 0.2, 0.11, '#241a22', 0.03);
-      else if (it.state === 'done') ingredient(c, { type: it.contents[0], cooked: true });
-      else if (it.contents[0] === 'batter') blob(c, 0, 0.03, 0.23, 0.12, '#fff0b8');
-      else ingredient(c, { type: it.contents[0], chopped: true });
-      c.restore();
-      if (it.hot && !burnt) bubbles(c, t, 3, '#ffe9b8');
-    }
+  function tray(c, it) {
+    box(c, -0.36, -0.12, 0.72, 0.34, 0.05, it.state === 'burnt' ? '#6a6272' : '#aeb6cc', 0.045); box(c, -0.3, -0.07, 0.6, 0.23, 0.04, '#c6cde0');
+    if (!it.contents.length) return;
+    if (it.state === 'burnt') blob(c, 0, 0.02, 0.22, 0.12, '#241a22', 0.03);
+    else baked[it.contents[0]](c, it.state === 'done' ? 1 : Math.round(it.prog / 7 * 6) / 6);
   }
   function extinguisher(c) {
     box(c, -0.12, -0.14, 0.24, 0.38, 0.1, '#ff6b6b', true);
@@ -248,20 +162,57 @@
     if (it.kind === 'ing') ingredient(c, it);
     else if (it.kind === 'plate') plate(c, it.parts);
     else if (it.kind === 'dirty') for (let i = 0; i < it.n; i++) { c.save(); c.translate(0, -i * 0.08); plate(c, null, true); c.restore(); }
-    else if (it.kind === 'pot') pot(c, it, t);
-    else if (it.kind === 'pan') pan(c, it, t);
+    else if (it.kind === 'bowl') bowl(c, it, t);
+    else if (it.kind === 'tray') tray(c, it);
     else if (it.kind === 'ext') extinguisher(c);
   }
 
-  /* ---------- chefs: four original snack spirits ---------- */
+  /* ---------- chefs: ten original snack spirits ---------- */
   const CHEFS = [
-    { id: 'flan', name: 'Flan', color: '#ffd16b', dark: '#d98a3a', blurb: 'Wobbly, warm, always hungry' },
-    { id: 'pip', name: 'Pip', color: '#a5de8f', dark: '#5da862', blurb: 'A seed with big plans' },
-    { id: 'mochi', name: 'Mochi', color: '#ffc1d5', dark: '#e2809f', blurb: 'Soft ears, sharp knife' },
-    { id: 'nimbus', name: 'Nimbus', color: '#bcd8ff', dark: '#7d9fe0', blurb: 'Rains only when happy' }
+    { id: 'flan', name: 'Flan', color: '#ffd16b', dark: '#d98a3a', blurb: 'Wobbly, warm, always hungry', move: 'Jelly wobble' },
+    { id: 'pip', name: 'Pip', color: '#a5de8f', dark: '#5da862', blurb: 'A seed with big plans', move: 'Leaf copter' },
+    { id: 'mochi', name: 'Mochi', color: '#ffc1d5', dark: '#e2809f', blurb: 'Soft ears, sharp knife', move: 'Bunny backflip' },
+    { id: 'nimbus', name: 'Nimbus', color: '#bcd8ff', dark: '#7d9fe0', blurb: 'Rains only when happy', move: 'Happy rain' },
+    { id: 'bao', name: 'Bao', color: '#fff1dc', dark: '#e0ac74', blurb: 'Full of steam and good advice', move: 'Steam balloon' },
+    { id: 'cinna', name: 'Cinna', color: '#ecb473', dark: '#a8622e', blurb: 'Always on a roll', move: 'Cartwheel' },
+    { id: 'ginger', name: 'Ginger', color: '#d48a4c', dark: '#8a4a20', blurb: 'Crisp steps, sweet heart', move: 'Robot dance' },
+    { id: 'dottie', name: 'Dottie', color: '#f3c888', dark: '#b9763a', blurb: 'Never the hole story', move: 'Dizzy spin' },
+    { id: 'toasty', name: 'Toasty', color: '#ffe3a8', dark: '#a8682e', blurb: 'Up before everyone else', move: 'Toaster jump' },
+    { id: 'minty', name: 'Minty', color: '#ffa898', dark: '#d65f5a', blurb: 'Cool head, warm oven', move: 'Frosting twirl' }
   ];
+
+  /* ---------- each chef's own move, done when they are picked ---------- */
+  const MOVE_TIME = 1.9, ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, part = (k, a, b) => ease((k - a) / (b - a)), hill = (k, a, b) => k <= a || k >= b ? 0 : Math.sin((k - a) / (b - a) * Math.PI);
+  /* k runs from 0 to 1. x to the side, y up; turn, roll and pitch about the middle; wide and tall stretch it. All begin and end at rest */
+  const MOVES = {
+    flan: k => { const q = Math.pow(1 - k, 1.4) * Math.min(1, k * 12); return { tall: 1 + Math.sin(k * TAU * 5) * 0.34 * q, roll: Math.sin(k * TAU * 3.5) * 0.3 * q }; },
+    pip: k => ({ y: (part(k, 0.08, 0.4) - part(k, 0.68, 0.96)) * 0.42 + hill(k, 0.35, 0.72) * Math.sin(k * 40) * 0.03, turn: part(k, 0.02, 0.98) * TAU * 5, roll: hill(k, 0.1, 0.9) * Math.sin(k * 14) * 0.14, tall: 1 - hill(k, 0, 0.14) * 0.25 + hill(k, 0.14, 0.5) * 0.12 }),
+    mochi: k => ({ y: hill(k, 0.18, 0.68) * 0.55 + hill(k, 0.76, 0.92) * 0.1, pitch: -part(k, 0.2, 0.66) * TAU, tall: 1 - hill(k, 0, 0.2) * 0.35 + hill(k, 0.18, 0.4) * 0.2 - hill(k, 0.66, 0.8) * 0.3 }),
+    nimbus: k => ({ y: (part(k, 0, 0.3) - part(k, 0.75, 1)) * 0.36, x: Math.sin(k * TAU * 2) * 0.13 * hill(k, 0, 1), wide: 1 + hill(k, 0, 1) * 0.16, tall: 1 + hill(k, 0, 1) * 0.08 + Math.sin(k * 60) * 0.015 * hill(k, 0.2, 0.8) }),
+    bao: k => { const up = part(k, 0, 0.42), go = part(k, 0.46, 0.96), big = up * (1 - go); return { wide: 1 + big * 0.36, tall: 1 + big * 0.24, y: big * 0.06 + hill(k, 0.46, 0.96) * 0.3, x: Math.sin(go * TAU * 2) * 0.3 * (1 - go), turn: go * TAU * 3, roll: Math.sin(go * TAU * 2) * 0.35 * (1 - go) + (up - go) * Math.sin(k * 70) * 0.03 }; },
+    cinna: k => { const a = part(k, 0.04, 0.44), c = part(k, 0.54, 0.96); return { x: (a - c) * 0.62, roll: (a - c) * TAU, y: (hill(k, 0.04, 0.44) + hill(k, 0.54, 0.96)) * 0.12, tall: 1 - hill(k, 0.42, 0.56) * 0.16 }; },
+    ginger: k => { const n = Math.min(7, Math.floor(k * 8)), q = ease((k * 8 - n) * 2.3), P = [[0, 0, 0], [0.6, 0.2, 0.12], [-0.6, -0.2, -0.12], [0.6, -0.2, 0.12], [-0.6, 0.2, -0.12], [Math.PI, 0, 0], [Math.PI, 0.22, 0], [TAU, 0, 0], [TAU, 0, 0]], A = P[n], B = P[n + 1], m = i => A[i] + (B[i] - A[i]) * q; return { turn: m(0), roll: m(1), x: m(2), y: Math.sin(q * Math.PI) * 0.07 }; },
+    dottie: k => { const w = hill(k, 0, 1); return { turn: part(k, 0, 1) * TAU * 7, roll: Math.sin(k * TAU * 3) * 0.3 * w, pitch: Math.cos(k * TAU * 3) * 0.2 * w, y: w * 0.05, x: Math.sin(k * TAU * 1.5) * 0.12 * w }; },
+    toasty: k => ({ y: -part(k, 0, 0.12) * 0.1 + part(k, 0.26, 0.3) * 0.1 + hill(k, 0.28, 0.74) * 0.58 + hill(k, 0.76, 0.9) * 0.1, tall: 1 - (part(k, 0, 0.12) - part(k, 0.26, 0.31)) * 0.42 + hill(k, 0.29, 0.5) * 0.22 - hill(k, 0.72, 0.84) * 0.24, turn: part(k, 0.3, 0.72) * TAU, roll: Math.sin(k * 90) * 0.03 * hill(k, 0.08, 0.28) }),
+    minty: k => { const q = part(k, 0.05, 0.6); return { turn: q * TAU * 3, tall: 1 + hill(k, 0.05, 0.7) * 0.32, wide: 1 - hill(k, 0.05, 0.7) * 0.16, y: hill(k, 0.1, 0.62) * 0.16, pitch: hill(k, 0.68, 1) * 0.5 }; }
+  };
+  /* how a chef stands so many seconds after being picked; null once the move is over */
+  function move(id, sec) { if (!(sec >= 0 && sec < MOVE_TIME)) return null; const m = MOVES[id](sec / MOVE_TIME), tall = m.tall || 1; return { x: 0, y: 0, turn: 0, roll: 0, pitch: 0, ...m, tall, wide: m.wide || 1 / Math.sqrt(tall) }; }
+  /* the bodies of the bakery's own chefs, for the flat look */
+  const tub = (c, top, bottom, h, col) => path(c, p => { p.moveTo(-top + 0.08, -h); p.lineTo(top - 0.08, -h); p.quadraticCurveTo(top, -h, top, -h + 0.1); p.lineTo(bottom, -0.07); p.quadraticCurveTo(bottom - 0.01, 0.01, bottom - 0.1, 0.01); p.lineTo(-bottom + 0.1, 0.01); p.quadraticCurveTo(-bottom + 0.01, 0.01, -bottom, -0.07); p.lineTo(-top, -h + 0.1); p.quadraticCurveTo(-top, -h, -top + 0.08, -h); }, col, true);
+  const drip = (c, w, y, h, col) => path(c, p => { p.moveTo(-w, y); p.quadraticCurveTo(-w - 0.01, y - h, -w + 0.12, y - h); p.lineTo(w - 0.12, y - h); p.quadraticCurveTo(w + 0.01, y - h, w, y); for (let i = 0; i < 4; i++) { const x = w - (i + 0.5) * w / 2; p.quadraticCurveTo(x, y + (i % 2 ? -0.03 : 0.06), x - w / 4, y); } }, col, 0.04);
+  const bits = (c, list) => list.forEach(([x, y, a], i) => { c.save(); c.translate(x, y); c.rotate(a); box(c, -0.03, -0.011, 0.06, 0.022, 0.011, ['#ffffff', '#ffd35c', '#ff8fae', '#7fe3d0'][i % 4]); c.restore(); });
+  const BUILD = {
+    bao: (c, col, dark) => { path(c, p => { p.moveTo(0, -0.6); p.bezierCurveTo(0.2, -0.58, 0.38, -0.32, 0.37, -0.14); p.bezierCurveTo(0.36, 0.03, -0.36, 0.03, -0.37, -0.14); p.bezierCurveTo(-0.38, -0.32, -0.2, -0.58, 0, -0.6); }, col, true); for (const s of [-1.6, -0.8, 0, 0.8, 1.6]) stroke(c, dark, 0.022, p => { p.moveTo(s * 0.05, -0.56); p.quadraticCurveTo(s * 0.13, -0.5, s * 0.14, -0.42); }); },
+    cinna: (c, col, dark) => { for (const s of [-1, 1]) { blob(c, s * 0.33, -0.36, 0.13, 0.13, col, true); stroke(c, dark, 0.032, p => { for (let i = 0; i < 26; i++) { const a = i / 25 * TAU * 1.8, q = 0.01 + i / 25 * 0.09; p[i ? 'lineTo' : 'moveTo'](s * 0.33 + Math.cos(a) * q * s, -0.36 + Math.sin(a) * q); } }); } tub(c, 0.3, 0.32, 0.6, col); drip(c, 0.31, -0.47, 0.16, '#fff8ec'); },
+    ginger: (c, col) => { tub(c, 0.3, 0.31, 0.6, col); stroke(c, '#fff8f0', 0.03, p => { for (let i = 0; i <= 10; i++) p[i ? 'lineTo' : 'moveTo'](-0.25 + i * 0.05, -0.45 - (i % 2) * 0.05); }); },
+    dottie: (c, col) => { blob(c, 0, -0.26, 0.34, 0.28, col, true); drip(c, 0.3, -0.41, 0.14, '#b98cf5'); box(c, -0.24, -0.68, 0.48, 0.17, 0.085, '#b98cf5', 0.045); bits(c, [[-0.17, -0.6, 0.6], [-0.06, -0.63, -0.5], [0.07, -0.59, 0.9], [0.17, -0.62, -0.8], [-0.2, -0.45, 1], [-0.07, -0.47, -0.4], [0.09, -0.46, 0.5], [0.21, -0.45, -1]]); },
+    toasty: (c, col, dark) => { const slice = (w, h, q, y, f, line) => path(c, p => { p.moveTo(-w, y); p.lineTo(-w, y - h); p.bezierCurveTo(-w - q, y - h - q * 2, 0, y - h - q * 2.4, 0, y - h - q * 1.2); p.bezierCurveTo(0, y - h - q * 2.4, w + q, y - h - q * 2, w, y - h); p.lineTo(w, y); p.closePath(); }, f, line); slice(0.31, 0.46, 0.08, 0.01, dark, true); slice(0.25, 0.4, 0.06, -0.04, col, 0); },
+    minty: (c, col) => { tub(c, 0.32, 0.25, 0.44, col); for (const x of [-0.24, -0.16, 0.16, 0.24]) stroke(c, '#ffd3c8', 0.03, p => { p.moveTo(x * 1.12, -0.34); p.lineTo(x * 0.92, -0.05); }); for (const [y, w, h] of [[-0.43, 0.34, 0.1], [-0.53, 0.26, 0.09], [-0.62, 0.18, 0.08]]) blob(c, 0, y, w, h, '#a9f0d2', 0.045); blob(c, 0.24, -0.56, 0.06, 0.06, '#e8304f', 0.035); }
+  };
   /* o: {fx,fy facing, walk phase, moving, carry, work, t, scarf, blink, cheer} */
   function chef(c, id, o) {
+    if (o.move) { const m = o.move, { move: _, ...rest } = o, c0 = Math.cos(m.turn); c.save(); c.translate(m.x, -m.y - 0.33 * m.tall); c.rotate(m.roll + m.pitch); c.scale(m.wide * (Math.abs(c0) < 0.12 ? 0.12 : c0), m.tall); c.translate(0, 0.33); chef(c, id, { ...rest, cheer: true, fx: 0 }); c.restore(); return; }
     const def = CHEFS.find(d => d.id === id);
     const t = o.t || 0, bob = o.moving ? Math.abs(Math.sin(o.walk)) : 0;
     const squash = o.moving ? 1 + Math.sin(o.walk * 2) * 0.05 : 1 + Math.sin(t * 2.6) * 0.025;
@@ -293,7 +244,8 @@
         c.restore();
       }
       blob(c, 0, -0.28, 0.33, 0.3, def.color, true);
-    } else {
+    } else if (BUILD[id]) BUILD[id](c, def.color, def.dark);
+    else {
       c.beginPath();
       const puffs = [[-0.21, -0.17, 0.17], [0.21, -0.17, 0.17], [-0.15, -0.39, 0.18], [0.15, -0.41, 0.19], [0, -0.52, 0.17], [0, -0.16, 0.2]];
       for (const [x, y, r] of puffs) { c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU); }
@@ -301,7 +253,7 @@
       blob(c, -0.12, -0.52, 0.08, 0.05, '#ffffff');
     }
     /* chef's hat */
-    c.save(); c.translate(side * 0.02, { flan: -0.61, pip: -0.63, mochi: -0.55, nimbus: -0.64 }[id]); c.rotate(side * 0.05 - (o.carry ? 0.35 : 0)); if (id === 'mochi') c.scale(0.8, 0.8);
+    c.save(); c.translate(side * 0.02, { flan: -0.61, pip: -0.63, mochi: -0.55, nimbus: -0.64, bao: -0.57, cinna: -0.6, ginger: -0.6, dottie: -0.68, toasty: -0.6, minty: -0.68 }[id]); c.rotate(side * 0.05 - (o.carry ? 0.35 : 0)); if (id === 'mochi') c.scale(0.8, 0.8);
     path(c, p => { p.moveTo(-0.13, 0.02); p.lineTo(-0.13, -0.09); p.bezierCurveTo(-0.29, -0.12, -0.25, -0.33, -0.1, -0.28); p.bezierCurveTo(-0.06, -0.38, 0.06, -0.38, 0.1, -0.28); p.bezierCurveTo(0.25, -0.33, 0.29, -0.12, 0.13, -0.09); p.lineTo(0.13, 0.02); p.closePath(); }, '#fffdf8', true);
     stroke(c, o.scarf || '#ff8fae', 0.05, p => { p.moveTo(-0.125, -0.02); p.lineTo(0.125, -0.02); });
     for (const x of [-0.05, 0.05]) stroke(c, '#d9d3e6', 0.018, p => { p.moveTo(x, -0.1); p.lineTo(x * 1.3, -0.19); });
@@ -335,11 +287,12 @@
     blob(c, hx + side * reach, hy + chopY + (o.work ? 0 : step * 0.5), 0.065, 0.06, def.color, 0.04);
     if (o.work === 'chop') {
       c.save(); c.translate(hx + side * reach, hy + chopY - 0.05); c.rotate(side * 0.6);
-      box(c, -0.03, -0.24, 0.1, 0.2, 0.03, '#eef2ff', 0.035); c.restore();
+      path(c, p => { p.moveTo(-0.05, -0.05); p.lineTo(-0.05, -0.36); p.quadraticCurveTo(0.13, -0.3, 0.13, -0.05); p.closePath(); }, '#eef2ff', 0.035); box(c, -0.035, -0.06, 0.07, 0.14, 0.03, '#8a5a9c', 0.03); c.restore();
     }
+    if (o.work === 'roll') { c.save(); c.translate(side * reach, hy + chopY + 0.04); box(c, -0.28, -0.025, 0.56, 0.05, 0.025, '#e8546e', 0.03); box(c, -0.17, -0.06, 0.34, 0.12, 0.05, '#d9a062', 0.035); c.restore(); }
     c.restore();
   }
 
   root.MSC = root.MSC || {};
-  root.MSC.Art = { INK, TAU, blob, box, path, stroke, paint, star, heart, face, item, ingredient, dish, plate, chef, CHEFS, raw, chopped, cooked };
+  root.MSC.Art = { INK, TAU, blob, box, path, stroke, paint, star, heart, face, item, ingredient, dish, plate, chef, CHEFS, move, MOVE_TIME, raw, chopped };
 })(typeof window !== 'undefined' ? window : globalThis);

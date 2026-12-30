@@ -2,7 +2,7 @@
    (same ground, plants, weather and animals), a landmark for each kitchen, and the bus. No GL here. */
 (function (root) {
   'use strict';
-  const M = root.MSC.Models, Town = root.MSC.Town, V = root.MSC.Scenery, D = root.MSC.Drive, { paint, glow, enamel, food, metal, matte, box, face, toadstool, puff, raw, cooked, seeded } = M, { tree, fir, rock, floating, stone, noise, fbm, PLACES, FLAKES, rgb } = V, TAU = Math.PI * 2, { w: BW, h: BH } = D.BOARD;
+  const M = root.MSC.Models, Town = root.MSC.Town, V = root.MSC.Scenery, D = root.MSC.Drive, { paint, glow, enamel, food, metal, matte, box, face, toadstool, puff, raw, seeded } = M, { tree, fir, rock, floating, stone, noise, fbm, PLACES, FLAKES, rgb } = V, TAU = Math.PI * 2, { w: BW, h: BH } = D.BOARD;
   const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
   /* ---------- the ground: a grid of tiles, one unit each, and one painted picture for its colours ---------- */
@@ -45,7 +45,7 @@
     const spot = (x, z, r, dark, c) => { for (let j = Math.max(0, Math.floor((z - r + BH) * FINE)); j < Math.min(h, (z + r + BH) * FINE); j++) for (let i = Math.max(0, Math.floor((x - r + BW) * FINE)); i < Math.min(w, (x + r + BW) * FINE); i++) { const d = Math.hypot((i + 0.5) / FINE - BW - x, (j + 0.5) / FINE - BH - z) / r; if (d < 1) { const k = dark * smooth((1 - d) * 1.8), o = (j * w + i) * 4; for (let q = 0; q < 3; q++) data[o + q] += ((c ? c[q] : 0) - data[o + q]) * k; } } };
     const sand = hex('#d8c08a'); for (const p of D.POOLS) spot(p.x, p.z, p.r + 1.3, 0.8, p.land === 'mushrooms' ? hex('#3a5f90') : sand);
     for (let i = 0; i < D.ROAD.length; i += 2) spot(D.ROAD[i].x, D.ROAD[i].z, D.WIDE + 0.9, D.BRIDGE[i] ? 0.3 : 0.16);
-    for (const p of D.PROPS) spot(p.x, p.z, p.r + 0.9, 0.42); for (const p of D.STOPS) spot(p.mark.x, p.mark.z, 3.4, 0.34);
+    for (const p of D.PROPS) spot(p.x, p.z, p.r + 0.9, 0.42); for (const p of D.MARKS) spot(p.x, p.z, 3.4, 0.34);
     return { data, shore: far, w, h, at: [-BW, -BH, 1 / (BW * 2), 1 / (BH * 2)] };
   }
   /* a strip of road between two of its points */
@@ -56,7 +56,7 @@
   };
   const sea = () => { const pos = [], nor = [], idx = [], nx = 18, nz = 15; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { pos.push((i / nx * 2 - 1) * BW, D.SEA, (j / nz * 2 - 1) * BH); nor.push(0, 1, 0); if (i < nx && j < nz) { const q = j * (nx + 1) + i, w = nx + 1; idx.push(q, q + w, q + 1, q + 1, q + w, q + w + 1); } } return M.finish(pos, idx, nor); };
 
-  const off = (x, z, r) => D.nearest(x, z).d > D.WIDE + r && D.STOPS.every(s => Math.hypot(s.x - x, s.z - z) > D.PAD + r) && [...D.POOLS, ...D.STOPS.map(s => s.mark)].every(p => Math.hypot(p.x - x, p.z - z) > p.r + r);
+  const off = (x, z, r) => D.nearest(x, z).d > D.WIDE + r && D.STOPS.every(s => Math.hypot(s.x - x, s.z - z) > D.PAD + r) && [...D.POOLS, ...D.MARKS].every(p => Math.hypot(p.x - x, p.z - z) > p.r + r);
   function plants(b, add) {
     const mats = {}, tall = { forest: 0.5, farm: 0.42, pond: 0.46, clouds: 0.3, mushrooms: 0.42, snow: 0.3 }, share = { forest: 0.62, farm: 0.3, pond: 0.6, clouds: 0.25, mushrooms: 0.55, snow: 0.16 };
     for (const l in tall) mats[l] = PLACES[l].grass[1].map(c => [0, 1, 2].map(s => paint(c, { rough: 0.75, soft: 0.9, kind: 'grass', seed: s * 0.3 })));
@@ -125,7 +125,7 @@
       [1.9, 1.2, 0.55, 1.1, true, 'ball', b => b.add('ball', enamel(TOYS[4]), 1.9, 0.55, 1.2, 0.55).add('star', shine, 1.9, 0.7, 1.72, 0.22, 0.22, 0.1)], [-1.4, 1.3, 0.8, 0.4, true, 'crayon', b => b.push(-2, 0.2, 1.3, 0, 0.6, Math.PI / 2 * -1).add('post', enamel(TOYS[0]), 0, 0, 0, 0.17, 1.2, 0.17).add('cone', matte('#f0d0a8'), 0, 1.2, 0, 0.17, 0.35, 0.17).pop()]] },
     clouds: { parts: [[0, 0, 2.3, 3.2, true, 'puff', b => {
       const c = paint('#e4d8f8', { rough: 1, soft: 1, kind: 'cloud' }); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; puff(b, Math.sin(a) * 1.6, 0.35 + (i % 2) * 0.25, Math.cos(a) * 1.3, 0.95, c, i); } puff(b, 0, 0.9, 0, 1.3, c, 9);
-      b.push(0, 1.7, 0, 0, 0, 0, 6).call(cooked.batter).pop(); b.add('berry', food('#ff3f6a'), 0, 2.5, 0, 0.42, 0.4, 0.42).add('post', paint('#ffb7cf', { rough: 0.7, layer: 'brick' }), 0.85, 1.6, -0.9, 0.22, 1.6, 0.22);
+      b.push(0, 1.7, 0, 0, 0, 0, 6).call(M.pancakes).pop(); b.add('berry', food('#ff3f6a'), 0, 2.5, 0, 0.42, 0.4, 0.42).add('post', paint('#ffb7cf', { rough: 0.7, layer: 'brick' }), 0.85, 1.6, -0.9, 0.22, 1.6, 0.22);
     }]] },
     hollow: { parts: [[0, -0.4, 1.6, 3, false, '', b => toadstool(b, 0, 0, -0.4, 2.1, '#a873d6', true)], stool(-1.6, 0.6, 1.1, '#5cc4d8'), stool(1.6, 0.5, 1.3, '#ff7a9c'), stool(0.8, 1.6, 0.6, '#ffb35c'),
       ...Array.from({ length: 9 }, (_, i) => { const a = i * 2.3, x = Math.sin(a) * 2, z = Math.cos(a) * 1.7 + 0.3; return [x, z, 0.2, 0.7, true, '', b => b.add('flake', paint(['#7cf0dc', '#b58cff', '#ff9dd0'][i % 3], { rough: 0.12, coat: 1, soft: 1, glow: 0.8 }), x, 0.25, z, 0.16, 0.5 + seeded(i) * 0.3, 0.16, 0.2, a, 0.2)]; })] },
@@ -169,17 +169,17 @@ M.define('route:sea', sea()); b.add('route:sea', paint('#2f86c4', { rough: 0.08,
     const plank = [paint('#b98a5e', { rough: 0.85, layer: 'wood', scale: 0.9 }), paint('#a67a52', { rough: 0.85, layer: 'wood', scale: 0.9 })], post = paint('#7d5a44', { rough: 0.95, layer: 'bark' });
     const planks = b => D.ROAD.forEach((p, i) => { if (!D.BRIDGE[i]) return; const run = D.RUNS[p.run]; b.push(p.x, 0, p.z, 0, Math.atan2(p.dx, p.dz)); b.add(box(3.9, 0.14, 0.56, 0.04), plank[i % 2], 0, 0.02, 0); if ((i - run.from) % 4 === 0) for (const s of [-1, 1]) b.add('post', post, s * 1.95, -1.3, 0, 0.13, 1.75, 0.13); b.pop(); }); planks(b);
     for (let i = 0; i < D.ROAD.length; i += 4) { const p = D.ROAD[i]; if (D.STOPS.some(s => Math.hypot(s.x - p.x, s.z - p.z) < D.PAD + 0.6)) continue; const l = D.landAt(p.x, p.z), c = { forest: '#a8d97a', farm: '#ffc070', pond: '#8fd8e0', toys: '#ffb0d0', clouds: '#ffffff', mushrooms: '#7cf0dc', snow: '#dcebff', rooftops: '#ffe08a' }[l]; b.add('coin', paint(c, { rough: 0.7, glow: 0.18 }), p.x, 0.02, p.z, 0.46, 0.05, 0.46); }
-    D.STOPS.forEach(s => { b.add('round:disc', tar, s.x, 0, s.z, D.PAD + 0.1, 0.055, D.PAD + 0.1); if (MARK[s.id].base) { b.push(s.mark.x, 0, s.mark.z, 0, s.mark.yaw); MARK[s.id].base(b); b.pop(); } });
+    D.STOPS.forEach(s => { b.add('round:disc', tar, s.x, 0, s.z, D.PAD + 0.1, 0.055, D.PAD + 0.1); }); D.MARKS.forEach(m => { if (MARK[m.id].base) { b.push(m.x, 0, m.z, 0, m.yaw); MARK[m.id].base(b); b.pop(); } });
     /* ponds */
     for (const p of D.POOLS) { b.add('round:disc', stone(p.land === 'mushrooms' ? '#7a78a8' : '#b8a99c'), p.x, 0, p.z, p.r, 0.1, p.r).add('round:disc', paint({ mushrooms: '#3f8fd0' }[p.land] || '#2f9aa8', { rough: 0.08, coat: 1, kind: 'water', glow: p.land === 'mushrooms' ? 0.35 : 0 }), p.x, 0.07, p.z, p.r - 0.3, 0.06, p.r - 0.3); if (p.land !== 'mushrooms') for (let i = 0; i < p.r * 3; i++) { const a = i * 2.4, r = p.r * (0.45 + seeded(i) * 0.4), q = 0.26 + seeded(i + 4) * 0.2; b.add('disc', paint(i % 2 ? '#4fae72' : '#6cc487', { rough: 0.5, coat: 0.6, soft: 0.3 }), p.x + Math.sin(a) * r, 0.12, p.z + Math.cos(a) * r, q, 0.035, q); if (i % 4 === 0) for (let k = 0; k < 6; k++) b.add('leaf', paint('#ff9dbb', { rough: 0.5, coat: 0.4, soft: 0.7 }), p.x + Math.sin(a) * r, 0.16, p.z + Math.cos(a) * r, 0.26, 0.3, 0.5, 0.85, k / 6 * TAU); } }
     /* what may turn see-through is remembered: where it stands, how to draw it again, and which parts of `b` it is */
     const things = [], add = (o, f) => { const was = new Map([...b.batches].map(([k, q]) => [k, q.n])), o2 = { ...o, k: 1, draw: f }; b.push(o.x, o.y, o.z, 0, o.yaw || 0); f(b); b.pop(); o2.bits = [...b.batches].flatMap(([k, q]) => q.n > (was.get(k) || 0) ? [[k, was.get(k) || 0, q.n]] : []); things.push(o2); o2.wet = o.h ? wets(o, f) : []; };
     /* each water, and a copy of what shows in it: things with water in front of them, as far down the picture as they are tall */
-    const sheets = [{ y: D.SEA, b: new M.Parts() }, ...D.POOLS.map(p => ({ y: 0.13, x: p.x, z: p.z, r: p.r - 0.2, b: new M.Parts(), wild: p.r > 2 && p.land === 'pond' })), ...D.STOPS.filter(s => s.id === 'pond').map(s => ({ y: 0.05, x: s.mark.x, z: s.mark.z, r: 2.5, b: new M.Parts() }))];
+    const sheets = [{ y: D.SEA, b: new M.Parts() }, ...D.POOLS.map(p => ({ y: 0.13, x: p.x, z: p.z, r: p.r - 0.2, b: new M.Parts(), wild: p.r > 2 && p.land === 'pond' })), ...D.MARKS.filter(m => m.id === 'pond').map(m => ({ y: 0.05, x: m.x, z: m.z, r: 2.5, b: new M.Parts() }))];
     planks(sheets[0].b);
     const shows = (s, o) => { for (let k = 0; k <= (o.h + 0.6) * D.HIDE + 0.4; k += 0.5) if (s.r ? Math.hypot(o.x - s.x, o.z + k - s.z) < s.r + o.w : [-o.w, 0, o.w].some(q => D.coast(o.x + q, o.z + k) < 0.4)) return true; return false; };
     const wets = (o, f) => sheets.flatMap((s, i) => { if (!shows(s, o)) return []; const was = new Map([...s.b.batches].map(([k, q]) => [k, q.n])); s.b.push(o.x, o.y, o.z, 0, o.yaw || 0); f(s.b); s.b.pop(); return [[i, [...s.b.batches].flatMap(([k, q]) => q.n > (was.get(k) || 0) ? [[k, was.get(k) || 0, q.n]] : [])]]; }); /* which sheets, and which parts of them */
-    D.STOPS.forEach(({ id, mark: m }) => { const c = Math.cos(m.yaw), n = Math.sin(m.yaw); for (const [u, v, w, h, soft, kind, f] of MARK[id].parts) add({ x: m.x + u * c + v * n, y: 0, z: m.z - u * n + v * c, yaw: m.yaw, w, h, soft, kind, land: D.landAt(m.x, m.z) }, b => { b.push(-u, 0, -v); f(b); b.pop(); }); });
+    D.MARKS.forEach(m => { const c = Math.cos(m.yaw), n = Math.sin(m.yaw); for (const [u, v, w, h, soft, kind, f] of MARK[m.id].parts) add({ x: m.x + u * c + v * n, y: 0, z: m.z - u * n + v * c, yaw: m.yaw, w, h, soft, kind, land: D.landAt(m.x, m.z) }, b => { b.push(-u, 0, -v); f(b); b.pop(); }); });
     for (const p of D.PROPS) add({ x: p.x, y: D.ground(p.x, p.z), z: p.z, w: Math.max(p.r, (ROUND[p.kind] || 0) * p.s), h: p.h, soft: p.soft, prop: p }, b => THING[p.kind](b, p));
     /* the strip along the shore, trees and such, never in front of a road or a stop */
     const EDGE = { forest: ['tree', 'fir', 'fir'], farm: ['tree', 'tree', 'pumpkin'], pond: ['tree', 'reeds', 'reeds'], toys: ['block', 'ball', 'rings'], clouds: ['puff', 'tree', 'puff'], mushrooms: ['toadstool', 'crystal', 'toadstool'], snow: ['fir', 'fir', 'rock'], rooftops: ['parasol', 'planter', 'planter'] }, HIGH = { tree: 2.9, fir: 2.7, house: 2.5, toadstool: 1.7, reeds: 1.6 }, there = [];
@@ -199,7 +199,7 @@ M.define('route:sea', sea()); b.add('route:sea', paint('#2f86c4', { rough: 0.08,
     for (const s of ROCKS) add({ x: s.x, y: D.SEA - 0.12, z: s.z, w: s.r, h: s.r, soft: true, kind: 'rock', land: 'sea' }, b => rock(b, 0, 0, 0, s.r, '#8d92a8', s.i));
     D.LAMPS.forEach(l => add({ x: l.x, y: 0, z: l.z, w: 0.2, h: 2.2, soft: true }, b => b.add('post', metal('#6d5a94'), 0, 0, 0, 0.06, 1.95, 0.06).add('disc', metal('#6d5a94'), 0, 1.93, 0, 0.2, 0.05, 0.2).add('round:ball', glow('#ffc062', 4), 0, 2.12, 0, 0.17, 0.19, 0.17)));
     /* fairy lights from house to house */
-    { const m = D.STOPS.find(s => s.id === 'comet').mark, H = [...D.PROPS.filter(p => p.kind === 'house').map(p => [p.x, 2 * p.s + 0.1, p.z]), [m.x - 0.5, 2.7, m.z - 0.3]], done = new Set(); H.forEach((p, i) => { const near = H.map((q, j) => [Math.hypot(q[0] - p[0], q[2] - p[2]), j]).filter(q => q[1] !== i && q[0] < 13).sort((u, v) => u[0] - v[0]).slice(0, 2); for (const [l, j] of near) { const k = Math.min(i, j) + ':' + Math.max(i, j); if (!done.has(k)) { done.add(k); Town.lights(b, p, H[j], 0.25 + l * 0.02); } } }); }
+    { const m = D.MARKS.find(m => m.id === 'comet'), H = [...D.PROPS.filter(p => p.kind === 'house').map(p => [p.x, 2 * p.s + 0.1, p.z]), [m.x - 0.5, 2.7, m.z - 0.3]], done = new Set(); H.forEach((p, i) => { const near = H.map((q, j) => [Math.hypot(q[0] - p[0], q[2] - p[2]), j]).filter(q => q[1] !== i && q[0] < 13).sort((u, v) => u[0] - v[0]).slice(0, 2); for (const [l, j] of near) { const k = Math.min(i, j) + ':' + Math.max(i, j); if (!done.has(k)) { done.add(k); Town.lights(b, p, H[j], 0.25 + l * 0.02); } } }); }
     plants(b, add);
     return { things, sheets };
   }
@@ -266,12 +266,12 @@ M.define('route:sea', sea()); b.add('route:sea', paint('#2f86c4', { rough: 0.08,
   /* what moves on the map besides the bus. `state(i)`: 0 locked, 1 open and new, 2 done */
   function signs(b, t, state, near) {
     D.STOPS.forEach((s, i) => {
-      const k = state(i), ul = Math.hypot(s.mark.x - s.x, s.mark.z - s.z), ux = (s.mark.x - s.x) / ul, uz = (s.mark.z - s.z) / ul, yaw = Math.atan2(-ux, -uz), c = ['#9a92b4', '#ffcf5c', '#6fe0b0'][k], beat = k && near === i ? 1 + Math.sin(t * 6) * 0.03 : 1;
+      const k = state(i), { ux, uz } = s, yaw = Math.atan2(-ux, -uz), c = ['#9a92b4', '#ffcf5c', '#6fe0b0'][k], beat = k && near === i ? 1 + Math.sin(t * 6) * 0.03 : 1;
       b.object('pad' + i); b.add('round:ring', glow(c, k ? (near === i ? 2.6 : 1.7) : 0.5), s.x, 0.05, s.z, D.PAD * beat, 0.45, D.PAD * beat);
       if (!k) { b.push(s.x + ux * 1.9, 0, s.z + uz * 1.9, 0, yaw); for (const x of [-1.2, 1.2]) b.add('post', enamel('#fff0d8'), x, 0, 0, 0.08, 0.8, 0.08); for (let q = 0; q < 6; q++) b.add(box(0.4, 0.18, 0.08, 0.02), enamel(q % 2 ? '#ff7a6e' : '#fff0d8'), -1 + q * 0.4, 0.62, 0); b.pop(); }
       if (k === 1) { b.object('new' + i); b.push(s.x, 2.5 + Math.sin(t * 2.4) * 0.16, s.z, 0, t * 1.4, 0, 0.42).add('star', glow('#ffd35c', 2.6)).pop(); }
-      if (s.id === 'comet') { b.object('comet'); b.push(s.mark.x, 4.6 + Math.sin(t * 1.3) * 0.2, s.mark.z, 0, 0, 0.35).add('star', glow('#ffe08f', 3), 0, 0, 0, 0.62); for (let q = 1; q < 6; q++) b.add('ball', glow(q % 2 ? '#ffb0d8' : '#9fd0ff', 2), -q * 0.34, q * 0.02, 0, 0.2 - q * 0.028); b.pop(); }
     });
+    { const m = D.MARKS.find(m => m.id === 'comet'); b.object('comet'); b.push(m.x, 4.6 + Math.sin(t * 1.3) * 0.2, m.z, 0, 0, 0.35).add('star', glow('#ffe08f', 3), 0, 0, 0, 0.62); for (let q = 1; q < 6; q++) b.add('ball', glow(q % 2 ? '#ffb0d8' : '#9fd0ff', 2), -q * 0.34, q * 0.02, 0, 0.2 - q * 0.028); b.pop(); }
   }
   /* the bus waits near the kitchen while its crew cooks: on open, level ground if there is any, else on a cloud */
   function park(b, place) {

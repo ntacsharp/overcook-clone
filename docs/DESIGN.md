@@ -5,7 +5,7 @@ mechanics of the co-op cooking genre (orders, chop, cook, plate, wash, dash,
 throw, fire). Name, characters, world, levels, art and music are its own.
 
 ## Premise
-When the town falls asleep, four little snack spirits sneak into odd kitchens
+When the town falls asleep, ten little snack spirits sneak into odd kitchens
 and cook for the creatures of the night. Twilight palette: plum, butter yellow,
 coral, mint. Thick soft outlines, blushing faces, squash and stretch.
 
@@ -29,17 +29,22 @@ build step), Godot/Unity (needs an engine install). Canvas 2D won because it
 runs by double-click and gives full control over cute faces.
 
 ## Rules
-- Buttons: Grab, Use (chop / wash / spray / hold-and-release to throw), Dash,
+- Buttons: Grab, Use (chop / roll / wash / spray / hold-and-release to throw), Dash,
   Heart (emote; two hearts close together make a big one).
 - Chop and wash carry on until finished or the chef walks away.
-- Pots take a recipe's ingredients (3 for soup, 1 for rice); pans take 1.
-  Done -> warning -> burnt -> fire. Fire spreads to neighbouring counters and
-  is put out with the extinguisher. Burnt food goes in the bin.
+- Baking: a bowl on a mixer takes the things of one mix (`MIXES`), a mix may grow into a bigger one,
+  and it never burns. The dough is baked as it is or rolled on a board first (`BAKES`); an oven tray
+  takes one piece. Trays: done -> warning -> burnt -> fire. Fire spreads to neighbouring counters and
+  is put out with the extinguisher. Burnt food and wrong mixes go in the bin.
 - Plates only accept a part that still leads to a dish on this level's menu.
 - Plates are limited; served plates return dirty where the level has a sink.
 - Only loose ingredients can be thrown. Flying food is caught by empty hands,
-  or lands on counters, pans, pots and plates; over a void it is lost.
-- Falling into a void: chef returns after 3 s; plates, pots and extinguisher
+  or lands on counters, bowls, trays and plates; over a void it is lost.
+- A throw starts at 1.2 tiles and grows to 7 while Use is held (`THROW_NEAR`, `THROW_FAR`, `THROW_GROW`).
+- The serving belt takes a plate anywhere along it. It must be on an outer edge of the map: each
+  tile runs straight out, `BELT_OUT` tiles past the edge, and the dish rides out through the gate
+  (`game.leaving`, only for show). `game.reach` is the kitchen with its belt; both cameras fit that.
+- Falling into a void: chef returns after 3 s; plates, bowls, trays and extinguisher
   are never lost, they go back to a safe place.
 - Orders: up to 5, each with a timer. Score = base + tip for speed, times a
   combo (up to x4) for serving in order. Expired order: -10 and combo lost.
@@ -48,37 +53,47 @@ runs by double-click and gives full control over cute faces.
 - Solo mode: one person swaps between both chefs.
 
 ## Levels
-1. Treehouse Nook - salads, no washing up
-2. Pumpkin Porch - soups, sink, fire
-3. Lily Pond - two banks, drifting lily pad, throwing; rice balls
-4. Toybox Attic - sealed halves joined by a conveyor; tacos
-5. Cloud Bakery - three islands, moving clouds; pancakes
-6. Mushroom Hollow - portals and a hand-over counter; stew and salad
-7. Frosted Rink - slippery floor around a hole; rice balls and tacos
+Eight stages (`STAGES`) of three levels. A stage is one place on the map with one land, light and
+floor; its levels share an outer size, because the land around is fitted to it. `level.stage` names
+the place, `level.id` is the stage and a number.
+1. Treehouse Nook - baguettes with tomato or cheese, no washing up
+2. Pumpkin Porch - pizza, then apple tart; rolling, sink
+3. Lily Pond - two banks, one lily pad, two pads, a narrow bridge; croissants, strawberry tart
+4. Toybox Attic - sealed halves joined by one belt, then two; tarts
+5. Cloud Bakery - three islands, moving clouds, faster ones at the end; cakes
+6. Mushroom Hollow - portals and a hand-over counter; cream puffs and eclairs
+7. Frosted Rink - slippery floor, one hole, two, a wide one; a mix of all the doughs
 8. Comet Rooftop - platforms plus two opposite belts; everything
+
+## Chefs
+`Art.CHEFS` lists them; `SKIN`, `BODY` and `HAT` in `src/models.js` hold their 3D look, `BUILD` in `src/art.js` the
+bodies for the flat look. `Art.move(id, seconds)` gives the pose of a chef's own move (`MOVES`, 1.9 s): shift, turn, roll,
+pitch and stretch, for both looks. It must begin and end at rest. `SPARKS` in `src/world.js` is what flies off. The move
+plays when a chef is picked, and in turn on the title screen; it is for show and never runs in a kitchen.
 
 ## Proof
 Node tests for each rule, reachability of every level, and a bot that cooks
 every dish on every level. Then a browser playthrough with screenshots.
 
 ## Changes after critique
-- Every sealed area with a stove has its own bin and extinguisher. Binning a
-  plate, pot or pan empties it and keeps the container.
+- Every sealed area with an oven has its own bin and extinguisher. Binning a
+  plate, bowl or tray empties it and keeps the container.
 - Fire never destroys anything; an extinguisher can be taken from a fire.
 - Facing open floor, Grab puts the held item on the floor. Floor items never
   block movement.
-- Returned plates use a reserved tile. A lost pot, pan or extinguisher goes to
+- Returned plates use a reserved tile. A lost bowl, tray or extinguisher goes to
   its home tile, else the nearest free counter, else it waits until one frees.
 - Holding loose food: Use always throws. Empty hands: Use always works.
 - P2 has two bindings at once: K L ; O and Numpad 1 2 3 0. All keys use
   `event.code`, can be rebound, and are released on window blur. A key tester
   shows which keys arrive together.
-- Finishing a level unlocks the next one, whatever the stars.
+- Finishing a level unlocks the next one of its stage, and the first one unlocks the next stage,
+  whatever the stars. Saves from when a stage was one level keep their stages open.
 - Cozy mode has no penalty for expired orders: no points or combo lost. Rounds start with 2 orders.
 - Tests include seeded random input followed by the bot serving every dish.
 
 ## 3D version
-The rules (`game.js`) do not change. Only drawing does.
+The rules (`game.js`) know nothing about drawing.
 
 - Own WebGL2 renderer, still zero dependencies and no build, so double-click
   keeps working. Three.js was considered: it would need a download and a
@@ -125,7 +140,9 @@ The rules (`game.js`) do not change. Only drawing does.
   circles, so sizes differ and lands press against each other; `coast()` joins the circles and adds
   bays (more than 0 is land), `region()` says whose land a point is.
 - Roads are open runs through points (`PATHS`), kept in one list (`ROAD`) with `RUNS` telling where
-  each begins and ends. Never step past the end of a run. Stops lie on the road. Where the shore is
+  each begins and ends. Never step past the end of a run. Every level has its own
+  stop on the road (`STOPS`, in the order of `LEVELS`; `n` is its land), three to a land, listed as `stops` in
+  `LANDS`; short side roads lead to some. Each land has one landmark (`MARKS`). Where the shore is
   close or gone (`BRIDGE`), planks and posts are drawn and `ground()` stays 0.
 - A land without room for its landmark or special things stops loading with an error that names it.
 - Eight lands (`Drive.SITES`). A land has the name
