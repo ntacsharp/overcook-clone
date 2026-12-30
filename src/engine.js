@@ -8,6 +8,8 @@
     low: { tri: 0, block: 5, pcf: 6, ao: 6, mb: 7, msaa: 0, grass: 0.3, shadow: 1024, scale: 1, pixels: 2.4e6 }
   };
 
+  const NOTHING = new Float32Array(12);
+
   /* ---------- 4x4 matrices, column major ---------- */
   function perspective(fov, aspect, near, far, sx = 0, sy = 0) { const f = 1 / Math.tan(fov / 2), m = new Float32Array(16); m[0] = f / aspect; m[5] = f; m[8] = -sx; m[9] = -sy; m[10] = (far + near) / (near - far); m[11] = -1; m[14] = 2 * far * near / (near - far); return m; }
   function ortho(r, near, far) { const m = new Float32Array(16); m[0] = m[5] = 1 / r; m[10] = -2 / (far - near); m[14] = -(far + near) / (far - near); m[15] = 1; return m; }
@@ -23,6 +25,9 @@
     const o = new Float32Array(16); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[c * 4 + r] = a[r][c + 4]; return o;
   }
 
+  /* mirrored in the level plane at height y */
+  const flip = y => Float32Array.of(1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * y, 0, 1);
+
   class Engine {
     constructor(canvas) {
       const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
@@ -31,13 +36,13 @@
       this.gl = gl; this.canvas = canvas; this.lost = false; this.scale = 1; this.meshes = new Map(); this.progs = {}; this.targets = null; this.w = this.h = 0;
       this.par = gl.getExtension('KHR_parallel_shader_compile'); this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
       canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
-      this.vao0 = gl.createVertexArray(); this.liveSets = [0, 1, 2].map(() => ({ buf: gl.createBuffer(), vaos: new Map() }));
+      this.vao0 = gl.createVertexArray(); this.liveSets = [0, 1, 2, 3].map(() => ({ buf: gl.createBuffer(), vaos: new Map() }));
       const cmp = this.cmp = gl.createSampler(), rawS = this.rawS = gl.createSampler(), wet = this.wet = gl.createSampler();
       if (this.aniso) gl.samplerParameterf(wet, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
       gl.samplerParameteri(wet, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.samplerParameteri(wet, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       for (const [s, f] of [[cmp, gl.LINEAR], [rawS, gl.NEAREST]]) { gl.samplerParameteri(s, gl.TEXTURE_MIN_FILTER, f); gl.samplerParameteri(s, gl.TEXTURE_MAG_FILTER, f); gl.samplerParameteri(s, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.samplerParameteri(s, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
       gl.samplerParameteri(cmp, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.samplerParameteri(cmp, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
-      this.common = { pack: this.program(S.QUAD, S.TEXPACK), sky: this.program(S.QUAD, S.SKY), shadow: this.program(S.SHADOW_V, S.SHADOW_F), pre: this.program(S.PRE_V, S.PRE_F), back: this.program(S.QUAD, S.BACK_F), aoBlur: this.program(S.QUAD, S.AO_BLUR), tile: this.program(S.QUAD, S.TILE), neigh: this.program(S.QUAD, S.NEIGH), dof: this.program(S.QUAD, S.DOF), down: this.program(S.QUAD, S.DOWN), up: this.program(S.QUAD, S.UP), join: this.program(S.QUAD, S.JOIN), ripple: this.program(S.MAIN_V, S.RIPPLE), roam: this.program(S.ROAM_V, S.ROAM), final: this.program(S.QUAD, S.FINAL), edge: this.program(S.QUAD, S.EDGE) };
+      this.common = { pack: this.program(S.QUAD, S.TEXPACK), sky: this.program(S.QUAD, S.SKY), shadow: this.program(S.SHADOW_V, S.SHADOW_F), pre: this.program(S.PRE_V, S.PRE_F), back: this.program(S.QUAD, S.BACK_F), aoBlur: this.program(S.QUAD, S.AO_BLUR), tile: this.program(S.QUAD, S.TILE), neigh: this.program(S.QUAD, S.NEIGH), dof: this.program(S.QUAD, S.DOF), down: this.program(S.QUAD, S.DOWN), up: this.program(S.QUAD, S.UP), join: this.program(S.QUAD, S.JOIN), ripple: this.program(S.MAIN_V, S.RIPPLE), roam: this.program(S.ROAM_V, S.ROAM), mirror: this.program(S.MIRROR_V, S.MIRROR), water: this.program(S.ROAM_V, S.WATER), final: this.program(S.QUAD, S.FINAL), edge: this.program(S.QUAD, S.EDGE) };
       for (let i = 0; i < 17; i++) this.common['tex' + i] = this.program(S.QUAD, S.TEXTURES(i));
     }
     /* ---------- programs: linked in the background, checked once ready ---------- */
@@ -97,7 +102,7 @@
       return { f, t, d, w, h };
     }
     drop(...list) { const gl = this.gl; for (const q of list) if (q) { gl.deleteFramebuffer(q.f); if (q.t) gl.deleteTexture(q.t); if (q.d) gl.deleteTexture(q.d); if (q.r) for (const r of q.r) gl.deleteRenderbuffer(r); } }
-    free() { if (this.targets) { const t = this.targets; this.drop(t.still, t.soon, t.pre, t.ao, t.ao2, t.hdr, t.hdr2, t.ms, t.tile, t.neigh, t.ldr, ...t.bloom); for (const q of [t.lit, t.flat && t.flat.f]) if (q) this.gl.deleteFramebuffer(q); this.targets = null; } if (this.shadowT) { this.drop(this.shadowT, this.shadowS, this.shadowL); this.shadowT = this.shadowS = this.shadowL = this.shadowKey = null; } }
+    free() { if (this.targets) { const t = this.targets; this.drop(t.still, t.soon, t.still && t.still.mirror, t.soon && t.soon.mirror, t.pre, t.ao, t.ao2, t.hdr, t.hdr2, t.ms, t.tile, t.neigh, t.ldr, t.mirror, ...t.bloom); for (const q of [t.lit, t.flat && t.flat.f]) if (q) this.gl.deleteFramebuffer(q); this.targets = null; } if (this.shadowT) { this.drop(this.shadowT, this.shadowS, this.shadowL); this.shadowT = this.shadowS = this.shadowL = this.shadowKey = null; } }
     makeTextures() {
       const gl = this.gl, N = 512, L = 17, mips = 10;
       const arr = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, mips, gl.RGBA8, N, N, L); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (this.aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t; };
@@ -113,7 +118,7 @@
       gl.deleteFramebuffer(f); this.texA = a; this.texB = b;
     }
     /* a picture painted by the processor, as a texture */
-    paper(data, w, h) { const gl = this.gl, t = this.texture(w, h, gl.RGBA8); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data); return t; }
+    paper(data, w, h) { const gl = this.gl, one = data.length === w * h, t = this.texture(w, h, one ? gl.R8 : gl.RGBA8); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, one ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, data); return t; }
     /* bake the sky for one mood; returns a texture to pass back in as `sky` */
     bakeSky(m) {
       const gl = this.gl, t = this.target(256, 128, gl.RGBA16F, { mips: 8, wrap: true });
@@ -165,7 +170,7 @@
        Weather moves on the graphics card, so it stays in one piece. What moves never shares a piece with what stands
        still, because still pieces are drawn only once */
     freezeWide(parts, size = 7) {
-      const gl = this.gl, list = [];
+      const gl = this.gl, list = []; list.where = new Map(); /* where each part ended up, for hide() */
       for (const [name, b] of parts.batches) if (b.n) {
         const m = this.geo(name + '~'), g = mesh(name + '~'), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < g.pos.length; i++) { const v = g.pos[i], k = i % 3; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
         const mid = lo.map((v, k) => (v + hi[k]) / 2), rad = Math.hypot(...lo.map((v, k) => hi[k] - v)) / 2, cells = new Map(), d = b.data, whole = name === 'flake';
@@ -174,13 +179,18 @@
           const kind = d[o + 34], moves = kind > 5, wet = kind === 1, key = (whole ? '' : Math.floor(at[0] / size) + ',' + Math.floor(at[2] / size)) + moves + wet; let q = cells.get(key); if (!q) cells.set(key, q = { moves, wet, ids: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
           q.ids.push(o); for (let k = 0; k < 3; k++) { q.lo[k] = Math.min(q.lo[k], at[k] - s); q.hi[k] = Math.max(q.hi[k], at[k] + s); }
         }
-        const out = new Float32Array(b.n * STRIDE), buf = gl.createBuffer(); let n = 0;
+        const out = new Float32Array(b.n * STRIDE), buf = gl.createBuffer(), to = new Int32Array(b.n); let n = 0; list.where.set(name, { buf, out, to });
         /* only the first part of a patch of grass or weather may be drawn, so any first part must be spread evenly */
         if (name === 'tuft' || whole) for (const q of cells.values()) q.ids = q.ids.map((o, i) => [i * 0.618034 % 1, o]).sort((a, c) => a[0] - c[0]).map(a => a[1]);
-        for (const q of cells.values()) { const at = n; for (const o of q.ids) out.set(d.subarray(o, o + STRIDE), STRIDE * n++); const v = this.vao(m); this.point(buf, at * STRIDE); list.push({ name, v, buf, c: m.c, n: q.ids.length, moves: q.moves, wet: q.wet, ball: whole ? null : [...q.lo.map((a, k) => (a + q.hi[k]) / 2), Math.hypot(...q.lo.map((a, k) => q.hi[k] - a)) / 2 + (name === 'tuft' ? 0.4 : 0)] }); }
+        for (const q of cells.values()) { const at = n; for (const o of q.ids) { to[o / STRIDE] = n; out.set(d.subarray(o, o + STRIDE), STRIDE * n++); } const v = this.vao(m); this.point(buf, at * STRIDE); list.push({ name, v, buf, c: m.c, n: q.ids.length, moves: q.moves, wet: q.wet, ball: whole ? null : [...q.lo.map((a, k) => (a + q.hi[k]) / 2), Math.hypot(...q.lo.map((a, k) => q.hi[k] - a)) / 2 + (name === 'tuft' ? 0.4 : 0)] }); }
         gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
       }
       gl.bindVertexArray(null); return list;
+    }
+    /* take parts out of a frozen list, or put them back. bits: [mesh, first, past the last] as they were added */
+    hide(list, bits, gone) {
+      const gl = this.gl; gl.bindVertexArray(null);
+      for (const [name, a, z] of bits) { const w = list.where.get(name); gl.bindBuffer(gl.ARRAY_BUFFER, w.buf); for (let i = a; i < z; i++) { const o = w.to[i] * STRIDE; gl.bufferSubData(gl.ARRAY_BUFFER, o * 4, gone ? NOTHING : w.out.subarray(o, o + 12)); } }
     }
     /* only the pieces a camera can see: its left, right, bottom and top sides, and the near one */
     seen(list, vp) {
@@ -205,7 +215,7 @@
        f: { w,h,dpr, near: frozen kitchen lists, far: frozen scenery lists (freezeWide), parts: what moves in the kitchen, wild: what moves outside it, scene: wind, weather and ground colours, cam:{eye,at,fov,sx,sy}, mood, sky, center, radius, lights, time, dt, blur, dof, cut, icon,
             hold: the camera is still, so what never moves is drawn once; fixed: how many of the lights never change; soon: the next still camera,
             roam: the camera travels over open land; landAt, reach: middle and half size of the land's shadow map;
-            ground: the land's painted picture and where it lies; skies: weather, each { list, ball, air } } */
+            ground: the land's painted picture and where it lies; ghosts: see-through things, how much of each shows in the first number of its last frame's matrix; sheets: the waters that mirror, see mirror(); skies: weather, each { list, ball, air } } */
     render(f) {
       const stop = f.stop || 9; /* for timing one stage at a time */
       const gl = this.gl, C = this.common, Q = this.progs[this.quality], q = LEVELS[this.quality]; this.resize(f.w, f.h, f.dpr);
@@ -239,8 +249,8 @@
       /* 4. light everything in HDR */
       into(T.ms || { f: T.lit }, T.w, T.h); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | (T.ms ? gl.DEPTH_BUFFER_BIT : 0));
       const PL = new Float32Array(32), PC = new Float32Array(32), ln = f.lights.slice(0, 8); ln.forEach((k, i) => { PL.set([k[0], k[1], k[2], k[3]], i * 4); PC.set([k[4], k[5], k[6], 0], i * 4); });
-      const span = 2 * R + 6;
-      this.use(Q.main, { uPlate: 0, uTone: 0, uTwo: 0, uLive: [this.shadowT.d, this.cmp], uVP: vp, uLight: lvp, uTexA: this.texA, uTexB: this.texB, uSky: f.sky, uAO: T.ao.t, uDepthL: [this.shadowT.d, this.rawS], uShadow: [this.shadowT.d, this.cmp], uShadowF: [(this.shadowF || this.shadowT).d, this.cmp], uLightF: flvp, uCap: S0.cap || [0, 0, 0, 0], uCliff: [...(S0.cliff || [0.2, 0.2, 0.2]), 1], uSecond: S0.second || [0.2, 0.2, 0.2], uRain: S0.rain || 0, uFar: 0, ...air, uL: l, uSunC: m.sunlight, uAmb: m.ambient, uFog: f.icon ? [0, 99, 0, 0] : m.fog, uPL: PL, uPC: PC, uN: ln.length, uShadowK: [0.55 / (2 * R), span * 0.16 / (2 * R), 0.02], uRes: res });
+      const span = 2 * R + 6, flat = !f.icon && S0.flat !== undefined && view1.some(p => p.some(e => e.wet)); if (flat) { this.mirror(f, { vp, flvp, l }, [{ y: S0.flat, list: [...near.flat(), ...view1.flat().filter(e => !e.wet), ...wild] }], this.glass()); into(T.ms || { f: T.lit }, T.w, T.h); }
+      this.use(Q.main, { uMirror: flat ? T.mirror.t : this.white, uFlat: flat ? S0.flat : -99, uPlate: 0, uTone: 0, uTwo: 0, uLive: [this.shadowT.d, this.cmp], uVP: vp, uLight: lvp, uTexA: this.texA, uTexB: this.texB, uSky: f.sky, uAO: T.ao.t, uDepthL: [this.shadowT.d, this.rawS], uShadow: [this.shadowT.d, this.cmp], uShadowF: [(this.shadowF || this.shadowT).d, this.cmp], uLightF: flvp, uCap: S0.cap || [0, 0, 0, 0], uCliff: [...(S0.cliff || [0.2, 0.2, 0.2]), 1], uSecond: S0.second || [0.2, 0.2, 0.2], uRain: S0.rain || 0, uFar: 0, ...air, uL: l, uSunC: m.sunlight, uAmb: m.ambient, uFog: f.icon ? [0, 99, 0, 0] : m.fog, uPL: PL, uPC: PC, uN: ln.length, uShadowK: [0.55 / (2 * R), span * 0.16 / (2 * R), 0.02], uRes: res });
       this.draw(near); gl.uniform1i(Q.main.u.uFar.at, 1); this.draw(view1); gl.uniform1i(Q.main.u.uFar.at, 2); this.draw([wild]);
       if (!f.icon) { this.use(C.back, { uInv: invert(vp), uSky: f.sky, uEye: eye, uDisc: m.sun, uMoon: m.disc, uTime: f.time, uTone: 0 }); gl.depthMask(false); this.quad(); gl.depthMask(true); }
       gl.disable(gl.DEPTH_TEST);
@@ -268,7 +278,7 @@
     }
     /* the shared settings of the main program for the two light paths, held() and roam() */
     dress(f, k, o) {
-      const m = f.mood, T = this.targets; return { uVP: k.vp, uLight: k.lvp, uTexA: this.texA, uTexB: this.texB, uSky: f.sky, uAO: this.white, uTwo: 1, uLive: [this.shadowL.d, this.cmp], uDepthL: [this.shadowS.d, this.rawS], uShadow: [this.shadowS.d, this.cmp], uShadowF: [(this.shadowF || this.shadowS).d, this.cmp], uLightF: k.flvp, uCap: k.S0.cap || [0, 0, 0, 0], uCliff: [...(k.S0.cliff || [0.2, 0.2, 0.2]), 1], uSecond: k.S0.second || [0.2, 0.2, 0.2], uRain: k.S0.rain || 0, uFar: 0, ...k.air, uL: k.l, uSunC: m.sunlight, uAmb: m.ambient, uFog: m.fog, uShadowK: [0.55 / (2 * k.R), k.span * 0.16 / (2 * k.R), 0.02], uRes: [T.w, T.h], uPlate: 0, uTone: 1, uGrade: this.film(f, 0), ...o };
+      const m = f.mood, T = this.targets; return { uVP: k.vp, uLight: k.lvp, uTexA: this.texA, uTexB: this.texB, uSky: f.sky, uAO: this.white, uMirror: this.white, uFlat: -99, uTwo: 1, uLive: [this.shadowL.d, this.cmp], uDepthL: [this.shadowS.d, this.rawS], uShadow: [this.shadowS.d, this.cmp], uShadowF: [(this.shadowF || this.shadowS).d, this.cmp], uLightF: k.flvp, uCap: k.S0.cap || [0, 0, 0, 0], uCliff: [...(k.S0.cliff || [0.2, 0.2, 0.2]), 1], uSecond: k.S0.second || [0.2, 0.2, 0.2], uRain: k.S0.rain || 0, uFar: 0, ...k.air, uL: k.l, uSunC: m.sunlight, uAmb: m.ambient, uFog: m.fog, uShadowK: [0.55 / (2 * k.R), k.span * 0.16 / (2 * k.R), 0.02], uRes: [T.w, T.h], uPlate: 0, uTone: 1, uGrade: this.film(f, 0), ...o };
     }
     film(f, glow) { return [f.mood.exposure, glow, f.mood.saturation, (f.vignette === undefined ? 0.3 : f.vignette) * 0.6]; }
     lamps(list) { const a = new Float32Array(32), b = new Float32Array(32), n = list.slice(0, 8); n.forEach((v, i) => { a.set([v[0], v[1], v[2], v[3]], i * 4); b.set([v[4], v[5], v[6], 0], i * 4); }); return { uPL: a, uPC: b, uN: n.length }; }
@@ -278,6 +288,25 @@
       const gl = this.gl, C = this.common, B = this.targets.bloom;
       B.forEach((t, i) => { this.pass(t, C.down, { uT: src.t, uPx: [1 / src.w, 1 / src.h], uFirst: i ? 0 : 1 }); src = t; });
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = B.length - 1; i > 0; i--) this.pass(B[i - 1], C.up, { uT: B[i].t, uPx: [1 / B[i].w, 1 / B[i].h] }); gl.disable(gl.BLEND);
+    }
+    /* the picture mirrors are drawn in, half as wide and high as the screen's */
+    glass() { const T = this.targets, gl = this.gl; return T.mirror || (T.mirror = this.target(T.w >> 1, T.h >> 1, gl.RGBA8, { depth: true })); }
+    /* The world upside down below flat water, as its surface shows it: only what stands close enough to be seen in it.
+       sheets: [{ y: height of the water, list: frozen, x, z, r: where a pond is (none: everywhere), live: more lists }] */
+    mirror(f, k, sheets, t) {
+      const gl = this.gl, m = f.mood, C = this.common; this.into(t); gl.clearColor(0, 0, 0, 0); gl.enable(gl.DEPTH_TEST); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); let n = 0;
+      this.use(C.mirror, { uSky: f.sky, uShadowF: [(this.shadowF || this.shadowS).d, this.cmp], uLightF: k.flvp, uL: k.l, uSunC: m.sunlight, uAmb: m.ambient });
+      for (const s of sheets) {
+        if (s.r) { const [x0, y0, x1, y1] = this.frame(s, k.vp, t); if (x1 <= x0 || y1 <= y0) continue; gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, y0, x1 - x0, y1 - y0); gl.clear(gl.DEPTH_BUFFER_BIT); }
+        const vp = mul4(k.vp, flip(s.y)); gl.uniformMatrix4fv(C.mirror.u.uVP.at, false, vp); gl.uniform1f(C.mirror.u.uFlat.at, s.y + 0.015); this.draw([this.seen(s.list, vp), ...(s.live || [])], true); n++;
+        gl.disable(gl.SCISSOR_TEST);
+      }
+      return n;
+    }
+    /* the box a round pond fills in a picture, in its pixels, with a little room for the waves */
+    frame(s, vp, t) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const a of [-1, 1]) for (const c of [-1, 1]) { const x = s.x + a * s.r, z = s.z + c * s.r, q = [0, 1, 3].map(r => vp[r] * x + vp[r + 4] * s.y + vp[r + 8] * z + vp[r + 12]); if (q[2] < 1) return [0, 0, 0, 0]; x0 = Math.min(x0, q[0] / q[2]); x1 = Math.max(x1, q[0] / q[2]); y0 = Math.min(y0, q[1] / q[2]); y1 = Math.max(y1, q[1] / q[2]); }
+      const at = (v, n, e) => Math.max(0, Math.min(n, Math.round((v * 0.5 + 0.5) * n + e))); return [at(x0, t.w, -8), at(y0, t.h, -8), at(x1, t.w, 8), at(y1, t.h, 8)];
     }
     /* the shadows of moving things alone */
     cast(k) { const gl = this.gl; gl.enable(gl.DEPTH_TEST); this.into(this.shadowL); gl.clear(gl.DEPTH_BUFFER_BIT); this.use(this.common.shadow, { uVP: k.lvp }); this.draw([k.live]); }
@@ -300,6 +329,7 @@
       this.use(Q.main, { ...this.dress(f, k, { uVP: vp, ...air, uPlate: 1, uTwo: 0, uTone: 0, uAO: T.ao.t }), ...this.lamps(f.lights.slice(0, fixed)) });
       this.draw(firm.slice(0, n)); gl.uniform1i(Q.main.u.uFar.at, 1); this.draw(firm.slice(n));
       this.use(C.back, { uInv: invert(vp), uSky: f.sky, uEye: cam.eye, uDisc: m.sun, uMoon: m.disc, uTime: 0, uTone: 0 }); gl.depthMask(false); this.quad(); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+      if (k.S0.flat !== undefined) { if (!S.mirror) S.mirror = this.target(T.w >> 1, T.h >> 1, gl.RGBA8, { depth: true }); this.mirror(f, { ...k, vp }, [{ y: k.S0.flat, list: firm.flat().filter(e => !e.wet) }], S.mirror); gl.disable(gl.DEPTH_TEST); }
       const copy = (a, b, what) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, a.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.f); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, what, gl.NEAREST); };
       copy(ms, T.hdr, gl.COLOR_BUFFER_BIT); copy(T.pre, S, gl.DEPTH_BUFFER_BIT); this.drop(ms);
       this.glow(T.hdr); this.pass(S, C.final, { uT: T.hdr.t, uBloom: T.bloom[0].t, uGrade: this.film(f, 0.09), uIcon: 0, uMask: 1 });
@@ -316,7 +346,8 @@
       this.pass(T.flat, C.join, { uT: S.t, uDepth: S.d, uLive: [this.shadowL.d, this.cmp], uInv: invert(k.vp), uLight: k.lvp, uSoft: 0.05 / (2 * k.R), ...this.lamps(f.lights.slice(fixed)) });
       gl.depthFunc(gl.LEQUAL);
       if (S.wet.some(p => p.length)) {
-        this.use(C.ripple, { uVP: k.vp, ...k.air, uTexB: [this.texB, this.wet], uSky: f.sky, uT: S.t, uL: k.l, uSunC: m.sunlight, uFog: m.fog, uRain: k.S0.rain || 0 });
+        const flat = k.S0.flat !== undefined; if (flat) { this.mirror(f, k, [{ y: k.S0.flat, list: k.wild }], this.glass()); this.into(T.flat); }
+        this.use(C.ripple, { uVP: k.vp, ...k.air, uTexB: [this.texB, this.wet], uSky: f.sky, uT: S.t, uL: k.l, uSunC: m.sunlight, uFog: m.fog, uRain: k.S0.rain || 0, uRes: [T.w, T.h], uFlat: flat ? k.S0.flat : -99, uMirror: flat ? S.mirror.t : this.white, uMirrorL: flat ? T.mirror.t : this.white });
         gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); this.draw(S.wet); gl.depthMask(true); gl.disable(gl.BLEND);
       }
       this.use(Q.main, { ...this.dress(f, k), ...this.lamps(f.lights) }); this.draw([k.live]); far(1); this.draw(S.moving); far(2); this.draw([k.wild]);
@@ -325,14 +356,25 @@
     /* A frame from a camera that travels: one pass straight in screen colours, nearest patches first so that what is
        hidden costs little. The land's shadows were drawn once; only what moves is drawn into the small map */
     roam(f, k) {
-      const gl = this.gl, C = this.common, T = this.targets, m = f.mood, away = q => q.ball ? Math.hypot(q.ball[0] - k.eye[0], q.ball[2] - k.eye[2]) - q.ball[3] : 0;
+      const gl = this.gl, C = this.common, T = this.targets, m = f.mood, under = n => n.startsWith('road:') ? 1e3 : n.startsWith('kerb:') ? 2e3 : n.startsWith('route:') ? 3e3 : 0,
+        /* near things first, so what they hide is never worked out; then what lies flat, from the top down: road, kerb, ground, and at the end the sea and the table */
+        away = q => !q.ball ? 0 : q.ball[3] > 25 ? 1e4 + q.ball[3] : under(q.name) + Math.hypot(q.ball[0] - k.eye[0], q.ball[2] - k.eye[2]) - q.ball[3];
       if (!this.shadowL) this.shadowL = this.target(1024, 1024, 0, { depth: true });
-      this.cast(k); this.into(T.flat); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); /* the far side of a thing is never seen: skipping it saves a quarter of the time */
-      this.use(C.roam, { ...this.dress(f, k, { uTexA: [this.texA, this.wet], uTexB: [this.texB, this.wet] }), ...this.lamps(f.lights), uGround: f.ground.t, uGroundAt: f.ground.at }); this.draw([k.live]); const land = k.land.map(p => this.seen(p, k.vp).sort((a, b) => away(a) - away(b))), blade = q => q.name === 'tuft';
-      this.draw(land.map(p => p.filter(q => !blade(q)))); this.draw([k.wild]); gl.disable(gl.CULL_FACE); this.draw(land.map(p => p.filter(blade))); gl.enable(gl.CULL_FACE); /* blades of grass are flat */
+      this.cast(k);
+      gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.mirror(f, k, (f.sheets || []).map(s => ({ ...s, live: [...(s.bus ? [k.live] : []), ...(s.wild ? [k.wild] : [])] })), this.glass()); gl.cullFace(gl.BACK); /* mirrored, front sides turn into back sides */
+      this.into(T.flat); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); /* the far side of a thing is never seen: skipping it saves a quarter of the time */
+      const look = { ...this.dress(f, k, { uTexA: [this.texA, this.wet], uTexB: [this.texB, this.wet] }), ...this.lamps(f.lights), uGround: f.ground.t, uGroundAt: f.ground.at, uBus: f.center, uGhost: 0 };
+      this.use(C.roam, look); this.draw([k.live]); const land = k.land.map(p => this.seen(p, k.vp).sort((a, b) => away(a) - away(b))), blade = q => q.name === 'tuft';
+      this.draw(land.map(p => p.filter(q => !blade(q) && !q.wet))); this.draw([k.wild]); gl.disable(gl.CULL_FACE); this.draw(land.map(p => p.filter(blade))); gl.enable(gl.CULL_FACE); /* blades of grass are flat */
       for (const s of f.skies || []) if (this.seen([s], k.vp).length) { this.use(C.roam, s.air); this.draw([s.list]); }
+      const wet = land.map(p => p.filter(q => q.wet)); if (wet.some(p => p.length)) { this.use(C.water, { ...look, uWake: f.wake || [0, 0, 0, 0], uTexB: [this.texB, this.wet], uMirror: T.mirror.t, uShore: f.ground.shore }); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); this.draw(wet); gl.disable(gl.BLEND); }
       gl.disable(gl.CULL_FACE);
       this.use(C.back, { uInv: invert(k.vp), uSky: f.sky, uEye: k.eye, uDisc: m.sun, uMoon: m.disc, uTime: f.time, uTone: 1, uGrade: this.film(f, 0) }); gl.depthMask(false); this.quad(); gl.depthMask(true);
+      /* what the bus drives through: first only its depth, so that one sees through it once and not into it */
+      if (f.ghosts && f.ghosts.count) {
+        const list = [this.stream(f.ghosts, 3)]; this.use(C.roam, { ...look, uGhost: 1 }); gl.enable(gl.CULL_FACE); gl.colorMask(false, false, false, false); this.draw(list); gl.colorMask(true, true, true, true);
+        gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); this.draw(list); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+      }
       this.show(); this.oldVP = this.vp = k.vp;
     }
   }

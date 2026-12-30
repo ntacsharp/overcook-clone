@@ -24,6 +24,8 @@
     icon: { ...NIGHT, light: unit([-0.45, 1, 0.7]), sunlight: [3, 2.8, 2.6], ambient: [0.62, 0.6, 0.66] }
   };
 
+  /* what flies off a thing the bus drives through */
+  const RUSTLE = { 'tree forest': ['#6fb24e', '#93b04a', '#4f9e54'], 'tree farm': ['#d98a3c', '#d8b04a'], 'tree pond': ['#5aa869', '#7fbf6a'], 'tree clouds': ['#f7c0d8', '#ffffff'], fir: ['#5a9a8c', '#dcebff'], pumpkin: ['#ff9d3a', '#6fae72'], hay: ['#e0b85c', '#fff0a0'], corn: ['#8fa845', '#f2c14a'], reeds: ['#6f9a4c', '#c9a27c'], snowman: ['#ffffff', '#dcebff'], puff: ['#ffffff', '#f3e6ff'], planter: ['#6fae72', '#ff9dbb'] };
   class World {
     constructor(canvas) {
       this.canvas = canvas; this.engine = new E.Engine(canvas); this.parts = new M.Parts(); this.wild = new M.Parts(); this.iconParts = new M.Parts(); this.skies = {}; this.ids = new WeakMap(); this.nextId = 1; this.last = new WeakMap();
@@ -113,6 +115,9 @@
         case 'wash': this.burst(x - 0.2, up, z, 2, ['#ffffff', '#bdf0ff'], { up: 1.6, r: 0.06 }); break;
         case 'washed': this.burst(x + 0.25, up, z, 5, ['#ffffff'], st); break;
         case 'dash': this.burst(x, 0.08, z, 7, ['#ffffff'], { v: 0.8, up: 0.7, g: 1, r: 0.1, life: 0.45 }); break;
+        case 'rustle': this.burst(x, 0.5, z, 7, RUSTLE[e.kind === 'tree' ? 'tree ' + e.land : e.kind] || ['#ffe9c0', '#ffffff'], { v: 1.5, up: 2.2, g: 5, r: 0.11, life: 0.7 }); break;
+        case 'afloat': this.burst(x, D.level(x, z).y + 0.45, z, 16, ['#ffffff', '#d2f4ff'], { v: 2, up: 3.2, g: 8, r: 0.13, life: 0.7 }); break;
+        case 'ashore': this.burst(x, 0.2, z, 8, ['#ffffff', '#d2f4ff'], { v: 1.4, up: 1.8, g: 7, r: 0.09, life: 0.5 }); break;
         case 'bump': this.burst(x, 0.7, z, 6, ['#ffe27a'], { ...st, v: 2 }); break;
         case 'catch': this.burst(x, 1, z, 7, ['#ffe27a'], { ...st, v: 1.8 }); break;
         case 'land': this.burst(x, 0.1, z, 5, ['#ffffff'], { v: 0.8, up: 0.8 }); break;
@@ -207,30 +212,54 @@
       c.x += (x + vx - c.x) * (this.cut ? 1 : e); c.z += (z + vz - c.z) * (this.cut ? 1 : e);
       const half = dist * 0.283 * a, mx = Math.max(0, w + 4 - half), at = [Math.max(-mx, Math.min(mx, c.x * (1 - c.k))), 0, Math.max(-h + dist * 0.3, Math.min(h + 1 - dist * 0.27, c.z)) * (1 - c.k) + 2 * c.k];
       this.sight = Math.max(160, dist + 70); /* a narrow window pulls the camera far back: it must still see the far edge */
-      return { eye: [at[0], dist * 0.768, at[2] + dist * 0.64], at, fov: 0.55, far: this.sight };
+      return { eye: [at[0], dist * 0.768, at[2] + dist * 0.64], at, fov: 0.55, far: this.sight, d: dist };
+    }
+    /* What the bus drives through, and what stands between it and the camera, turns see-through. While it does, it is
+       taken out of the frozen map and drawn on its own; its shadow stays in the map */
+    fade(x, z, dt) {
+      const e = this.engine, { things, ghosts, land } = this.map, t = this.time, snap = this.fresh; ghosts.clear(); this.fresh = false;
+      const ready = e.farKey === land[0]; /* the map's shadows are drawn once, with everything in place */
+      for (const g of things) {
+        const dx = Math.abs(x - g.x), dz = g.z - z; if (g.k === 1 && (dx > 6 || Math.abs(dz) > 8)) continue;
+        const in_ = g.soft && Math.hypot(dx, dz) < g.w + D.BUS + 0.15, hides = g.h > 1.2 && dz > 0 && dx < g.w + 0.6 && dz < (g.h - 0.2) * D.HIDE + 0.4, want = !ready ? 1 : in_ ? 0.3 : hides ? 0.42 : 1, was = g.k;
+        g.k = !ready || snap ? want : g.k + (want - g.k) * (1 - Math.exp(-dt * 11)); if (Math.abs(g.k - want) < 0.01) g.k = want;
+        if (in_ && dt && this.trip.v > 1) g.shake = 1; g.shake = (g.shake || 0) * Math.exp(-dt * 3.2);
+        if ((was < 1) !== (g.k < 1)) { e.hide(land[0], g.bits, g.k < 1); if (g.prop) g.prop.ghost = g.k < 1; }
+        if ((was < 0.65) !== (g.k < 0.65)) for (const [i, bits] of g.wet) e.hide(this.map.sheets[i].list, bits, g.k < 0.65); /* what is hardly there has no reflection */
+        if (in_ && !g.in && g.kind && this.trip.v > 1.5) { const q = { type: 'rustle', kind: g.kind, land: g.land, x: g.x }; this.event({ ...q, y: g.z }, null); this.trip.events.push({ ...q, z: g.z }); } g.in = in_; /* the bus itself only knows PROPS */
+        if (g.k === 1) continue;
+        const from = new Map([...ghosts.batches].map(([n, b]) => [n, b.n])), a = this.cinematic ? g.shake * 0.12 : 0; ghosts.push(g.x, g.y, g.z, Math.sin(t * 17 + g.x) * a, g.yaw || 0, Math.cos(t * 14 + g.z) * a); g.draw(ghosts); if (g.prop && Route.MOVES[g.prop.kind]) Route.MOVES[g.prop.kind](ghosts, g.prop, t); ghosts.pop();
+        for (const [n, b] of ghosts.batches) for (let i = from.get(n) || 0; i < b.n; i++) b.data[i * M.STRIDE + 12] = g.k;
+      }
     }
     /* one frame of driving. o: chefs, k (how far between two steps), state(i): 0 locked, 1 new, 2 done, wide: show it all */
     drive(d, W, H, dpr, dt, o) {
       this.W = W; this.H = H; this.time += dt; this.round = null; const t = this.time, b = this.parts, e = this.engine;
       if (!this.map) { /* kept, so coming back from a kitchen is quick */
-        const f = new M.Parts(), g = Route.tint(); Route.build(f); this.map = { land: [e.freezeWide(f, 12)], ground: { t: e.paper(g.data, g.w, g.h), at: g.at }, skies: Route.skies().map(s => ({ ball: s.ball, air: s.air, list: e.freezeWide(s.parts, 99) })) };
+        const f = new M.Parts(), g = Route.tint(), { things, sheets } = Route.build(f); this.map = { things, sheets: sheets.map(({ b, ...s }) => ({ ...s, list: e.freezeWide(b, 12) })), ghosts: new M.Parts(), land: [e.freezeWide(f, 12)], ground: { t: e.paper(g.data, g.w, g.h), shore: e.paper(g.shore, g.w, g.h), at: g.at }, skies: Route.skies().map(s => ({ ball: s.ball, air: s.air, list: e.freezeWide(s.parts, 99) })) };
+        const w = new M.Parts(); Route.life(w, 1, 0, 0, 0); for (const n of w.batches.keys()) M.mesh(n + '~'); /* model the animals now, not when a land first comes into view */
       }
-      if (this.trip !== d) { this.trip = d; this.mode = ''; this.tail = null; this.tone = null; this.bits = []; this.cut = true; this.spin = 0; this.lean = 0; }
-      const x = lerp(d.px, d.x, o.k), z = lerp(d.pz, d.z, o.k), yaw = lerp(d.pyaw, d.yaw, o.k), fx = Math.sin(yaw), fz = Math.cos(yaw), y = D.ground(x, z), dash = d.dashT > 0 ? 1 : 0, near = d.stop;
-      for (const q of d.events) this.event({ type: q.type, x: q.x, y: q.z }, null);
+      if (this.trip !== d) { this.trip = d; this.mode = ''; this.tail = null; this.tone = null; this.bits = []; this.cut = true; this.fresh = true; this.lie = null; this.spin = 0; this.lean = 0; }
+      const x = lerp(d.px, d.x, o.k), z = lerp(d.pz, d.z, o.k), yaw = lerp(d.pyaw, d.yaw, o.k), fx = Math.sin(yaw), fz = Math.cos(yaw), dash = d.dashT > 0 ? 1 : 0, near = d.stop;
+      /* The bus lies on what is under its nose, middle and tail. That changes all at once where planks meet water, so it is
+         eased, quickly on land and softer on water. It rocks a little when it floats */
+      const on = D.level(x, z), mid = on.y, probe = (u, v) => on.planks ? mid : D.level(x + u, z + v).y /* a plank bears the whole bus, also at its edge */, [ahead, tail] = [1.1, -1.1].map(k => probe(fx * k, fz * k)), [left, right] = [0.7, -0.7].map(k => probe(fz * k, -fx * k)), lie = [Math.max(mid, (ahead + tail) / 2), Math.max(-0.5, Math.min(0.5, Math.atan2(ahead - tail, 2.2))), Math.max(-0.35, Math.min(0.35, Math.atan2(left - right, 1.4)))];
+      if (!this.lie || this.cut) this.lie = lie; const soft = 1 - Math.exp(-dt * (d.float > 0 || Math.abs(lie[0] - this.lie[0]) > 0.2 ? 13 : 45)); this.lie = this.lie.map((v, i) => v + (lie[i] - v) * soft);
+      const sea = smooth(d.float), y = this.lie[0] + sea * Math.sin(t * 2.1) * 0.035, nose = this.lie[1] + sea * (Math.sin(t * 1.7) * 0.035 + Math.min(1, d.v / 8.5) * 0.06), roll = this.lie[2] + sea * Math.sin(t * 1.3 + 1) * 0.05;
+      for (const q of d.events) this.event({ ...q, y: q.z }, null);
       this.spin += d.v * dt / 0.28; this.lean += ((dash ? 0.05 : 0) - this.lean) * (1 - Math.exp(-dt * 9));
       const cam = this.board(d, x, z, W, H, dt, o.wide), land = D.landAt(x, z);
       if (dash && dt) this.burst(x - fx * 1.5, y + 0.4, z - fz * 1.5, 2, ['#ffe27a', '#ff9dbb', '#8fc1ff'], { shape: 'star', glow: 1.8, r: 0.16, up: 1.2, v: 0.9 });
+      else if (sea > 0.5) { if (dt && d.v > 2 && Math.random() < dt * 26) { const q = Math.random() < 0.5 ? 1 : -1; this.burst(x - fx * 1.2 + fz * q * 0.9, y + 0.3, z - fz * 1.2 - fx * q * 0.9, 1, ['#ffffff', '#d2f4ff'], { r: 0.12, v: 0.7, up: 1.3, g: 5, life: 0.5 }); } }
       else if (dt && d.v > 3 && Math.random() < dt * 12) this.burst(x - fx * 1.4, y + 0.15, z - fz * 1.4, 1, [Route.GROUND[land][1]], { r: 0.14, v: 0.4, up: 0.7, g: 0.3, life: 0.5 }); /* dust in the colour of the land */
-      /* the wheels follow the ground */
-      const nose = Math.atan2(D.ground(x + fx, z + fz) - D.ground(x - fx, z - fz), 2), roll = Math.atan2(D.ground(x + fz * 0.7, z - fx * 0.7) - D.ground(x - fz * 0.7, z + fx * 0.7), 1.4);
-      b.clear(); b.object('bus'); b.push(x, y, z, 0, yaw).push(0, 0, 0, -nose, 0, roll, 1.2); Route.bus(b, { t, v: d.v, steer: d.steer, spin: this.spin, lean: this.lean, dash, stop: Math.abs(d.v) < 0.3, chefs: o.chefs, team: TEAM, cheer: near >= 0 && o.state(near) > 0 }); b.pop().pop(); this.sparkle(b, dt);
-      this.wild.clear(); Route.signs(this.wild, t, o.state, near); Route.life(this.wild, t, cam.at[0], cam.at[2], this.tail.k > 0.05 ? 99 : 32);
+      b.clear(); b.object('bus'); b.push(x, y, z, 0, yaw).push(0, 0, 0, -nose, 0, roll, 1.2); Route.bus(b, { t, float: d.float, v: d.v, steer: d.steer, spin: this.spin, lean: this.lean, dash, stop: Math.abs(d.v) < 0.3, chefs: o.chefs, team: TEAM, cheer: near >= 0 && o.state(near) > 0 }); b.pop().pop(); this.sparkle(b, dt);
+      this.fade(x, z, dt);
+      this.wild.clear(); Route.signs(this.wild, t, o.state, near); Route.life(this.wild, t, cam.at[0], cam.at[2], this.tail.k > 0.02 ? 0 : cam.d, W / H, [x, z]);
       /* lamps cost time on every pixel: the bus, then the four closest, fading out before they are swapped */
       const lamps = D.LAMPS.map(l => ({ l, d: Math.hypot(l.x - x - fx * 2, l.z - z - fz * 2) })).sort((p, q) => p.d - q.d).slice(0, 5), last = lamps[4].d, lights = [[x + fx * 2.3, y + 0.9, z + fz * 2.3, 5.5, 5, 3.6, 1.9], ...lamps.slice(0, 4).map(({ l, d: q }) => { const k = smooth((last - q) / 4); return [l.x, 1.9, l.z, 6.5, 8 * k, 4 * k, 1.4 * k]; })];
       /* the light takes on some of the colour of the kitchen whose land this is */
       const m = MOODS.route, home = MOODS[D.STOPS[D.region(x, z).a].id], want = [0, 1, 2].flatMap(i => [lerp(m.sunlight[i], home.sunlight[i] * 1.18, 0.5), lerp(m.ambient[i], home.ambient[i] * 1.5, 0.5)]); if (!this.tone) this.tone = want; const q = 1 - Math.exp(-dt * 1.6); this.tone = this.tone.map((v, i) => v + (want[i] - v) * q); const n = this.tone, mood = { ...m, sunlight: [n[0], n[2], n[4]], ambient: [n[1], n[3], n[5]] };
-      e.render({ w: W, h: H, dpr, near: [], far: this.map.land, ground: this.map.ground, skies: this.map.skies, wild: this.wild, scene: Route.LOOK, parts: b, cam, mood, sky: this.sky('route'), center: [x, y + 0.7, z], radius: 3.6, landAt: [0, 0, 0], reach: 47, lights, time: t, dt, roam: true, blur: false, dof: null, cut: this.cut, vignette: 0.25 });
+      e.render({ w: W, h: H, dpr, near: [], far: this.map.land, ground: this.map.ground, skies: this.map.skies, sheets: this.map.sheets.map(s => ({ ...s, bus: s.r ? Math.hypot(s.x - x, s.z - z) < s.r + 3 : (D.coast(x, z) < 1.6 || D.coast(x, z + 2) < 1.2) && !D.POOLS.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 3) })) /* never in the sea and a pool at once: the two pictures would mix */, wild: this.wild, ghosts: this.map.ghosts, scene: Route.LOOK, parts: b, cam, mood, sky: this.sky('route'), center: [x, y + 0.7, z], wake: [x, z, yaw, sea * (1 + Math.min(1, d.v / 8.5))], radius: 3.6, landAt: [0, 0, 0], reach: 47, lights, time: t, dt, roam: true, blur: false, dof: null, cut: this.cut, vignette: 0.25 });
       this.cut = false;
     }
     /* where something on the map is on the screen, or null when it is behind the camera or far away */
@@ -247,7 +276,7 @@
       if (spots) {
         const fov = 0.5, d = 9, eye = [0, 26, 9], at = [0, 25, 0]; cam = { eye, at, fov }; const v = E.look(eye, at), h = 2 * Math.tan(fov / 2) * d; let sx = 0;
         spots.forEach((r, i) => {
-          const nx = (r.x + r.w / 2) / W - 0.5, ny = 0.5 - (r.y + r.h * 0.9) / H, vx = nx * h * W / H, vy = ny * h, s = r.h / H * h / 1.05, p = [0, 1, 2].map(k => v[k * 4] * (vx - v[12]) + v[k * 4 + 1] * (vy - v[13]) + v[k * 4 + 2] * (-d - v[14])); sx += p[0] / 2;
+          const nx = (r.x + r.w / 2) / W - 0.5, ny = 0.5 - (r.y + r.h * 0.9) / H, vx = nx * h * W / H, vy = ny * h, s = r.h / H * h / 1.45, /* room for the hat under the player's name */ p = [0, 1, 2].map(k => v[k * 4] * (vx - v[12]) + v[k * 4 + 1] * (vy - v[13]) + v[k * 4 + 2] * (-d - v[14])); sx += p[0] / 2;
           b.object('s' + i + r.id); b.push(p[0], p[1], p[2], 0, Math.sin(t * 0.8 + i * 2) * 0.5, 0, s).add('disc', M.enamel(TEAM[i]), 0, -0.07, 0, 0.42, 0.07, 0.42).call(M.chef, r.id, { t: t + i, scarf: TEAM[i], cheer: (t + i * 2) % 5 > 4 }).pop();
           center = [0, p[1], p[2]]; radius = Math.max(radius, Math.abs(p[0]) + s);
         });

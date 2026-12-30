@@ -84,7 +84,7 @@ The rules (`game.js`) do not change. Only drawing does.
   keeps working. Three.js was considered: it would need a download and a
   bundled copy, and per-object motion blur would still be custom.
 - `src/models.js` geometry and models, no GL, testable in Node.
-  `src/scenery.js` the world round each kitchen, no GL either.
+  `src/critters.js` the animals. `src/scenery.js` the world round each kitchen, no GL either.
   `src/shaders.js` GLSL. `src/engine.js` passes. `src/world.js` moods,
   scene, camera, particles, icons. The 2D canvas stays on top for order cards, bars and text.
 - One instanced uber-material. Each part carries its current and previous
@@ -103,7 +103,8 @@ The rules (`game.js`) do not change. Only drawing does.
 - PBR textures (albedo, normal, roughness, occlusion) are generated on the GPU
   at start: wood, planks, ceramic, metal, cloth, stone, moss, ice, food skin,
   bark, soil, shingle, brick, snow, foliage, waves. One small program per layer.
-- Nothing is see-through: particles shrink instead of fading. No sorting.
+- Nothing is see-through, except water and the things the bus drives through on the map:
+  particles shrink instead of fading. No sorting.
 - Camera: High sweeps in while the countdown runs. Medium and Low show a still
   opening shot, then cut. Both then hold a view of the whole kitchen.
 - Order cards, level pictures and chef previews are rendered by the same engine.
@@ -113,30 +114,76 @@ The rules (`game.js`) do not change. Only drawing does.
   lost context -> Flat, and the round goes on.
 - Shaders must stay small per program: one big texture shader made the Windows
   shader compiler fail and took the graphics context with it.
-- Speed on Intel UHD, Medium, 1920 x 950, by the card's own timer: kitchens 11 to
-  13 ms a frame, the map about 13 ms on every level.
+- Speed on Intel UHD, Medium, 1920 x 950, by the card's own timer: kitchens 6 to
+  13 ms a frame, each land of the map 10 to 13 ms, all of the map in view 15 to 17 ms.
 
 ### The map (choosing a kitchen)
 - A tilted board on a table, always seen from the front at about 50 degrees. The camera only
   slides with the bus and stops at the edges, so directions never turn. Holding Heart, and
   the first visit, show the whole board. With camera moves off, that first view is skipped.
-- One closed road with a stop per kitchen, in eight lands (`Drive.SITES`). A land has the name
+- An island in a wooden tray of sea. `LANDS` in `src/drive.js` holds the layout: each land is a few
+  circles, so sizes differ and lands press against each other; `coast()` joins the circles and adds
+  bays (more than 0 is land), `region()` says whose land a point is.
+- Roads are open runs through points (`PATHS`), kept in one list (`ROAD`) with `RUNS` telling where
+  each begins and ends. Never step past the end of a run. Stops lie on the road. Where the shore is
+  close or gone (`BRIDGE`), planks and posts are drawn and `ground()` stays 0.
+- A land without room for its landmark or special things stops loading with an error that names it.
+- Eight lands (`Drive.SITES`). A land has the name
   of its kitchen's `PLACES` entry, so both share ground, plants, weather and most animals. The bus
   also waits beside each kitchen (`Route.park`), on open ground or on a cloud, never in front.
 - The bus goes where you push; both pushes are added up. Dash: 0.45 s, then a 1.1 s rest. Grab
   or Use at a stop starts it, after the button was let go once.
-- `Drive.step` never leaves the bus inside anything: tests drive it at random. Tests also check
-  that no tree or house on the map hides the road or a stop. The big treehouse by stop 1 covers
-  a little of the road's edge.
+- Only big things block the bus: `SOLID` in `src/drive.js` is the houses, windmill, igloo and peaks (`HARD`), the
+  middle of four landmarks (`CORE`) and the lighthouse. A landmark's other pieces (`MARK` in `src/route.js`) are things of their own. All other
+  things are `SOFT`: the bus drives through, they rustle and turn see-through, and so does anything tall that
+  hides the bus. `Route.build` returns `things`, each with the parts it owns. `World.fade` takes a thing
+  out of the finished map (`Engine.hide`) and draws it again as a ghost: first its depth only, then
+  its colour, so its own back never shows through. Its shadow stays, as the map's shadows are drawn once;
+  nothing fades before they are done. Its reflection goes when it is half faded. Grass flattens under
+  the bus in the vertex shader; flowers turn see-through like the rest.
+- The whole tray is open to the bus, up to its wooden rim (`inside`). `dry` is the older, smaller area that
+  things are placed in. `level(x, z)` says what carries the bus: planks, ground or water (`WATERS` are the ponds), and
+  whether it is wet there. On water `Drive.float` goes to 1: tires fold away and four swimming rings blow up. It is
+  slower there and glides. The height and tilt it is drawn with are eased in `World.drive`, since planks and water
+  meet in a step. Foam and wake are in the `WATER` shader (`uWake`). Ducks dive when the bus comes.
+- `Drive.step` never leaves the bus inside anything solid: tests drive it at random. Tests also check
+  that no tree or house on the map hides the road or a stop. Trees and lamps keep away from the stops,
+  so the bus can drive off freely.
 - The ground's colours are painted once into a picture (`Route.tint`): land, border and which
-  texture. Each land has one sheet of weather that shrinks to nothing outside it.
+  texture. How far the shore is goes into a second picture; the water reads its foam and depth from it. Each land has one sheet of weather that shrinks to nothing outside it.
 - The camera moves, so nothing can be kept from frame to frame. All quality levels use the
   short shader (`ROAM`). It skips the back sides of things (2.8 of 16 ms), so every shape must
   face outwards; a test checks this. Grass blades are drawn from both sides.
+- Order matters: standing things from near to far, then road, kerb, ground, weather, water and last the ghosts. What lies under
+  something is then never shaded, which saved 1 to 2 ms.
 - Measure real frames, not only graphics time: 13 ms of graphics work gives 60 a second at
-  1920x990 on Intel UHD, 16 ms gave only 34. The whole-board view is slower, about 47.
+  1920x990 on Intel UHD, 16 ms gave only 34. On a 144 Hz screen the steps are 6.9 ms, so frame
+  times jump; compare versions by turns, in the same minutes.
 - The map stays loaded beside the kitchen, so coming back is quick. If it fails, or on Flat,
   the card list opens instead.
+
+### Water
+- `WAVES` in `src/shaders.js` is the one place for its movement: a slow swell, two crossing sets of
+  waves and a drift, used by the map and by kitchens. Foam runs up the shore and back.
+- Mirrors: everything near water is drawn once more upside down (`Engine.mirror`) into a half-size
+  picture, clipped at the water line, and the water reads it bent by its waves. Waters at
+  different heights need a drawing each, so `sheets` lists each water with only what can be seen in it.
+  The mirrored picture shows front sides reversed: cull FRONT there.
+- Kitchens on Medium and Low keep the mirror of what stands still with the finished picture, and
+  draw only moving animals into it each frame.
+- Never read a shadow map in a vertex shader: Intel's driver restarts and the page loses its graphics.
+
+### Light through leaves
+- `GLOW` in `src/shaders.js`. The shadow map is asked again a little nearer to the light: lit there means
+  the leaves are thin here, so light comes out on the shaded side, in a warmer, stronger colour of the
+  leaf. Leaves (texture `foliage`) get the most; skin, petals and other things with `soft` a little.
+
+### Animals
+- All in `src/critters.js`, pure functions of time. Bodies are lumps of clay (`CLAY`) melted together and
+  given one smooth skin (`Models.sculpt`), in the manner of the chefs: round, big head, shiny eyes, cheeks.
+  Eyes and cheeks find their place on the skin by themselves (`on`), so a body can be changed freely.
+- The light version of a skin has a quarter of the triangles. Keep an animal below 4000 (tested).
+  Eyes and cheeks are half balls (`dome`), spots on the ground have no underside (`coin`): there are hundreds.
 
 ### Scenery
 - Each kitchen has a place (`PLACES`): height function, ground texture, second

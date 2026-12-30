@@ -134,7 +134,10 @@
     pill: () => { const p = []; for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push([Math.sin(a) * 0.5, -0.5 - Math.cos(a) * 0.5]); } for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push([Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5]); } return lathe(p, { smooth: false, seg: 14 }); },
     star: () => puffy(starLine(0.52), 0.3), heart: () => puffy(heartLine, 0.42), leaf: () => puffy(leafLine, 0.09), calyx: () => puffy(starLine(0.28), 0.12), triangle: () => puffy(triLine, 0.34, 0.32),
     crescent: () => tube(arc(1, 0.75, TAU - 0.75, 26), t => 0.02 + 0.42 * Math.pow(Math.sin(t * Math.PI), 0.8), 12),
-    smile: () => tube(arc(1, Math.PI + 0.35, TAU - 0.35, 10), 0.23, 8), lid: () => tube(arc(1, 0.2, Math.PI - 0.2, 10), 0.24, 8), handle: () => tube(arc(1, -1.9, 1.9, 14), 0.24, 8), ring: () => ring(1, 0.12), thin: () => ring(1, 0.055), scarf: () => ring(1, 0.17),
+    /* half a ball looking at +z, for eyes and cheeks set into a skin; and a coin with no underside, for spots on the ground */
+    dome: () => { const seg = lite ? 10 : 20, n = lite ? 2 : 5; return finish(...grid(n + 1, seg, (i, j) => { const a = i / n * Math.PI / 2, c = j / seg * TAU; return [Math.sin(a) * Math.cos(c), Math.sin(a) * Math.sin(c), Math.cos(a)]; }, true)); },
+    coin: () => { const n = 18, pos = [0, 1, 0], nor = [0, 1, 0], idx = []; for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.sin(a), z = Math.cos(a), k = i * 3 + 1, q = (i + 1) % n * 3 + 1; pos.push(x, 1, z, x, 1, z, x, 0, z); nor.push(0, 1, 0, x, 0, z, x, 0, z); idx.push(0, k, q, k + 1, k + 2, q + 1, q + 1, k + 2, q + 2); } return finish(pos, idx, nor); },
+    smile: () => tube(arc(1, Math.PI + 0.35, TAU - 0.35, lite ? 6 : 10), 0.23, lite ? 5 : 8), lid: () => tube(arc(1, 0.2, Math.PI - 0.2, lite ? 6 : 10), 0.24, lite ? 5 : 8), handle: () => tube(arc(1, -1.9, 1.9, 14), 0.24, 8), ring: () => ring(1, 0.12), /* a swimming ring, and a band round it */ donut: () => ring(1, 0.46), band: () => tube(arc(1, -0.3, 0.3, 4).map(([x, y]) => [x, 0, y]), 0.485, 12), thin: () => ring(1, 0.055), scarf: () => ring(1, 0.17),
     plate: () => lathe([[0, 0], [0.55, 0], [0.62, 0.03], [0.98, 0.14], [1, 0.17], [0.97, 0.19], [0.66, 0.09], [0.55, 0.07], [0, 0.07]], { n: 3, seg: 36 }),
     bowl: () => lathe([[0, 0], [0.42, 0], [0.5, 0.05], [0.85, 0.33], [1, 0.72], [0.98, 0.77], [0.93, 0.74], [0.78, 0.4], [0.4, 0.14], [0, 0.12]], { n: 3, seg: 32 }),
     pot: () => lathe([[0, 0], [0.8, 0], [0.94, 0.06], [1, 0.2], [1, 0.86], [1.08, 0.93], [1.08, 0.99], [1, 1.02], [0.91, 0.98], [0.9, 0.2], [0.8, 0.12], [0, 0.12]], { smooth: false, seg: 36 }),
@@ -143,10 +146,52 @@
     cap: () => lathe([[0, 0.05], [0.5, 0], [0.95, -0.04], [1, 0.1], [0.82, 0.5], [0.45, 0.76], [0, 0.84]], { seg: 28 }),
     tomato: () => lathe([[0, 0.06], [0.45, 0], [0.95, 0.3], [1, 0.72], [0.72, 1.2], [0.3, 1.3], [0, 1.18]], { seg: 28 }),
     berry: () => lathe([[0, 0], [0.32, 0.1], [0.82, 0.72], [0.92, 1.15], [0.62, 1.42], [0, 1.4]], { seg: 24 }),
-    caramel: () => lathe([[0, 0.4], [0.22, 0.42], [0.285, 0.43], [0.29, 0.47], [0.255, 0.56], [0.18, 0.615], [0, 0.63]], { seg: 32 }),
+    /* caramel poured over Flan: one smooth skin that follows the body and ends in a soft, wavy, rounded edge */
+    caramel: () => {
+      const p = spline(BODY.flan, 6).reverse(), len = [0]; for (let i = 1; i < p.length; i++) len.push(len[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+      const at = d => { let i = 1; while (i < p.length - 1 && len[i] < d) i++; const k = Math.min(1, (d - len[i - 1]) / (len[i] - len[i - 1] || 1)), a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, -(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+      const down = y => { let i = 1; while (p[i][1] > y) i++; return len[i - 1] + (len[i] - len[i - 1]) * (p[i - 1][1] - y) / (p[i - 1][1] - p[i][1]); }, rows = lite ? [0, 0.3, 0.6, 0.85, 0.96, 1] : [0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.83, 0.9, 0.95, 0.985, 1], seg = lite ? 24 : 56;
+      return finish(...grid(rows.length, seg, (i, j) => { const a = j / seg * TAU, s = rows[i], [r, y, nr, ny] = at(s * down(0.45 + 0.017 * Math.cos(6 * a) + 0.009 * Math.cos(3 * a))), t = s > 0.82 ? 0.024 * Math.sqrt(Math.max(0, 1 - ((s - 0.82) / 0.18) ** 2)) - 0.006 * (s - 0.82) / 0.18 : 0.024, q = Math.max(0, r + nr * t); return [q * Math.sin(a), y + ny * t, q * Math.cos(a)]; }, true));
+    },
+    peak: () => lathe([[1, 0], [0.8, 0.16], [0.62, 0.36], [0.36, 0.64], [0.14, 0.88], [0, 1]], { smooth: false, seg: 7 }),
+    /* a chef's hat: a straight band, then a soft pleated puff. It stands on y 0 */
+    toque: () => { const p = spline([[0.15, 0], [0.152, 0.05], [0.15, 0.1], [0.185, 0.15], [0.232, 0.215], [0.225, 0.29], [0.155, 0.345], [0.07, 0.36], [0, 0.355]], lite ? 1 : 3), seg = lite ? 20 : 60; return finish(...grid(p.length, seg, (i, j) => { const a = j / seg * TAU, [r, y] = p[i], k = Math.max(0, Math.min(1, (y - 0.1) / 0.06)) * Math.min(1, r / 0.12), q = r * (1 + 0.07 * k * (Math.abs(Math.cos(a * 5)) - 0.5)); return [q * Math.sin(a), y, q * Math.cos(a)]; }, true)); },
     stalk: () => tube(spline([[0, 0, 0], [0.01, 0.4, 0], [0.12, 0.8, 0], [0.3, 1, 0]], 5), t => 0.17 - t * 0.05, 8),
     hose: () => tube(spline([[0, 0, 0], [0.5, 0.1, 0], [0.75, -0.4, 0], [0.7, -1, 0]], 5), 0.12, 8)
   };
+  /* Soft clay: round lumps that melt into each other, turned into one smooth skin. A lump is [x, y, z, rx, ry, rz, k, tilt]
+     or, for limbs, { a, b, ra, rb, k }: a round stick from a to b. k: how softly it joins the ones before it */
+  function clay(lumps) {
+    const L = lumps.map(l => Array.isArray(l) ? { c: l.slice(0, 3), r: l.slice(3, 6), k: l[6] === undefined ? 0.06 : l[6], s: Math.sin(l[7] || 0), q: Math.cos(l[7] || 0) } : { ...l, k: l.k === undefined ? 0.04 : l.k });
+    return (x, y, z) => {
+      let d = 9;
+      for (const l of L) {
+        let e;
+        if (l.c) { const X = x - l.c[0], v = y - l.c[1], w = z - l.c[2], Y = v * l.q + w * l.s, Z = w * l.q - v * l.s, a = X / l.r[0], b = Y / l.r[1], c = Z / l.r[2], n = Math.hypot(a, b, c), g = Math.hypot(a / l.r[0], b / l.r[1], c / l.r[2]); e = g < 1e-6 ? -Math.min(...l.r) : n * (n - 1) / g; }
+        else { const ux = l.b[0] - l.a[0], uy = l.b[1] - l.a[1], uz = l.b[2] - l.a[2], t = Math.max(0, Math.min(1, ((x - l.a[0]) * ux + (y - l.a[1]) * uy + (z - l.a[2]) * uz) / (ux * ux + uy * uy + uz * uz))); e = Math.hypot(x - l.a[0] - ux * t, y - l.a[1] - uy * t, z - l.a[2] - uz * t) - (l.ra + (l.rb - l.ra) * t); }
+        const h = Math.max(0, l.k - Math.abs(d - e)) / l.k; d = Math.min(d, e) - h * h * l.k * 0.25;
+      }
+      return d;
+    };
+  }
+  const slope = (f, x, y, z) => { const e = 1e-3, a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l, l / (2 * e)]; };
+  /* the skin: one point in every small cube the surface passes through, pulled exactly onto it. thin: how flat those cubes are, for wings */
+  function sculpt(lumps, fine = 24, thin = 1) {
+    const f = clay(lumps), lo = [9, 9, 9], hi = [-9, -9, -9]; for (const l of lumps) for (let k = 0; k < 3; k++) { const r = Array.isArray(l) ? [[l[k], l[7] ? Math.max(l[3], l[4], l[5]) : l[3 + k]]] : [[l.a[k], l.ra], [l.b[k], l.rb]]; for (const [c, q] of r) { lo[k] = Math.min(lo[k], c - q); hi[k] = Math.max(hi[k], c + q); } }
+    const step = Math.max(...hi.map((v, k) => v - lo[k])) / (lite ? Math.round(fine * 0.46) : fine), side = [step, step * thin, step], n = hi.map((v, k) => Math.ceil((v - lo[k]) / side[k]) + 4), at = (k, i) => lo[k] + (i - 1.5) * side[k], A = n[0], B = n[0] * n[1], V = new Float32Array(B * n[2]), id = new Int32Array(B * n[2]).fill(-1), pos = [], nor = [], idx = [];
+    for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) V[i + j * A + k * B] = f(at(0, i), at(1, j), at(2, k));
+    const C = [0, 1, A, A + 1, B, B + 1, A + B, A + B + 1], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+    for (let k = 0; k + 1 < n[2]; k++) for (let j = 0; j + 1 < n[1]; j++) for (let i = 0; i + 1 < n[0]; i++) {
+      const o = i + j * A + k * B; let m = 0; const p = [0, 0, 0];
+      for (const [a, b] of E) { const u = V[o + C[a]], w = V[o + C[b]]; if ((u < 0) === (w < 0)) continue; const t = u / (u - w); for (let q = 0; q < 3; q++) p[q] += (a >> q & 1) + ((b >> q & 1) - (a >> q & 1)) * t; m++; }
+      if (!m) continue; let P = [at(0, i) + p[0] / m * side[0], at(1, j) + p[1] / m * side[1], at(2, k) + p[2] / m * side[2]], g; for (let q = 0; q < 3; q++) { const d = f(...P); g = slope(f, ...P); const s = Math.max(-side[1], Math.min(side[1], d / Math.max(0.4, g[3]))); P = P.map((v, w) => v - g[w] * s); }
+      g = slope(f, ...P); id[o] = pos.length / 3; pos.push(...P); nor.push(g[0], g[1], g[2]);
+    }
+    for (let k = 1; k + 1 < n[2]; k++) for (let j = 1; j + 1 < n[1]; j++) for (let i = 1; i + 1 < n[0]; i++) { const o = i + j * A + k * B; for (const [e, u, w] of [[1, A, B], [A, B, 1], [B, 1, A]]) { const a = V[o] < 0; if (a === (V[o + e] < 0)) continue; const q = [id[o], id[o - u], id[o - u - w], id[o - w]]; if (a) idx.push(q[0], q[1], q[2], q[0], q[2], q[3]); else idx.push(q[0], q[2], q[1], q[0], q[3], q[2]); } }
+    return finish(pos, idx, nor);
+  }
+  const coarse = n => lite ? Math.ceil(n * 0.6) : n; /* for lighter shapes */
+  const shape = (name, f) => { RECIPE[name] = f; };
   const cache = new Map();
   function mesh(name) {
     if (name.endsWith('~')) { const had = cache.get(name), base = name.slice(0, -1); if (had) return had; if (cache.has(base) && cache.get(base).own) return mesh(base); const kept = cache.get(base); cache.delete(base); lite = true; let m; try { m = mesh(base); } finally { lite = false; cache.delete(base); if (kept) cache.set(base, kept); } m.name = name; cache.set(name, m); return m; }
@@ -348,6 +393,7 @@
   /* ---------- the four spirits ---------- */
   const SKIN = { flan: ['#ffc94d', '#c06a24'], pip: ['#8fd873', '#4c9a55'], mochi: ['#ffb0ca', '#dd6a90'], nimbus: ['#a9ccff', '#6488d8'] };
   /* stick something on the body at a height and an angle, following the surface */
+  const HAT = { flan: [0.575, -0.01, 1, -0.06], pip: [0.595, -0.01, 0.88, -0.05], mochi: [0.545, 0.05, 0.8, 0.06], nimbus: [0.58, -0.02, 1, -0.08] }; /* how high, how far forward, how big, how tilted */
   function on(b, id, y, a, f, lift = 0) { const [r, s] = profileAt(id, y); b.push(Math.sin(a) * (r + lift), y, Math.cos(a) * (r + lift), 0, a).push(0, 0, 0, -s); f(b); b.pop().pop(); }
   /* o: walk, moving, carry, work ('chop'|'wash'), t, scarf, cheer */
   function chef(b, id, o) {
@@ -363,15 +409,16 @@
       puffs.forEach(([x, y, z, r], i) => { const k = r * (1 + Math.sin(t * 2 + i) * 0.02); b.add('ball', body, x, y, z, k); });
     } else b.add('body:' + id, body);
     if (id === 'flan') {
-      const c = paint('#a34a14', { rough: 0.2, coat: 1, soft: 0.5 }); b.add('caramel', c);
-      for (const [a, l] of [[0.05, 0.05], [0.62, 0.08], [1.4, 0.05], [2.2, 0.09], [3.1, 0.06], [3.9, 0.09], [4.7, 0.05], [5.5, 0.09]]) on(b, id, 0.43 - l * 0.45, a, q => q.add('pill', c, 0, 0, 0, 0.085, l + 0.03, 0.05));
+      b.add('caramel', paint('#b85a1c', { rough: 0.16, coat: 1, soft: 0.6 }));
     }
     if (id === 'pip') {
-      const s = Math.sin(t * 3) * 0.12 + step * 0.15; b.push(0, 0.62, 0, -mv * 0.25 - (o.carry ? 1.1 : 0), 0, s); b.add('post', food('#4c9a55'), 0, 0, 0, 0.026, 0.13, 0.026);
-      b.add('leaf', food('#58b35c'), 0, 0.12, 0, 0.27, 0.27, 0.35, 0.2, 0.3, 1.15 + s).add('leaf', food('#7fd07f'), 0, 0.12, 0, 0.27, 0.27, 0.35, 0.2, -0.3, -1.15 + s).pop();
+      const s = Math.sin(t * 3) * 0.12 + step * 0.15; b.push(0, 0.585, 0, -mv * 0.15 - (o.carry ? 0.5 : 0), 0, s); /* the leaves stick out from under the hat */
+      for (const q of [-1, 1]) b.add('leaf', food(q > 0 ? '#58b35c' : '#7fd07f'), q * 0.09, 0.02, 0, 0.25, 0.3, 0.35, 0.15, q * 0.3, q * -1.22 + s); b.pop();
     }
     if (id === 'mochi') for (const s of [-1, 1]) { b.push(s * 0.13, 0.5, -0.02, -mv * 0.35 - (o.carry ? 1 : 0) + Math.sin(t * 2 + s) * 0.05, 0, -s * (0.24 + Math.abs(step) * 0.18)); b.add('ball', body, 0, 0.19, 0, 0.082, 0.235, 0.06).add('ball', vinyl('#ff7ea6'), 0, 0.19, 0.03, 0.045, 0.165, 0.038).pop(); }
     if (id === 'mochi') b.add('ball', vinyl('#ffd9e6'), 0, 0.12, -0.33, 0.085);
+    { const [y, z, k, lean] = HAT[id], back = o.carry ? 1 : 0; /* what they carry is held overhead, so the hat slips back */
+      b.push(0, y - back * 0.05, z - back * 0.17, lean - back * 0.75 - mv * 0.06, 0, Math.sin(t * 2.6) * 0.02 + step * 0.05, k).add('toque', paint('#ffffff', { rough: 0.9, soft: 0.6 }), 0, 0, 0).add('disc', cloth(o.scarf || '#ff8fae'), 0, 0.03, 0, 0.158, 0.05, 0.158).pop(); }
     /* face */
     const lift = id === 'nimbus' ? -0.018 : 0;
     for (const s of [-1, 1]) {
@@ -471,5 +518,5 @@
   }
 
   root.MSC = root.MSC || {};
-  root.MSC.Models = { Parts, STRIDE, CH, mesh, box, paint, enamel, glow, metal, cloth, vinyl, INK, WHITE, item, itemState, ingredient, plate, chef, flame, kitchen, lanterns, platform, island, raw, cooked, chopped, LOOK, finish, grid, lathe, define: (name, m) => { m.name = name; m.own = true; cache.set(name, m); return m; }, face, food, matte, toadstool, puff, lin, mul, ident, trs, mix, seeded, LAYER };
+  root.MSC.Models = { sculpt, shape, coarse, clay, tube, spline, BLUSH, Parts, STRIDE, CH, mesh, box, paint, enamel, glow, metal, cloth, vinyl, INK, WHITE, item, itemState, ingredient, plate, chef, flame, kitchen, lanterns, platform, island, raw, cooked, chopped, LOOK, finish, grid, lathe, define: (name, m) => { m.name = name; m.own = true; cache.set(name, m); return m; }, face, food, matte, toadstool, puff, lin, mul, ident, trs, mix, seeded, LAYER };
 })(typeof window !== 'undefined' ? window : globalThis);

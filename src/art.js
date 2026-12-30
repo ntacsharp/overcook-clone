@@ -277,13 +277,13 @@
     /* body */
     if (id === 'flan') {
       path(c, p => { p.moveTo(-0.22, -0.55); p.quadraticCurveTo(-0.25, -0.62, -0.13, -0.62); p.lineTo(0.13, -0.62); p.quadraticCurveTo(0.25, -0.62, 0.23, -0.55); p.lineTo(0.33, -0.09); p.quadraticCurveTo(0.34, 0.01, 0.2, 0.01); p.lineTo(-0.2, 0.01); p.quadraticCurveTo(-0.34, 0.01, -0.33, -0.09); p.closePath(); }, def.color, true);
-      path(c, p => { p.moveTo(-0.255, -0.47); p.quadraticCurveTo(-0.29, -0.64, -0.13, -0.64); p.lineTo(0.13, -0.64); p.quadraticCurveTo(0.29, -0.64, 0.255, -0.47); p.quadraticCurveTo(0.2, -0.38, 0.13, -0.47); p.quadraticCurveTo(0.05, -0.36, -0.03, -0.46); p.quadraticCurveTo(-0.12, -0.35, -0.16, -0.46); p.quadraticCurveTo(-0.21, -0.4, -0.255, -0.47); }, '#b8622f', true);
+      path(c, p => { p.moveTo(-0.262, -0.44); p.quadraticCurveTo(-0.28, -0.645, -0.13, -0.645); p.lineTo(0.13, -0.645); p.quadraticCurveTo(0.28, -0.645, 0.262, -0.44); p.quadraticCurveTo(0.2, -0.385, 0.13, -0.425); p.quadraticCurveTo(0.065, -0.455, 0, -0.42); p.quadraticCurveTo(-0.065, -0.385, -0.13, -0.425); p.quadraticCurveTo(-0.2, -0.455, -0.262, -0.44); }, '#b8622f', true);
+      blob(c, -0.12, -0.56, 0.07, 0.025, '#e09a5c');
     } else if (id === 'pip') {
       path(c, p => { p.moveTo(0, -0.66); p.bezierCurveTo(0.2, -0.62, 0.35, -0.3, 0.32, -0.14); p.bezierCurveTo(0.3, 0.04, -0.3, 0.04, -0.32, -0.14); p.bezierCurveTo(-0.35, -0.3, -0.2, -0.62, 0, -0.66); }, def.color, true);
       const sway = Math.sin(t * 3 + (o.walk || 0)) * 0.05;
-      stroke(c, INK, 0.075, p => { p.moveTo(0, -0.64); p.lineTo(sway, -0.76); });
-      path(c, p => { p.moveTo(sway, -0.76); p.quadraticCurveTo(sway - 0.24, -0.95, sway - 0.27, -0.75); p.quadraticCurveTo(sway - 0.14, -0.66, sway, -0.76); }, '#6fc06c', 0.04);
-      path(c, p => { p.moveTo(sway, -0.76); p.quadraticCurveTo(sway + 0.2, -0.99, sway + 0.27, -0.81); p.quadraticCurveTo(sway + 0.15, -0.68, sway, -0.76); }, '#8bd77f', 0.04);
+      /* a leaf to each side, from under the hat */
+      for (const s of [-1, 1]) path(c, p => { p.moveTo(s * 0.08, -0.6); p.quadraticCurveTo(s * 0.26, -0.74 - sway * s, s * 0.44, -0.6 - sway * s); p.quadraticCurveTo(s * 0.26, -0.5 - sway * s, s * 0.08, -0.6); }, s < 0 ? '#6fc06c' : '#8bd77f', 0.04);
     } else if (id === 'mochi') {
       const ear = Math.sin((o.walk || 0) + t * 2) * 0.12;
       for (const s of [-1, 1]) {
@@ -300,6 +300,12 @@
       c.lineWidth = 0.09; c.strokeStyle = INK; c.stroke(); c.fillStyle = def.color; c.fill();
       blob(c, -0.12, -0.52, 0.08, 0.05, '#ffffff');
     }
+    /* chef's hat */
+    c.save(); c.translate(side * 0.02, { flan: -0.61, pip: -0.63, mochi: -0.55, nimbus: -0.64 }[id]); c.rotate(side * 0.05 - (o.carry ? 0.35 : 0)); if (id === 'mochi') c.scale(0.8, 0.8);
+    path(c, p => { p.moveTo(-0.13, 0.02); p.lineTo(-0.13, -0.09); p.bezierCurveTo(-0.29, -0.12, -0.25, -0.33, -0.1, -0.28); p.bezierCurveTo(-0.06, -0.38, 0.06, -0.38, 0.1, -0.28); p.bezierCurveTo(0.25, -0.33, 0.29, -0.12, 0.13, -0.09); p.lineTo(0.13, 0.02); p.closePath(); }, '#fffdf8', true);
+    stroke(c, o.scarf || '#ff8fae', 0.05, p => { p.moveTo(-0.125, -0.02); p.lineTo(0.125, -0.02); });
+    for (const x of [-0.05, 0.05]) stroke(c, '#d9d3e6', 0.018, p => { p.moveTo(x, -0.1); p.lineTo(x * 1.3, -0.19); });
+    c.restore();
     /* scarf in the player's colour */
     if (o.scarf) {
       stroke(c, INK, 0.135, p => { p.moveTo(-0.26, -0.13); p.quadraticCurveTo(0, -0.04, 0.26, -0.13); });

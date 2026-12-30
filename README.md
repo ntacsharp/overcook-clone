@@ -18,9 +18,12 @@ Press F11 for full screen.
 
 - Pick a kitchen on a board-game map: both players drive the snack bus with their move
   keys, and it goes the way you push. Dash works too, and holding Heart shows the whole
-  map. Eight lands lie around the road, each with the ground, plants, weather and animals
-  of its kitchen. Stop in a glowing circle and
-  press Grab or Use. Tab (Select on a gamepad) shows all kitchens as cards
+  map. The map is an island: eight lands of different sizes, joined by roads that fork,
+  cross a bridge and end at a pier. Each land has the ground, plants, weather and animals
+  of its kitchen. Trees, pumpkins, flowers and other small things do not stop the bus:
+  they turn see-through while you drive through them. Only big things block the way.
+  Ponds and the sea are open too: on water the tires turn into swimming rings by themselves.
+  Stop in a glowing circle and press Grab or Use. Tab (Select on a gamepad) shows all kitchens as cards
   instead, Esc (Start) goes back.
 - Esc pauses. Keys can be changed under Controls.
 - One gamepad goes to Player 2, two go to both. Swap them under Controls.
@@ -32,7 +35,8 @@ Press F11 for full screen.
 
 ## Graphics
 The game is drawn in 3D: soft shadows, ambient occlusion, clearcoat paint, sky
-scattering, bloom and ACES tone mapping. Automatic quality adapts to the computer.
+scattering, light shining through leaves, water that mirrors what stands by it,
+bloom and ACES tone mapping. Automatic quality adapts to the computer.
 The Graphics screen (title or pause) has High, Medium, Low and Flat (the first,
 hand-drawn look). Motion blur and soft backgrounds are off; they can be switched on
 there and show on High only. Camera moves have a switch too. The screen also says

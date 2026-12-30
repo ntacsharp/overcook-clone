@@ -98,10 +98,10 @@
   function road(dt) {
     acc += dt; const raw = Input.readAll(), wheel = Drive.wheel(raw), press = tapped || raw.some(p => p.grab || p.use); tapped = false;
     while (acc >= STEP) { acc -= STEP; trip.step(STEP, wheel); }
-    for (const e of trip.events) Audio.play(e.type);
+    for (const e of trip.events) Audio.play(e.type); const heard = trip.events.length;
     const i = trip.stop; if (!press) fresh = true; else if (fresh) { fresh = false; if (i >= 0 && open(i)) return start(i); if (i >= 0) Audio.play('wrong'); }
     try { world.drive(trip, W, H, ratio, dt, { chefs: save.chefs, k: acc / STEP, state, wide: raw.some(p => p.heart) }); } catch (e) { console.warn('The night route is off:', e.message); noDrive = true; return list(); }
-    trip.events.length = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, stage.width, stage.height); ctx.scale(ratio, ratio);
+    for (const e of trip.events.slice(heard)) Audio.play(e.type); trip.events.length = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, stage.width, stage.height); ctx.scale(ratio, ratio);
     STOPS.forEach((s, k) => { const p = world.spot(s.mark.x, 4.4, s.mark.z); if (!p || k === i) return; const z = Math.max(17, Math.min(30, H * 0.62 / p[2])), b = save.best[s.id]; Render.text(ctx, (k + 1) + '. ' + Data.LEVELS[k].name, p[0], p[1], z, open(k) ? '#fff0d8' : '#cfc6e2'); if (b) Render.text(ctx, '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars), p[0], p[1] + z * 1.25, z, '#ffd35c'); });
     const key = i + ' ' + (i < 0 ? '' : state(i)); if (key === card) return; card = key;
     const kbd = a => '<kbd>' + Input.keysFor(0, a) + '</kbd> or <kbd>' + Input.keysFor(1, a) + '</kbd>', l = Data.LEVELS[i], b = l && save.best[l.id];
@@ -114,7 +114,7 @@
     const s = show('levels', '<h2>Tonight’s kitchens</h2><div class="levels">' + Data.LEVELS.map((l, i) => {
       const b = save.best[l.id];
       return '<button class="level" data-l="' + i + '"' + (open(i) ? '' : ' disabled') + (i === first ? ' autofocus' : '') + '><canvas width="400" height="240"></canvas><span>' + (i + 1) + '. ' + l.name + '</span><span class="stars" aria-label="' + (b ? b.stars : 0) + ' of 3 stars">' + starsHtml(b ? b.stars : 0) + '</span><small>' + (open(i) ? (b ? 'Best ' + b.score : 'New!') : 'Finish the kitchen before it') + '</small></button>';
-    }).join('') + '</div><div class="row"><button data-back>Back</button>' + (noDrive || solid() === 'off' ? '' : '<button data-drive>Drive there</button>') + '</div>', { back: chefs });
+    }).join('') + '</div>' + (noDrive ? '<p class="light">The driving map did not start. Refresh the page (F5) to bring it back.</p>' : '') + '<div class="row"><button data-back>Back</button>' + (noDrive || solid() === 'off' ? '' : '<button data-drive>Drive there</button>') + '</div>', { back: chefs });
     const pics = [...s.querySelectorAll('canvas')]; pics.forEach((cv, i) => { if (photos[i] && solid() === 'on') cv.getContext('2d').drawImage(photos[i], 0, 0); else Render.thumb(cv, Data.LEVELS[i]); });
     onFrame = () => { /* one 3D picture per frame, kept for next time */
       const i = Data.LEVELS.findIndex((_, k) => !photos[k]); if (i < 0 || solid() !== 'on') return;

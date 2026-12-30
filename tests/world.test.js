@@ -6,7 +6,7 @@ const path = require('node:path');
 const { Data, start } = require('./helpers');
 globalThis.window = globalThis;
 globalThis.document = globalThis.document || { createElement: () => ({ getContext: () => ({}) }) };
-for (const f of ['models', 'scenery', 'drive', 'route', 'shaders', 'engine', 'art', 'render', 'world']) require(path.join(__dirname, '..', 'src', f + '.js'));
+for (const f of ['models', 'critters', 'scenery', 'drive', 'route', 'shaders', 'engine', 'art', 'render', 'world']) require(path.join(__dirname, '..', 'src', f + '.js'));
 const { Engine: E, World, Models: M, Render } = globalThis.MSC;
 
 function stage() {
@@ -113,7 +113,7 @@ test('the still opening shot cuts to the whole kitchen before the count reaches 
 test('what never moves is drawn once, and again only when the camera or the kitchen changes', () => {
   const e = Object.create(E.Engine.prototype); let parts = 0, id = 0;
   const gl = new Proxy({}, { get: (o, k) => k === 'drawElementsInstanced' ? (...a) => { parts += a[4]; } : k === 'checkFramebufferStatus' ? () => 1 : k === 'getInternalformatParameter' ? () => [4] : typeof k === 'string' && k.startsWith('create') ? () => ({ id: id++ }) : typeof k === 'string' && k === k.toUpperCase() ? 1 : () => null });
-  const prog = { u: { uFar: { at: 0 } } }; Object.assign(e, { gl, canvas: {}, quality: 'medium', scale: 1, targets: null, liveSets: [0, 1].map(() => ({ buf: {}, vaos: new Map() })), meshes: new Map(), common: {}, progs: { medium: { main: prog, ao: prog } }, use: () => {}, quad: () => {} });
+  const prog = { u: { uFar: { at: 0 } } }; Object.assign(e, { gl, canvas: {}, quality: 'medium', scale: 1, targets: null, liveSets: [0, 1].map(() => ({ buf: {}, vaos: new Map() })), meshes: new Map(), common: { mirror: { u: { uVP: { at: 0 }, uFlat: { at: 0 } } } }, progs: { medium: { main: prog, ao: prog } }, use: () => {}, quad: () => {} });
   const g = start('treehouse'), w = stage(), near = new M.Parts(), far = new M.Parts(), live = new M.Parts(), wild = new M.Parts(); M.kitchen(near, g); const place = V.build(far, g); V.life(wild, place, 1); w.engine.quality = 'medium'; w.furnish(g, live, []);
   const base = { w: 1920, h: 950, dpr: 1, near: [e.freeze(near)], far: [e.freezeWide(far)], parts: live, wild, scene: place.look, mood: { light: [0.4, 0.8, 0.3], sunlight: [1, 1, 1], fog: [0, 0, 0, 0], exposure: 1, saturation: 1 }, sky: {}, center: [5, 0, 4], radius: 8, lights: [], time: 1, dt: 0.016, hold: true };
   const frame = o => { parts = 0; e.render({ ...base, cam: w.gameCamera(g, 1920, 950, 0.016, {}), ...o }); return parts; }; g.phase = 'play';
@@ -159,7 +159,7 @@ test('the bus and the signs draw in every state', () => {
 });
 test('driving draws a frame: seen from the front and above, the bus always in view, never more than eight lights', () => {
   const D = globalThis.MSC.Drive, w = stage(); let f = null, built = 0;
-  Object.assign(w, { parts: new M.Parts(), wild: new M.Parts(), mode: 'pick', sky: () => ({}) }); w.engine = { paper: () => ({}), freezeWide: () => { built++; return []; }, render: o => { f = o; } };
+  Object.assign(w, { parts: new M.Parts(), wild: new M.Parts(), mode: 'pick', sky: () => ({}) }); w.engine = { paper: () => ({}), freezeWide: () => { built++; return []; }, hide() {}, render: o => { f = o; } };
   const o = { chefs: ['flan', 'mochi'], k: 0.5, state: () => 1 }, screen = (x, y, z) => { const m = E.mul4(E.perspective(f.cam.fov, f.w / f.h, 1, 160, 0, 0), E.look(f.cam.eye, f.cam.at)), q = [0, 1, 3].map(r => m[r] * x + m[r + 4] * y + m[r + 8] * z + m[r + 12]); return [q[0] / q[2], q[1] / q[2]]; };
   for (const [W, H] of [[1920, 950], [1024, 768]]) for (let i = 0; i < 8; i++) {
     const d = new D.Drive(i);
@@ -169,7 +169,7 @@ test('driving draws a frame: seen from the front and above, the bus always in vi
       const p = screen(d.x, 1, d.z); assert.ok(Math.abs(p[0]) < 0.93 && Math.abs(p[1]) < 0.86, 'bus at ' + p.map(v => v.toFixed(2)) + ' of ' + d.x.toFixed(1) + ',' + d.z.toFixed(1));
     }
   }
-  assert.equal(built, 9, 'the map and its weather are built once'); assert.equal(w.mode, '', 'the next menu starts with a cut');
+  assert.equal(built, 14, 'the map, what its waters mirror and its weather are built once'); assert.equal(w.mode, '', 'the next menu starts with a cut');
   for (const [W, H] of [[1920, 950], [1280, 1024], [1024, 768], [900, 950]]) {
     const d = new D.Drive(0); for (let t = 0; t < 200; t++) w.drive(d, W, H, 1, 1 / 60, { ...o, wide: true }); const c = f.cam, m = E.mul4(E.perspective(c.fov, W / H, 1, c.far, 0, 0), E.look(c.eye, c.at)); w.engine.vp = m;
     for (const x of [-34, 34]) for (const z of [-28, 28]) { const q = [0, 1, 2, 3].map(r => m[r] * x + m[r + 8] * z + m[r + 12]); assert.ok(q.slice(0, 3).every(v => Math.abs(v) < q[3]), 'the whole board fits, back edge too, at ' + W + 'x' + H); }
@@ -191,7 +191,7 @@ test('the map and the kitchens share their lands, and the bus waits by each kitc
   const skies = Route.skies(); assert.equal(skies.length, 8); for (const s of skies) assert.ok(s.parts.count > 40);
 });
 test('every shape on the map faces outwards, because the map does not draw back sides', () => {
-  const { Drive: D, Route } = globalThis.MSC, land = new M.Parts(), wild = new M.Parts(), bus = new M.Parts(); Route.build(land); Route.life(wild, 1, 0, 0, 99); Route.signs(wild, 1, () => 1, 0);
+  const { Drive: D, Route } = globalThis.MSC, land = new M.Parts(), wild = new M.Parts(), bus = new M.Parts(); Route.build(land); Route.life(wild, 1, 0, 0, 0); Route.signs(wild, 1, () => 1, 0);
   Route.bus(bus, { t: 1, v: 3, steer: 0.3, spin: 1, lean: 0, dash: 1, stop: false, chefs: ['flan', 'mochi'], team: ['#ff0000', '#00ff00'], cheer: true }); const seen = new Set();
   for (const [set, end] of [[land, '~'], [wild, '~'], [bus, ''], [bus, '~'], ...Route.skies().map(s => [s.parts, '~'])]) for (const [name, q] of set.batches) {
     for (let i = 0; i < q.n; i++) { const m = q.data.subarray(i * 36, i * 36 + 12); assert.ok(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]) >= 0, name + ' is mirrored'); }
@@ -203,4 +203,69 @@ test('every shape on the map faces outwards, because the map does not draw back 
 });
 test('the painted ground gives each land its colour', () => {
   const { Drive: D, Route } = globalThis.MSC, g = Route.tint(), seen = new Set(); for (const s of D.SITES) { const x = Math.round((s.x - g.at[0]) * g.at[2] * g.w), z = Math.round((s.z - g.at[1]) * g.at[3] * g.h), o = (z * g.w + x) * 4; assert.equal(g.data[o + 3] % 8, 0); seen.add([0, 1, 2].map(k => g.data[o + k] >> 4).join()); } assert.ok(seen.size >= 7, 'colours: ' + seen.size);
+});
+/* an engine whose graphics card is a list of buffers */
+function bench() {
+  const e = Object.create(E.Engine.prototype); let bound = null; const gl = new Proxy({}, { get: (o, k) => k === 'createBuffer' ? () => ({ d: null }) : k === 'bindBuffer' ? (t, b) => { bound = b; } : k === 'bufferData' ? (t, d) => { bound.d = Float32Array.from(d); } : k === 'bufferSubData' ? (t, at, d) => { bound.d.set(d, at / 4); } : typeof k === 'string' && k === k.toUpperCase() ? 1 : () => null });
+  return Object.assign(e, { gl, geo: () => ({ c: 3 }), vao: () => ({}), point: () => {} });
+}
+test('what is taken out of the map comes back exactly as it was, also when two things share a mesh', () => {
+  const b = new M.Parts(), { things } = globalThis.MSC.Route.build(b), e = bench(), list = e.freezeWide(b), copy = () => [...list.where].map(([n, w]) => [n, Float32Array.from(w.buf.d)]), before = copy(), some = things.filter(g => g.bits.length).slice(0, 40); assert.ok(some.length > 20);
+  for (const g of some) { e.hide(list, g.bits, true); for (const [n, a, z] of g.bits) for (let i = a; i < z; i++) { const w = list.where.get(n), o = w.to[i] * M.STRIDE; assert.ok(w.buf.d.subarray(o, o + 12).every(v => v === 0), n + ' is still there'); } }
+  assert.notDeepEqual(copy(), before); for (const g of some.reverse()) e.hide(list, g.bits, false); assert.deepEqual(copy(), before);
+});
+test('things turn see-through while the bus is in them, and solid again behind it', () => {
+  const D = globalThis.MSC.Drive, w = stage(), hid = []; let f = null;
+  Object.assign(w, { parts: new M.Parts(), wild: new M.Parts(), mode: 'pick', sky: () => ({}) }); w.engine = { paper: () => ({}), freezeWide: () => [], hide: (l, bits, gone) => hid.push(gone), render: o => { f = o; } };
+  const d = new D.Drive(0), o = { chefs: ['flan', 'mochi'], k: 1, state: () => 1 }, go = n => { for (let i = 0; i < n; i++) w.drive(d, 1920, 950, 1, 1 / 60, o); }; go(2); const s = D.SOFT.find(p => p.kind === 'pumpkin'), g = w.map.things.find(q => q.prop === s); assert.ok(g, 'the pumpkin is on the list');
+  const put = (x, z) => Object.assign(d, { x, z, px: x, pz: z }), home = [d.x, d.z];
+  put(s.x, s.z); go(60); assert.equal(g.k, 1, 'not before the shadows of the map are drawn'); w.engine.farKey = w.map.land[0]; go(3); assert.ok(g.k < 1 && g.k > 0.3, 'it fades, it does not jump'); go(90); assert.equal(g.k, 0.3); assert.equal(s.ghost, true); assert.ok(w.map.ghosts.count > 0); assert.ok(hid.includes(true));
+  put(...home); go(90); assert.equal(g.k, 1); assert.equal(s.ghost, false); assert.equal(hid.filter(v => v).length, hid.filter(v => !v).length, 'everything taken out was put back');
+});
+test('what never blocks the bus still never hides it: something tall in front of it fades', () => {
+  const D = globalThis.MSC.Drive, w = stage(); Object.assign(w, { map: null, trip: { v: 0 } }); const things = []; globalThis.MSC.Route.build(new M.Parts()).things.forEach(g => things.push(Object.assign(g, { k: 1 })));
+  w.engine = { farKey: 1, hide() {} }; w.map = { things, ghosts: new M.Parts(), land: [1], sheets: [...Array(9)].map(() => ({})) }; w.trip.events = []; const tall = things.filter(g => g.h > 2 && g.prop); assert.ok(tall.length > 5);
+  for (const g of tall) { for (let i = 0; i < 90; i++) w.fade(g.x, g.z - Math.min(1.5, g.h * D.HIDE * 0.7), 1 / 60); assert.ok(g.k <= 0.42, g.prop.kind + ' hides the bus: ' + g.k); }
+});
+test('a mirror leaves the water line where it is, turns the rest upside down, and a pond draws only in its own box', () => {
+  const e = bench(), sent = [], calls = []; e.gl = new Proxy({}, { get: (o, k) => k === 'uniformMatrix4fv' ? (l, t, m) => sent.push({ vp: Float32Array.from(m) }) : k === 'uniform1f' ? (l, v) => { sent[sent.length - 1].flat = v; } : typeof k === 'string' && k === k.toUpperCase() ? k : (...a) => { calls.push([k, ...a]); } });
+  Object.assign(e, { shadowS: {}, common: { mirror: { u: { uVP: { at: 0 }, uFlat: { at: 0 } } } }, use() {}, draw() {}, into() {} });
+  const vp = E.mul4(E.perspective(0.6, 2, 1, 100, 0, 0), E.look([3, 20, 14], [3, 0, 0])), at = (m, x, h, z) => [0, 1, 2, 3].map(r => m[r] * x + m[r + 4] * h + m[r + 8] * z + m[r + 12]), same = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-3, v + ' is not ' + b[i]));
+  const n = e.mirror({ mood: {} }, { vp }, [{ y: -0.5, list: [] }, { y: 0.13, x: 3, z: 0, r: 2, list: [] }, { y: 0.13, x: 300, z: 0, r: 2, list: [] }], { w: 400, h: 200 }); assert.equal(n, 2, 'a pond out of view costs nothing');
+  [-0.5, 0.13].forEach((y, i) => { same(at(sent[i].vp, 2, y, 1), at(vp, 2, y, 1)); same(at(sent[i].vp, 2, y + 3, 1), at(vp, 2, y - 3, 1)); assert.ok(sent[i].flat > y && sent[i].flat < y + 0.05); });
+  const box = calls.find(c => c[0] === 'scissor'); assert.ok(box[1] > 0 && box[2] > 0 && box[3] < 400 && box[4] < 200); assert.equal(calls.filter(c => c[0] === 'enable' || c[0] === 'disable').pop().join(), 'disable,SCISSOR_TEST');
+  const { sheets, things } = globalThis.MSC.Route.build(new M.Parts()); assert.equal(sheets[0].y, globalThis.MSC.Drive.SEA); for (const s of sheets) assert.ok(s.b.count > 0, 'a water with nothing in it'); assert.ok(things.some(g => g.soft && g.wet.length)); for (const g of things) for (const [i, bits] of g.wet) for (const [k, p, q] of bits) assert.ok(q > p && q <= sheets[i].b.batches.get(k).n);
+});
+test('a frame of the map leaves the graphics card as it found it', () => {
+  const on = new Set(), mask = {}; let face = '', drawn = 0; const e = bench(); e.gl = new Proxy({}, { get: (o, k) => k === 'enable' ? v => on.add(v) : k === 'disable' ? v => on.delete(v) : k === 'cullFace' ? v => { face = v; } : k === 'colorMask' || k === 'depthMask' ? (...v) => { mask[k] = v.every(Boolean); } : typeof k === 'string' && k === k.toUpperCase() ? k : () => null });
+  const prog = { u: { uVP: { at: 0 }, uFlat: { at: 0 } } }, T = { w: 800, h: 400, mirror: { w: 400, h: 200 }, flat: {}, ldr: {} }; Object.assign(e, { canvas: {}, common: { mirror: prog, roam: prog, water: prog, back: prog, edge: prog }, targets: T, shadowL: {}, shadowS: {}, use() {}, draw() { drawn++; }, into() {}, quad() {}, stream: () => [], cast() {} });
+  const vp = E.mul4(E.perspective(0.6, 2, 1, 100, 0, 0), E.look([0, 20, 14], [0, 0, 0])), ghosts = new M.Parts(); ghosts.add('ball', M.paint('#ffffff'), 0, 0, 0, 1);
+  e.roam({ mood: { sunlight: [1, 1, 1], ambient: [1, 1, 1], fog: [0, 0, 0, 0], exposure: 1, saturation: 1 }, lights: [], ground: {}, center: [0, 0, 0], ghosts, sheets: [{ y: -0.5, list: [] }, { y: 0.1, x: 0, z: 0, r: 2, list: [] }] }, { vp, eye: [0, 20, 14], S0: {}, air: {}, R: 1, span: 1, land: [[{ name: 'x', wet: true }, { name: 'tuft' }]], live: [], wild: [] });
+  assert.ok(drawn > 5); for (const k of ['BLEND', 'SCISSOR_TEST', 'CULL_FACE', 'DEPTH_TEST']) assert.ok(!on.has(k), k + ' is left on'); assert.equal(face, 'BACK'); assert.deepEqual(mask, { colorMask: true, depthMask: true });
+});
+test('every animal is smooth, sound and light enough to have many of', () => {
+  const C = globalThis.MSC.Critters, T = 't', args = { bird: ['#88aaff', T], moth: ['#88aaff', T, true], hopper: ['#ddccbb', T, true], duck: ['#ffee88', 1, T], cat: ['#aa8866', T, true], penguin: [T], snail: ['#ffaacc', T], frog: [T], whale: [T], owl: [T], mouse: [0, T], jelly: [0, T], hen: [0, T], glider: [0, T] }; assert.deepEqual(Object.keys(args).sort(), Object.keys(C).filter(k => typeof C[k] === 'function').sort());
+  for (const k in args) for (const t of [0, 0.4, 3.9]) {
+    const b = new M.Parts(); C[k](b, ...args[k].map(a => a === T ? t : a)); let light = 0; assert.ok(b.count > 4, k);
+    for (const [n, q] of b.batches) { light += q.n * M.mesh(n + '~').idx.length / 3; assert.ok(M.mesh(n + '~').idx.length <= M.mesh(n).idx.length, n + '~ is not lighter'); assert.ok(q.data.subarray(0, q.n * M.STRIDE).every(Number.isFinite), k + ' ' + n); assert.ok(!n.startsWith('box'), k + ' is made of boxes'); }
+    assert.ok(light < 4000, k + ': ' + light + ' triangles');
+  }
+});
+test('trees on the shore rustle too, once', () => {
+  const w = stage(), out = []; const { things } = globalThis.MSC.Route.build(new M.Parts()); w.engine = { farKey: 1, hide() {} }; w.map = { things, ghosts: new M.Parts(), land: [1], sheets: [...Array(9)].map(() => ({})) }; w.trip = { v: 3, events: out }; w.event = () => {};
+  const g = things.find(q => q.kind === 'tree'); assert.ok(g); for (let i = 0; i < 30; i++) w.fade(g.x, g.z, 1 / 60); const mine = out.filter(q => q.x === g.x && q.z === g.z); assert.equal(mine.length, 1); assert.equal(mine[0].type, 'rustle');
+});
+test('on the map the bus reaches everything small, also by the shore and round the landmarks', () => {
+  const D = globalThis.MSC.Drive, { things } = globalThis.MSC.Route.build(new M.Parts()), kinds = ['pumpkin', 'hay', 'block', 'crates', 'corn', 'planter', 'rock', 'reeds', 'tree', 'crystal']; for (const k of kinds) assert.ok(things.some(g => (g.kind || g.prop && g.prop.kind) === k), k);
+  for (const g of things.filter(g => g.soft)) { let near = 1e9; for (let a = 0; a < 24; a++) for (let r = 0; r < 3; r += 0.1) { const x = g.x + Math.sin(a * 0.262) * r, z = g.z + Math.cos(a * 0.262) * r; if (r < near && D.inside(x, z) >= D.BUS && D.SOLID.every(s => Math.hypot(s.x - x, s.z - z) >= s.r + D.BUS)) near = r; } assert.ok(near < g.w + D.BUS, (g.kind || 'something') + ' at ' + g.x.toFixed(1) + ',' + g.z.toFixed(1) + ' cannot be driven into'); }
+});
+test('the bus is drawn with tires on land and four swimming rings on water, and does not jump between them', () => {
+  const D = globalThis.MSC.Drive, look = f => { const b = new M.Parts(); globalThis.MSC.Route.bus(b, { t: 1, v: 3, steer: 0, spin: 1, lean: 0, dash: 0, float: f, stop: false, chefs: ['flan', 'mochi'], team: ['#ff0000', '#00ff00'] }); const q = b.batches.get('donut'); return q ? q.n : 0; }; assert.equal(look(0), 0); assert.equal(look(1), 4);
+  const w = stage(); let f = null, was = null; Object.assign(w, { parts: new M.Parts(), wild: new M.Parts(), mode: 'pick', sky: () => ({}) }); w.engine = { paper: () => ({}), freezeWide: () => [], hide() {}, render: o => { f = o; } }; const i = D.BRIDGE.findIndex((b, k) => b && D.BRIDGE[k + 5] && D.BRIDGE[k - 5]), p = D.ROAD[i + 2], d = new D.Drive(0); Object.assign(d, { x: p.x - p.dz * 5, z: p.z + p.dx * 5, yaw: Math.atan2(p.dz, -p.dx) }); let low = 9, high = -9;
+  for (let t = 0; t < 110; t++) { d.step(1 / 60, { x: p.dz, z: -p.dx, dash: false }); w.drive(d, 1920, 950, 1, 1 / 60, { chefs: ['flan', 'mochi'], k: 1, state: () => 1 }); d.events.length = 0; const y = f.center[1] - 0.7; low = Math.min(low, y); high = Math.max(high, y); if (was !== null) assert.ok(Math.abs(y - was) < 0.16, 'jumps by ' + (y - was).toFixed(2)); was = y; assert.ok(w.lie.every(Number.isFinite)); }
+  assert.ok(low < D.SEA - 0.1 && high > -0.1, 'from the sea up on the bridge: ' + low.toFixed(2) + ' to ' + high.toFixed(2));
+});
+test('on a bridge the bus stays upright, also with its wheels at the edge', () => {
+  const D = globalThis.MSC.Drive, w = stage(); Object.assign(w, { parts: new M.Parts(), wild: new M.Parts(), mode: 'pick', sky: () => ({}) }); w.engine = { paper: () => ({}), freezeWide: () => [], hide() {}, render() {} }; const d = new D.Drive(0); let n = 0;
+  D.ROAD.forEach((p, i) => { if (!D.BRIDGE[i] || D.coast(p.x, p.z) > -0.3) return; for (const k of [-1.6, 0, 1.6]) { const x = p.x - p.dz * k, z = p.z + p.dx * k, yaw = Math.atan2(p.dx, p.dz); Object.assign(d, { x, z, yaw, px: x, pz: z, pyaw: yaw, v: 0 }); w.lie = null; w.drive(d, 1920, 950, 1, 1 / 60, { chefs: ['flan', 'mochi'], k: 1, state: () => 1 }); assert.ok(w.lie.every(v => Math.abs(v) < 0.02), 'leans ' + w.lie.map(v => v.toFixed(2)) + ' at ' + k); n++; } }); assert.ok(n > 10);
 });

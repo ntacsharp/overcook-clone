@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { Data, start } = require('./helpers');
-for (const f of ['models', 'scenery']) require(path.join(__dirname, '..', 'src', f + '.js'));
+for (const f of ['models', 'critters', 'scenery']) require(path.join(__dirname, '..', 'src', f + '.js'));
 const M = globalThis.MSC.Models, V = globalThis.MSC.Scenery;
 
 function check(b, label) {
@@ -61,4 +61,8 @@ test('the light shapes used by scenery are sound, and making one leaves the full
     assert.ok(m.pos.every(Number.isFinite) && m.nor.every(Number.isFinite), n); assert.ok(m.idx.every(i => i < m.pos.length / 3), n);
     for (let i = 0; i < m.nor.length; i += 3) assert.ok(Math.abs(Math.hypot(m.nor[i], m.nor[i + 1], m.nor[i + 2]) - 1) < 0.02, n + '~ normal');
   }
+});
+test('every chef wears a hat with a ribbon in the colour of the player, and the caramel is one smooth skin', () => {
+  for (const id of ['flan', 'pip', 'mochi', 'nimbus']) { const b = new M.Parts(); M.chef(b, id, { t: 1, scarf: '#ff7a6e' }); assert.equal(b.batches.get('toque') && b.batches.get('toque').n, 1, id); assert.ok(b.batches.get('disc').n >= 1, id); assert.equal((b.batches.get('caramel') || { n: 0 }).n, id === 'flan' ? 1 : 0, id); }
+  const g = M.mesh('caramel'); let low = 9, high = -9; for (let i = 0; i < g.pos.length; i += 3) { low = Math.min(low, g.pos[i + 1]); high = Math.max(high, g.pos[i + 1]); } assert.ok(low > 0.38 && high > 0.5, low + ' ' + high); /* no long strands */
 });
