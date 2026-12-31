@@ -46,6 +46,11 @@ test('the seat of someone who dropped out is kept for them until the round ends'
   const w = world(), token = 'c'.repeat(16); const a = w.friend('Linh', { token }); w.friend('Minh'); w.friend('Hoa'); w.room.begin(LEVEL, { best: { x: 1 }, all: true }); w.room.play(new Game(Data.LEVELS[LEVEL], { seed: 1, chefs: 4 })); w.pass(300); assert.deepEqual(a.last('round').best, { x: 1 });
   a.visit.leave(); w.pass(500); assert.equal(w.friend('New').end, 'full'); const back = w.friend('Linh', { token }); assert.equal(back.end, null); assert.equal(back.last('round').me, 1); back.visit.leave(); w.pass(500); w.room.map({ at: 0 }); assert.equal(w.friend('New').end, null);
 });
+test('a friend can change chef in the room, but not to one that does not exist, nor in the middle of a round', () => {
+  const w = world(), a = w.friend('Linh'), b = w.friend('Minh'), ask = chef => { a.visit.tell({ k: 'chef', chef }); w.pass(300); return b.last('room').people[1][1]; };
+  assert.equal(ask('bao'), 'bao'); assert.equal(ask('dragon'), 'bao'); assert.equal(ask({}), 'bao'); w.room.change({ chef: 'pip' }); w.pass(300); assert.equal(a.last('room').people[0][1], 'pip');
+  w.play(); assert.deepEqual(a.last('round').chefs, ['pip', 'bao', 'pip']); assert.equal(ask('mochi'), 'bao'); w.room.lobby(); assert.equal(ask('mochi'), 'mochi'); assert.equal(a.end, null);
+});
 test('left alone, the creator runs two chefs; a sealed half never stays empty', () => {
   const w = world(); assert.ok(w.room.alone); assert.deepEqual(w.room.begin(LEVEL), ['flan', 'mochi']);
   const a = w.friend('Linh'), b = w.friend('Minh'), g = w.play(SPLIT); assert.ok(!w.room.alone); const side = g.players[1].spawn; a.visit.leave(); w.pass(500); assert.equal(g.players[2].spawn, side); assert.ok(!w.room.alone);

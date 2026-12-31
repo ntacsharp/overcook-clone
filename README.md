@@ -37,7 +37,7 @@ Press F11 for full screen. Playing online needs the game on a web address, see b
 
 ## Play online
 Press Play online, pick a name and a chef, and send the link to up to three friends. They open it, and everybody waits in the
-lobby until you go on. Each person has one chef on their own computer and may use either set of keys or a gamepad.
+lobby until you go on. Everyone can change chef there; Room and link on the map brings the whole room back to it. Each person has one chef on their own computer and may use either set of keys or a gamepad.
 - The room plays with the stars and open kitchens of whoever made it. Only their game is saved.
 - Everyone pushes the bus; only the room's maker starts a kitchen, pauses it or goes on after it.
 - With three or four chefs orders come faster and the star goals are higher.

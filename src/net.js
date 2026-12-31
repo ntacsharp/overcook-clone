@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const { Sync } = root.MSC, { Queue, Packer } = Sync;
-  const VERSION = 1, SEATS = 4, SILENT = 10000, WAIT = 20000, EVERY = 3;
+  const VERSION = 2, SEATS = 4, SILENT = 10000, WAIT = 20000, EVERY = 3;
   const key = n => { const abc = 'abcdefghjkmnpqrstuvwxyz23456789', a = new Uint8Array(n); globalThis.crypto.getRandomValues(a); return [...a].map(v => abc[v % abc.length]).join(''); };
   const cleanName = s => [...(typeof s === 'string' ? s.slice(0, 200) : '').normalize('NFC').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()].slice(0, 12).join('').trim() || 'Chef';
 
@@ -39,6 +39,7 @@
       if (!f) return m.k === 'hi' ? this.join(c, m) : this.cut(c);
       if (m.k === 'in') { const q = Sync.cleanInputs(m); if (!q) return this.cut(c); f.queue.push(q.n, q.rows); }
       else if (m.k === 'ready') { if (m.r === this.stage.r) f.ready = true; }
+      else if (m.k === 'chef') { if (!this.game && this.ids.has(m.chef) && m.chef !== f.chef) { f.chef = m.chef; this.tellRoom(); } }
       else if (m.k === 'bye') this.cut(c);
     }
     join(c, m) {

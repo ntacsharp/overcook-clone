@@ -30,15 +30,18 @@
     const seats = () => live.host ? live.room.here.map(m => ({ name: m.name, chef: m.chef })) : live.people;
 
     /* ---------- screens ---------- */
+    /* a row of small faces to pick a chef from; redrawn when the 3D pictures are ready */
+    const faces = () => '<div class="faces">' + Art.CHEFS.map(d => '<button data-face="' + d.id + '" aria-label="' + d.name + '"><canvas width="104" height="104"></canvas></button>').join('') + '</div>';
+    function drawFaces(s) { const v = kit.icons(); if (s.drawn === v) return; s.drawn = v; s.querySelectorAll('[data-face]').forEach(b => kit.portrait(b.firstElementChild, b.dataset.face)); }
+    const choose = (s, chef) => s.querySelectorAll('[data-face]').forEach(b => { const on = b.dataset.face === chef; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     function setup(code) {
       if (root.location.protocol === 'file:') return sorry('file');
-      let drawn, chef = save.chefs[0];
-      const s = kit.show('online', '<h2>' + (code ? 'Join the kitchen' : 'Play online') + '</h2><div class="panel join"><label>Your name <input type="text" maxlength="12" autocomplete="off" spellcheck="false" autofocus></label><canvas width="260" height="260" class="me"></canvas><strong data-n></strong><div class="faces">' + Art.CHEFS.map(d => '<button data-face="' + d.id + '" aria-label="' + d.name + '"><canvas width="104" height="104"></canvas></button>').join('') + '</div></div><p class="light">' + (code ? 'You use the Player 1 keys, the Player 2 keys or a gamepad, as you like.' : 'Up to three friends can join with a link. The room plays with your stars and your open kitchens.') + '<br>Players in a room connect directly, so they can see each other’s IP address.</p><div class="row"><button data-back>Back</button><button class="big" data-go>' + (code ? 'Join' : 'Make a room') + '</button></div>', {
-        back: () => { dropHash(); kit.title(); },
-        frame: () => { const v = kit.icons(); if (v !== drawn) { drawn = v; s.querySelectorAll('[data-face]').forEach(b => kit.portrait(b.firstElementChild, b.dataset.face)); kit.portrait(s.querySelector('.me'), chef); } }
+      let chef = save.chefs[0];
+      const s = kit.show('online', '<h2>' + (code ? 'Join the kitchen' : 'Play online') + '</h2><label class="name light">Your name <input type="text" maxlength="12" autocomplete="off" spellcheck="false" autofocus></label><div class="pick one"><div class="panel p1"><canvas class="stand" width="380" height="380"></canvas><strong data-n style="font-size:24px"></strong><span class="muted" data-b></span>' + faces() + '</div></div><p class="light">' + (code ? 'You use the Player 1 keys, the Player 2 keys or a gamepad, as you like.' : 'Up to three friends can join with a link. The room plays with your stars and your open kitchens.') + '<br>Players in a room connect directly, so they can see each other’s IP address.</p><div class="row"><button data-back>Back</button><button class="big" data-go>' + (code ? 'Join' : 'Make a room') + '</button></div>', {
+        back: () => { dropHash(); kit.title(); }, frame: () => { kit.stands(s); drawFaces(s); }
       });
       const name = s.querySelector('input'); name.value = save.name;
-      const paint = () => { s.querySelector('[data-n]').textContent = Art.CHEFS.find(c => c.id === chef).name; kit.portrait(s.querySelector('.me'), chef); s.querySelectorAll('[data-face]').forEach(b => { const on = b.dataset.face === chef; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); };
+      const paint = () => { const d = Art.CHEFS.find(c => c.id === chef), cv = s.querySelector('.stand'); cv.dataset.chef = chef; cv.since = kit.time() + 0.1; s.querySelector('[data-n]').textContent = d.name; s.querySelector('[data-b]').innerHTML = d.blurb + '<br><b>★ ' + d.move + '</b>'; choose(s, chef); };
       paint(); kit.on('[data-face]', b => { chef = b.dataset.face; Audio.play('ding'); paint(); });
       kit.on('[data-back]', () => { dropHash(); kit.title(); });
       const go = () => { save.name = name.value.trim() ? Net.cleanName(name.value) : ''; save.chefs[0] = chef; kit.store(); if (code) join(code); else host(); };
@@ -50,20 +53,29 @@
       kit.show('sorry', '<h2>' + head + '</h2><p class="light">' + text + '</p><div class="row"><button data-back>To the title</button>' + (code ? '<button class="big" autofocus data-again>Try again</button>' : '') + '</div>', { back: home });
       kit.on('[data-back]', home); kit.on('[data-again]', () => join(code));
     }
-    let drawnSeats = null;
+    let drawnSeats = null, stood = []; /* stood: who stands on each seat, and since when */
     function lobby() {
-      if (live.host) live.room.lobby(); drawnSeats = null;
-      const s = kit.show('lobby', '<h2 data-head></h2><div class="panel room"><div class="link"><input type="text" readonly aria-label="Link to this room"><button data-copy>Copy link</button></div><div class="seats"></div><p class="muted" data-note></p></div><div class="row"><button data-leave>Leave</button>' + (live.host ? '<button data-cozy>Cozy mode</button><button class="big" autofocus data-go>To the kitchens</button>' : '') + '</div>', { frame: paintLobby });
+      if (live.host) { kit.clear(); live.room.lobby(); } drawnSeats = null; stood = [];
+      const s = kit.show('lobby', '<h2 data-head></h2><div class="link"><input type="text" readonly aria-label="Link to this room"><button data-copy>Copy link</button></div><div class="seats"></div><p class="light" data-note></p><div class="panel yours"><strong>Your chef: <span data-n></span></strong>' + faces() + '</div><div class="row"><button data-leave>Leave</button>' + (live.host ? '<button data-cozy>Cozy mode</button><button class="big" autofocus data-go>To the kitchens</button>' : '') + '</div>', { frame: () => { paintLobby(s); kit.stands(s); drawFaces(s); } });
+      paintLobby(s);
       const link = s.querySelector('.link input'); link.value = live.link; link.addEventListener('focus', () => link.select());
       kit.on('[data-copy]', async b => { let ok = true; try { await root.navigator.clipboard.writeText(live.link); } catch (e) { link.focus(); link.select(); ok = document.execCommand('copy'); } b.textContent = ok ? 'Copied!' : 'Press Ctrl + C'; setTimeout(() => { b.textContent = 'Copy link'; }, 1800); });
-      kit.on('[data-leave]', leave); kit.on('[data-cozy]', () => { save.cozy = !save.cozy; kit.store(); live.room.change({ cozy: save.cozy }); drawnSeats = null; }); kit.on('[data-go]', kit.levels);
+      kit.on('[data-face]', b => {
+        const chef = save.chefs[0] = b.dataset.face, cv = s.querySelectorAll('.stand')[mySeat()]; kit.store(); Audio.play('ding');
+        if (cv && cv.dataset.chef === chef) cv.since = stood[mySeat()].since = kit.time() + 0.1; /* the same one again: just show the move once more */
+        else if (live.host) live.room.change({ chef }); else live.visit.tell({ k: 'chef', chef });
+      });
+      kit.on('[data-leave]', leave); kit.on('[data-cozy]', () => { save.cozy = !save.cozy; kit.store(); live.room.change({ cozy: save.cozy }); }); kit.on('[data-go]', kit.levels);
     }
+    const mySeat = () => live.host ? 0 : live.you;
     /* only when something changed */
-    function paintLobby() {
-      const s = document.querySelector('[data-name="lobby"]'), list = seats(), cozy = live.host ? live.room.cozy : live.cozy, sign = JSON.stringify([list, cozy, !!kit.icons()]); if (sign === drawnSeats) return; drawnSeats = sign;
+    function paintLobby(s) {
+      const list = seats(), cozy = live.host ? live.room.cozy : live.cozy, sign = JSON.stringify([list, cozy, mySeat()]); if (sign === drawnSeats) return; drawnSeats = sign;
       s.querySelector('[data-head]').textContent = live.host ? 'Your room' : list[0].name + '’s room';
-      s.querySelector('.seats').innerHTML = [0, 1, 2, 3].map(i => '<div class="seat p' + (i + 1) + (list[i] ? '' : ' empty') + '">' + (list[i] ? '<canvas width="208" height="208"></canvas><strong>' + esc(list[i].name) + '</strong>' : '<span>Waiting for a friend</span>') + '</div>').join('');
-      s.querySelectorAll('.seats canvas').forEach((c, i) => kit.portrait(c, list[i].chef));
+      s.querySelector('.seats').innerHTML = [0, 1, 2, 3].map(i => '<div class="seat p' + (i + 1) + (list[i] ? '' : ' empty') + '">' + (list[i] ? '<canvas class="stand" width="380" height="380"></canvas><strong>' + esc(list[i].name) + (i === mySeat() ? ' (you)' : '') + '</strong>' : '<span>Waiting for a friend</span>') + '</div>').join('');
+      stood = list.map((m, i) => stood[i] && stood[i].name === m.name && stood[i].chef === m.chef ? stood[i] : { ...m, since: kit.time() + 0.1 });
+      s.querySelectorAll('.stand').forEach((cv, i) => { cv.dataset.chef = list[i].chef; cv.since = stood[i].since; });
+      const me = list[mySeat()]; if (me) { choose(s, me.chef); s.querySelector('[data-n]').textContent = Art.CHEFS.find(c => c.id === me.chef).name; }
       s.querySelector('[data-note]').textContent = (cozy ? 'Cozy mode is on: more time and no penalties. ' : '') + (live.host ? (list.length < 2 ? 'Send the link to your friends. You can also start: they can join later.' : 'Everyone drives the bus. You choose the kitchen.') : list[0].name + ' chooses when to start.');
       const b = s.querySelector('[data-cozy]'); if (b) b.classList.toggle('on', cozy);
     }
@@ -94,7 +106,7 @@
     function hear(m) {
       switch (m.k) {
         case 'you': store('sessionStorage', String(m.token)); store('localStorage', String(m.token)); break;
-        case 'room': { const first = !live.people.length; live.people = m.people.slice(0, 4).map(([name, chef]) => ({ name: Net.cleanName(name), chef: known(chef) })); live.cozy = !!m.cozy; if (first) lobby(); break; }
+        case 'room': { const first = !live.people.length; live.people = m.people.slice(0, 4).map(([name, chef]) => ({ name: Net.cleanName(name), chef: known(chef) })); live.cozy = !!m.cozy; live.you = Number.isInteger(m.you) ? m.you : -1; if (first) lobby(); break; }
         case 'lobby': live.mirror = live.bus = null; kit.clear(); lobby(); break;
         case 'map': live.progress = { best: cleanBest(m.best), all: !!m.all }; live.mirror = live.bus = null; live.rows = []; live.near = -1; kit.map({ at: Data.LEVELS[m.at] ? m.at : 0, parked: !!m.parked, list: !!m.list }); break;
         case 'progress': if (m.best) live.progress.best = cleanBest(m.best); if (m.all !== undefined) live.progress.all = !!m.all; kit.progress(!!m.party); break;

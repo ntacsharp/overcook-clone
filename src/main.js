@@ -57,9 +57,17 @@
   /* ---------- playing online ---------- */
   /* one picture of a chef on a square canvas */
   function portrait(cv, id) { const c = cv.getContext('2d'), w = cv.width, v = icons(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, w); if (v) c.drawImage(v['chef ' + id], 0, 0, w, w); else { c.translate(w / 2, w * 0.91); c.scale(w * 0.85, w * 0.85); Art.chef(c, id, { fx: 0, fy: 0.6, t: 1 }); } }
+  /* .stand canvases show living chefs. In 3D they are windows onto world.menu(); flat, this draws them. dataset.chef says
+     who, `since` when that chef was picked: then its own move begins */
+  function stands(s) {
+    if (solid() !== 'on') s.querySelectorAll('.stand').forEach((cv, i) => {
+      const c = cv.getContext('2d'), id = cv.dataset.chef; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 380, 380); c.translate(190, 345); c.scale(212, 212);
+      Art.chef(c, id, { fx: Math.sin(t + i * 2) * 0.5, fy: 0.6, t: t + i, walk: 0, scarf: Render.TEAM[i], cheer: (t + i * 2) % 5 > 4, move: Art.move(id, t - cv.since) });
+    });
+  }
   const icons = () => solid() === 'on' && world.icons;
   const net = root.MSC.Online({
-    show, on: (s, f) => on(s, f), save, store, icons, portrait, title: () => title(), levels: () => levels(), playing: () => !!game,
+    show, on: (s, f) => on(s, f), save, store, icons, portrait, stands, time: () => t, title: () => title(), levels: () => levels(), playing: () => !!game,
     clear() { game = null; paused = false; Input.playing = false; Audio.music('menu'); },
     map(m) { game = null; paused = false; guide = m; if (m.list || !byBus()) list(); else drive(); },
     progress(cheer) { if (cheer) party = 6; if (App.screen === 'levels') list(); card = ''; },
@@ -89,16 +97,14 @@
     let drawn; const s = show('chefs', '<h2>Pick your spirits</h2><div class="pick">' + side(0) + side(1) + '</div><div class="row"><button data-solo>One person</button><button data-cozy>Cozy mode</button></div><p class="light" data-note></p><div class="row"><button data-back>Back</button><button class="big" autofocus data-go>To the kitchens</button></div>', {
       back: title,
       frame: () => {
-        if (solid() !== 'on') s.querySelectorAll('.stand').forEach((cv, i) => {
-          const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 380, 380); c.translate(190, 345); c.scale(212, 212);
-          Art.chef(c, save.chefs[i], { fx: Math.sin(t + i * 2) * 0.5, fy: 0.6, t: t + i, walk: 0, scarf: Render.TEAM[i], cheer: (t + i * 2) % 5 > 4, move: Art.move(save.chefs[i], t - picked[i]) });
-        });
+        stands(s);
         const icons = solid() === 'on' && world.icons; if (icons !== drawn) { drawn = icons; s.querySelectorAll('[data-face]').forEach(b => { const id = b.dataset.face.split(',')[1], c = b.firstElementChild.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 104, 104); if (icons) c.drawImage(icons['chef ' + id], 0, 0); else { c.translate(52, 95); c.scale(88, 88); Art.chef(c, id, { fx: 0, fy: 0.6, t: 1 }); } }); }
         const list = Input.pads();
         s.querySelectorAll('[data-pad]').forEach((e, i) => { e.textContent = (Input.padFor(i, list) ? 'Gamepad, or ' : '') + 'keys ' + ['up', 'left', 'down', 'right'].map(a => Input.keysFor(i, a)).join(' '); });
       }
     });
     const paint = () => {
+      s.querySelectorAll('.stand').forEach((cv, i) => { cv.dataset.chef = save.chefs[i]; cv.since = picked[i]; });
       s.querySelectorAll('.pick .panel').forEach((p, i) => { const d = Art.CHEFS.find(q => q.id === save.chefs[i]); p.querySelector('[data-n]').textContent = d.name; p.querySelector('[data-b]').innerHTML = d.blurb + '<br><b>★ ' + d.move + '</b>'; p.querySelectorAll('[data-face]').forEach(b => { const on = b.dataset.face === i + ',' + d.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); });
       s.querySelector('[data-solo]').classList.toggle('on', save.solo); s.querySelector('[data-cozy]').classList.toggle('on', save.cozy);
       s.querySelector('[data-note]').textContent = save.solo ? 'One person: you run both chefs. Press the Heart button to swap.' : save.cozy ? 'Cozy mode: more time, patient customers, slow burning, no penalties.' : 'Two people, one kitchen. Try Cozy mode for a calmer first night.';
@@ -354,7 +360,7 @@
     } else if (trip && mode === 'off') list();
     else if (trip && mode === 'on') road(dt);
     else if (mode === 'on') {
-      const pick = App.screen === 'chefs' ? [...ui.querySelectorAll('.stand')].map((e, i) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, id: save.chefs[i], move: t - picked[i] }; }) : null;
+      const pick = ui.querySelector('.stand') ? [...ui.querySelectorAll('.stand')].map(e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, id: e.dataset.chef, move: t - e.since }; }) : null;
       try { world.menu(W, H, ratio, dt, pick); } catch (e) { fail(e); return; }
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, stage.width, stage.height); pace(real);
     } else { menuScene(dt); if (trip) Render.text(ctx, 'Warming up the bus…', W / 2, H * 0.45, Math.min(46, W / 22), '#ffd35c'); }
