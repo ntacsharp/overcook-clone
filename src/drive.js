@@ -1,4 +1,4 @@
-/* Midnight Snack Club - the night map: an island with one land for each kitchen, the roads through them, what stands
+/* Bakery Rush - the night map: an island with one land for each kitchen, the roads through them, what stands
    where, and how the bus drives. No drawing here, so Node can test it. x right, z towards the viewer; a yaw of 0
    looks towards +z. The camera always looks from the front (+z) and above, so tall things may not stand just in
    front of the road */

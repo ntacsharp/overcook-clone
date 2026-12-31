@@ -1,4 +1,4 @@
-/* Midnight Snack Club - keyboards and gamepads. Keys are physical positions (event.code), so
+/* Bakery Rush - keyboards and gamepads. Keys are physical positions (event.code), so
    Vietnamese typing tools and other layouts do not matter. */
 (function (root) {
   'use strict';

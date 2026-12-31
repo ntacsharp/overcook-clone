@@ -1,4 +1,4 @@
-/* Midnight Snack Club - ingredients, baking, recipes, stages and their levels. */
+/* Bakery Rush - ingredients, baking, recipes, stages and their levels. */
 (function (root) {
   'use strict';
   /* mix: goes into a mixing bowl. work: what a board does to it (chop with the knife, roll with the pin).

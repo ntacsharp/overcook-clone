@@ -1,4 +1,4 @@
-/* Midnight Snack Club - the 3D stage: moods, camera, what stands where, icons. */
+/* Bakery Rush - the 3D stage: moods, camera, what stands where, icons. */
 (function (root) {
   'use strict';
   const { Art, Models: M, Scenery: V, Engine: E, Drive: D, Route, Data, Game, Render } = root.MSC;

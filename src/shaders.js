@@ -1,4 +1,4 @@
-/* Midnight Snack Club - GLSL for the 3D renderer. */
+/* Bakery Rush - GLSL for the 3D renderer. */
 (function (root) {
   'use strict';
   const HEAD = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;precision highp sampler2DShadow;\n';

@@ -1,9 +1,9 @@
-/* Midnight Snack Club - the online screens: name and chef, the lobby, and what becomes of the messages of a room.
+/* Bakery Rush - the online screens: name and chef, the lobby, and what becomes of the messages of a room.
    main.js hands in its own tools as `kit` */
 (function (root) {
   'use strict';
   const { Data, Art, Audio, Net, Sync, Drive: { STOPS } } = root.MSC;
-  const TOKEN = 'midnight-snack-club.seat';
+  const TOKEN = 'bakery-rush.seat';
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const known = id => Art.CHEFS.some(c => c.id === id) ? id : 'flan';
   const WHY = {

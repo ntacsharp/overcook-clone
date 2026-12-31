@@ -1,4 +1,4 @@
-# Midnight Snack Club - design
+# Bakery Rush - design
 
 An original co-op cooking game for two people on one PC, or up to four over the internet. It uses the
 mechanics of the co-op cooking genre (orders, chop, cook, plate, wash, dash,

@@ -1,12 +1,12 @@
-/* Midnight Snack Club - screens, saving and the main loop. */
+/* Bakery Rush - screens, saving and the main loop. */
 (function (root) {
   'use strict';
   const { Data, Game, Art, Render, Audio, Input, World, Drive: { Drive, STOPS, MARKS } } = root.MSC;
-  const STEP = 1 / 60, KEY = 'midnight-snack-club.v1';
+  const STEP = 1 / 60, KEY = 'bakery-rush.v1';
   const stage = document.getElementById('stage'), ui = document.getElementById('ui'), ctx = stage.getContext('2d');
   const save = { best: {}, all: false, name: '', chefs: ['flan', 'mochi'], cozy: false, solo: false, music: 0.5, sfx: 0.7, input: null, look: 'auto', blur: false, sharp: 1, camera: !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
   try {
-    const s = JSON.parse(localStorage.getItem(KEY)) || {};
+    const s = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('midnight-snack-club.v1')) || {}; /* saved under the game's first name */
     if (!s.sharp) delete s.blur; /* saved while motion blur was on by default */
     for (const k of Object.keys(save)) if (s[k] !== undefined && s[k] !== null) save[k] = s[k];
     if (!Array.isArray(save.chefs) || !save.chefs.every(c => Art.CHEFS.some(d => d.id === c))) save.chefs = ['flan', 'mochi'];
@@ -87,7 +87,7 @@
   /* ---------- screens ---------- */
   function title() {
     game = null; Input.playing = false; Audio.music('menu');
-    show('title', '<h1><span>Midnight</span><span>Snack Club</span></h1><p class="light">Eleven small spirits, one borrowed kitchen, and a very hungry night.</p><button class="big" autofocus data-a="play">Play</button><button data-a="online">Play online</button><div class="row"><button data-a="how">How to play</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button></div>');
+    show('title', '<h1><span>Bakery</span><span>Rush</span></h1><p class="light">Eleven small spirits, one borrowed kitchen, and a very hungry night.</p><button class="big" autofocus data-a="play">Play</button><button data-a="online">Play online</button><div class="row"><button data-a="how">How to play</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button></div>');
     on('[data-a]', b => ({ play: chefs, online: () => net.setup(), how: how, keys: () => keys(title), gfx: () => graphics(title), sound: () => sound(title) })[b.dataset.a]());
   }
   let picked = [0, 0]; /* when each player's chef was picked: that is when their move begins */

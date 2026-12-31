@@ -1,4 +1,4 @@
-/* Midnight Snack Club - the rules. No DOM here: Node can run it. */
+/* Bakery Rush - the rules. No DOM here: Node can run it. */
 (function (root) {
   'use strict';
   const { INGREDIENTS, MIXES, MIX_TIME, BAKES, BAKE_TIME, RECIPES, CRATES, RUSH } = root.MSC.Data;

@@ -1,4 +1,4 @@
-/* Midnight Snack Club - rooms. Room is the creator's side, Visit a friend's. Both talk over a line:
+/* Bakery Rush - rooms. Room is the creator's side, Visit a friend's. Both talk over a line:
    { send(text), close(), busy(), onMessage, onClose }. The lines at the bottom are WebRTC, set up by PeerJS; everything
    above them runs in Node too. */
 (function (root) {
@@ -131,7 +131,7 @@
   /* ---------- WebRTC lines through PeerJS ---------- */
   /* ICE: how browsers find a way to each other. null takes PeerJS's own list, with free public servers. To add a relay of
      your own, for networks that block direct connections: { iceServers: [{ urls: 'stun:...' }, { urls: 'turn:...', username, credential }] } */
-  const ICE = null, PREFIX = 'midnight-snack-club-';
+  const ICE = null, PREFIX = 'bakery-rush-';
   let loading = null;
   const library = () => loading || (loading = new Promise((ok, no) => { if (root.Peer) return ok(); const s = document.createElement('script'); s.src = 'src/vendor/peerjs.min.js'; s.onload = ok; s.onerror = () => { loading = null; s.remove(); no(new Error('library')); }; document.head.append(s); }));
   const options = () => ICE ? { config: ICE } : {};

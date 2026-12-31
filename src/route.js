@@ -1,4 +1,4 @@
-/* Midnight Snack Club - what the night map looks like: a board on a table, nine lands that match the kitchens in them
+/* Bakery Rush - what the night map looks like: a board on a table, nine lands that match the kitchens in them
    (same ground, plants, weather and animals), a landmark for each kitchen, and the bus. No GL here. */
 (function (root) {
   'use strict';

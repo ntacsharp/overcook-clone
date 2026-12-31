@@ -1,4 +1,4 @@
-/* Midnight Snack Club - the kitchen scene, effects and in-game display. */
+/* Bakery Rush - the kitchen scene, effects and in-game display. */
 (function (root) {
   'use strict';
   const { Art, Rules, Data } = root.MSC;

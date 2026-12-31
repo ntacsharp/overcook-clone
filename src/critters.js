@@ -1,4 +1,4 @@
-/* Midnight Snack Club - the animals. Each one is also something from a bakery: a cream puff hen, a croissant crab, a brioche bird. Drawn in the
+/* Bakery Rush - the animals. Each one is also something from a bakery: a cream puff hen, a croissant crab, a brioche bird. Drawn in the
    manner of the chefs: soft round shapes, a big head, large shiny eyes, rosy cheeks. Bodies are modelled from lumps of clay
    (Models.sculpt) and jointed: body, head, legs and tail are pieces of their own that overlap where they meet. All look towards
    +z and stand on y 0; what flies or swims has its middle there. */

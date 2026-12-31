@@ -1,4 +1,4 @@
-# Midnight Snack Club
+# Bakery Rush
 
 A cute co-op cooking game for two on one couch, or up to four over the internet. Eleven little snack spirits sneak into
 odd kitchens at night and bake for whoever is hungry. An original game: its own

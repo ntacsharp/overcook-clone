@@ -1,4 +1,4 @@
-/* Midnight Snack Club - all sound is synthesised here. Original tunes, no files. */
+/* Bakery Rush - all sound is synthesised here. Original tunes, no files. */
 (function (root) {
   'use strict';
   let ctx = null, master, musicBus, sfxBus, timer = null, step = 0, nextAt = 0, song = null, hurry = false;

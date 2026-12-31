@@ -1,4 +1,4 @@
-/* Midnight Snack Club - the world around each kitchen: land, plants, weather, creatures. No GL here. */
+/* Bakery Rush - the world around each kitchen: land, plants, weather, creatures. No GL here. */
 (function (root) {
   'use strict';
   const Town = root.MSC.Town, M = root.MSC.Models, { paint, glow, enamel, food, metal, box, face, seeded, mix, lin, toadstool, puff, raw, INK, WHITE } = M, TAU = Math.PI * 2;
