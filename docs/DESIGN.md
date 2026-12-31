@@ -5,7 +5,7 @@ mechanics of the co-op cooking genre (orders, chop, cook, plate, wash, dash,
 throw, fire). Name, characters, world, levels, art and music are its own.
 
 ## Premise
-When the town falls asleep, ten little snack spirits sneak into odd kitchens
+When the town falls asleep, eleven little snack spirits sneak into odd kitchens
 and cook for the creatures of the night. Twilight palette: plum, butter yellow,
 coral, mint. Thick soft outlines, blushing faces, squash and stretch.
 
@@ -34,13 +34,15 @@ runs by double-click and gives full control over cute faces.
 - Chop and wash carry on until finished or the chef walks away.
 - Baking: a bowl on a mixer takes the things of one mix (`MIXES`), a mix may grow into a bigger one,
   and it never burns. The dough is baked as it is or rolled on a board first (`BAKES`); an oven tray
-  takes one piece. Trays: done -> warning -> burnt -> fire. Fire spreads to neighbouring counters and
+  takes one piece. Trays: done -> warning -> burnt and on fire, after `BURN_TIME` (9 s; `burn` makes it
+  longer on the first levels, Cozy mode doubles it). From 40% of that time the bake darkens in steps (`charred`) and smokes. Fire spreads to neighbouring counters and
   is put out with the extinguisher. Burnt food and wrong mixes go in the bin.
 - Plates only accept a part that still leads to a dish on this level's menu.
 - Plates are limited; served plates return dirty where the level has a sink.
 - Only loose ingredients can be thrown. Flying food is caught by empty hands,
   or lands on counters, bowls, trays and plates; over a void it is lost.
 - A throw starts at 1.2 tiles and grows to 7 while Use is held (`THROW_NEAR`, `THROW_FAR`, `THROW_GROW`).
+- Belts move `BELT_SPEED` tiles a second; both looks read it from `Rules`. They are one plain white surface with pale arrows riding on it.
 - The serving belt takes a plate anywhere along it. It must be on an outer edge of the map: each
   tile runs straight out, `BELT_OUT` tiles past the edge, and the dish rides out through the gate
   (`game.leaving`, only for show). `game.reach` is the kitchen with its belt; both cameras fit that.
@@ -53,7 +55,7 @@ runs by double-click and gives full control over cute faces.
 - Solo mode: one person swaps between both chefs.
 
 ## Levels
-Eight stages (`STAGES`) of three levels. A stage is one place on the map with one land, light and
+Nine stages (`STAGES`) of three levels. A stage is one place on the map with one land, light and
 floor; its levels share an outer size, because the land around is fitted to it. `level.stage` names
 the place, `level.id` is the stage and a number.
 1. Treehouse Nook - baguettes with tomato or cheese, no washing up
@@ -64,12 +66,28 @@ the place, `level.id` is the stage and a number.
 6. Mushroom Hollow - portals and a hand-over counter; cream puffs and eclairs
 7. Frosted Rink - slippery floor, one hole, two, a wide one; a mix of all the doughs
 8. Comet Rooftop - platforms plus two opposite belts; everything
+9. Lava Cake Crater - lava for a floor; `lava: {first, every}` in a level sends an `ember` at a random counter or board.
+   A ring warns for `EMBER_FLY` seconds, then it burns. Never two at once, never while something burns, never at the extinguisher.
 
 ## Chefs
 `Art.CHEFS` lists them; `SKIN`, `BODY` and `HAT` in `src/models.js` hold their 3D look, `BUILD` in `src/art.js` the
 bodies for the flat look. `Art.move(id, seconds)` gives the pose of a chef's own move (`MOVES`, 1.9 s): shift, turn, roll,
 pitch and stretch, for both looks. It must begin and end at rest. `SPARKS` in `src/world.js` is what flies off. The move
-plays when a chef is picked, and in turn on the title screen; it is for show and never runs in a kitchen.
+plays when a chef is picked, and in turn on the title screen; it is for show.
+All wear the same hat (`toque`): plain white, a short band and a puff of round lobes. The player's colour is on the scarf.
+Miette, the baguette cat, is a tall loaf with a small face and cuts that follow the body (`cut`). The paint is of the kind
+`toasted`: the shaders darken what looks to the front (`TOAST`). Whatever is carried sits at 0.76, so no chef may be taller.
+A served dish makes both chefs with empty hands jump and turn (`Art.hooray`). After a round with at least one star they repeat their
+own moves under confetti (`Art.dance`), and the bus hops as it is back on the map (`party` in `src/main.js`).
+A round always leads back to the bus at that kitchen's stop, or to the level list in the flat look.
+
+## Telling things apart
+- Flour, milk and cream carry their name (`word:` in `src/models.js` has only the letters used so far). Every crate shows one big piece of what is in it.
+  A chef at a crate sees its name above it (`nameOf`).
+- The oven is a red cooker whose window slopes to the camera and has no glass, so the tray stays in view.
+- Blue means dishes: the sink (steel basin, tall tap, sponge, soap, rack for clean plates; dry when empty, water and foam only while dirty plates are in it) and the plate return, a hollow in the shape of a plate. The bin is the only black hole, and an open box as wide as its tile.
+  Plates have a broad blue rim (grey-blue when dirty), so they show on every counter.
+- What a chef faces gets four slim corners (`corners`), which go up to the roof of an oven.
 
 ## Proof
 Node tests for each rule, reachability of every level, and a bot that cooks
@@ -145,13 +163,18 @@ The rules (`game.js`) know nothing about drawing.
   `LANDS`; short side roads lead to some. Each land has one landmark (`MARKS`). Where the shore is
   close or gone (`BRIDGE`), planks and posts are drawn and `ground()` stays 0.
 - A land without room for its landmark or special things stops loading with an error that names it.
-- Eight lands (`Drive.SITES`). A land has the name
+- A lane is `WIDE` (half its width) and slimmer than the bus; bridges keep `DECK`, so the bus fits on the planks.
+- Each stop is a pie in the outline of its land (`PIE` in `src/route.js`) and a cake stall (`cx`, `cz`, chosen in
+  `src/drive.js` where it hides nothing). `stop` and `stall` draw three states: raw and shut, baked and glowing, iced with a
+  candle per star. The bus drives over both; the stall ducks.
+- `save.all` opens every kitchen without touching stars, so it can be undone.
+- Nine lands (`Drive.SITES`). A land has the name
   of its kitchen's `PLACES` entry, so both share ground, plants, weather and most animals. The bus
   also waits beside each kitchen (`Route.park`), on open ground or on a cloud, never in front.
 - The bus goes where you push; both pushes are added up. Dash: 0.45 s, then a 1.1 s rest. Grab
   or Use at a stop starts it, after the button was let go once.
 - Only big things block the bus: `SOLID` in `src/drive.js` is the houses, windmill, igloo and peaks (`HARD`), the
-  middle of four landmarks (`CORE`) and the lighthouse. A landmark's other pieces (`MARK` in `src/route.js`) are things of their own. All other
+  middle of five landmarks (`CORE`) and the lighthouse. A landmark's other pieces (`MARK` in `src/route.js`) are things of their own. All other
   things are `SOFT`: the bus drives through, they rustle and turn see-through, and so does anything tall that
   hides the bus. `Route.build` returns `things`, each with the parts it owns. `World.fade` takes a thing
   out of the finished map (`Engine.hide`) and draws it again as a ghost: first its depth only, then
@@ -196,19 +219,20 @@ The rules (`game.js`) know nothing about drawing.
   leaf. Leaves (texture `foliage`) get the most; skin, petals and other things with `soft` a little.
 
 ### Animals
-- All in `src/critters.js`. Each is also a baked good, and that must show at map size: cat = baguette, crab = croissant (its
+- All in `src/critters.js`. Each is also a baked good, and that must show at map size: crab = croissant (its
   claws too), hen = cream puff, whale = layer cake, bunny = fruit tart, duck = doughnut, penguin = eclair, snail = cinnamon
-  roll, frog = melon bread, owl = chocolate chip muffin, mouse = pizza slice, jellyfish = berry pie, bird = bun with toast
-  wings, moth = palmier. The food is the body itself, in its own shape, not a pattern on an animal. No fruit or sweets alone.
+  roll, frog = melon bread, owl = chocolate chip muffin, mouse = pizza slice, jellyfish = berry pie, bird = brioche with
+  cookie wings, moth = palmier, dragon = spicy nachos: a red chilli with jalapeno horns, tortilla chip wings and melted cheese (full grown, on four legs; neck and tail are curves of short sticks, `bend`; a single big one: it circles the volcano on the map and sits on its own rock, `L.nest`, by a kitchen). `bird` flies, `sparrow` is the same bird on the ground (`brioche` draws both). The baguette cat is a chef. The food is the body itself, in its own shape, not a pattern on an animal. No fruit or sweets alone.
 - Oven colours are shared: `CRUMB`, `DOUGH`, `GOLD`, `BROWN`, `DARK`. Shapes from the oven stand together (`lid2` is choux,
-  `frill` whipped cream, `caketop` icing that runs down, `lattice`, `crimp`, `toast`, `palmier`...).
+  `frill` whipped cream, `caketop` icing that runs down, `lattice`, `crimp`, `palmier`, `fan` a tail of three feathers...).
+- A wing is one closed outline (`slab`): round front edge, five feathers behind. Built from separate ridges it looked like an arm with a hand.
 - Crabs walk sideways, on the sand of the map (`BEACHES` in `src/drive.js`) and by the pond.
 - Skins are lumps of clay (`CLAY`) melted together (`Models.sculpt`), in the manner of the chefs: round, big
   head, shiny eyes, cheeks. Eyes and cheeks find their place on the skin by themselves (`on`), so a body can be
   changed freely. A renderer without skinning cannot bend a skin, so animals are jointed: body, neck, head, legs
-  (`limb`), tail in links, wings in two halves.
+  (`limb`), tail in links, wings in one piece.
 - An animal once was one stiff piece on a circle at constant speed and looked like wax. Now `wander` turns, walks,
-  stops and rests, all from the time alone; it returns a place and a pose. `WALK` lists strides and acts (loaf, wash,
+  stops and rests, all from the time alone; it returns a place and a pose. `WALK` lists strides and acts (preen, wash,
   peck, flap...). `foot` moves a standing foot back just as fast as the body goes forward, so it does not slip.
   Bunnies and frogs move only in the air. Tests check slipping, jumps between frames, patches, and that nothing is stiff.
 - On the map they look at the bus and step aside, or hop over it when it comes straight at them. In kitchens each walker has a patch
@@ -220,7 +244,7 @@ The rules (`game.js`) know nothing about drawing.
 ### Rooftops
 - `src/town.js`: whole houses for the map (`HOUSE`: gingerbread, teapot, cupcake, and the doughnut bakery beside the star tower), the last level's
   `tower`, small soft things (`THING`: noodle cart, parasol, washing line), and `block`, a city block for kitchen 8 with one
-  of the roofs in `ROOF`. Steam, washing and loaf cats move; fairy lights hang between the houses.
+  of the roofs in `ROOF`. Steam, washing and hopping sparrows move; fairy lights hang between the houses.
 - Kitchen 8 has 80 blocks, so what repeats has a shape of its own: `icicles` (five drops of icing in one piece), `frame` and
   `glass` (a window), `attic` (below a pitched roof), `petals` (half a parasol), `bulb`, `cord`. Made of balls and boxes
   the same city had 2 million triangles; now it has 0.6 million. The limit is 650,000 (tested).
@@ -237,6 +261,10 @@ The rules (`game.js`) know nothing about drawing.
   settles on whatever faces up.
 - Grass and weather are instanced and moved in the vertex shader, so they cost the
   processor nothing. Weather wraps inside a box and is made small over the kitchen.
+- Land and leaves have soft, broad colour only (`surf` in `src/shaders.js`, layers moss, soil, snow, foliage) and skip the fine
+  second normal map: fine grain there looked like sandpaper. Tree crowns are round lobes (`bush`), firs wavy skirts (`skirt`).
+- Lava is paint of kind `lava`: a flow made in the shader, bright by itself. In kitchens it is drawn in `life`, because the
+  still picture would freeze it. `splash`, `smoke` and `erupt` are shared with the map.
 - Creatures are pure functions of time (`life`), so any moment can be drawn.
 - The landscape has its own shadow map, drawn once per kitchen.
 - What costs time is triangles, not pixels. So scenery is sorted into patches and

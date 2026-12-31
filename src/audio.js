@@ -67,6 +67,7 @@
     ding: t => { note(sfxBus, 'sine', 1319, 1319, t, 0.6, 0.25); note(sfxBus, 'sine', 1976, 1976, t, 0.4, 0.09); },
     warn: t => note(sfxBus, 'square', 940, 940, t, 0.07, 0.07),
     fire: t => { hiss(sfxBus, t, 0.6, 0.35, 420, 'lowpass'); note(sfxBus, 'sawtooth', 500, 180, t, 0.35, 0.1); },
+    ember: t => { hiss(sfxBus, t, 1.1, 0.4, 160, 'lowpass'); note(sfxBus, 'sawtooth', 70, 45, t, 0.8, 0.22); [0, 0.45, 0.9, 1.35].forEach(d => note(sfxBus, 'square', 880, 700, t + 0.5 + d, 0.09, 0.06)); },
     fireout: t => hiss(sfxBus, t, 0.4, 0.2, 5000, 'highpass'),
     order: t => { note(sfxBus, 'triangle', 784, 784, t, 0.08, 0.13); note(sfxBus, 'triangle', 988, 988, t + 0.08, 0.13, 0.13); },
     expired: t => { note(sfxBus, 'triangle', 330, 311, t, 0.22, 0.22); note(sfxBus, 'triangle', 233, 208, t + 0.2, 0.4, 0.22); },

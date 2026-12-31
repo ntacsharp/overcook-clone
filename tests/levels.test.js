@@ -53,7 +53,7 @@ for (const level of Data.LEVELS) {
     for (const r of [a0, b0]) if (useful.some(t => t.type === 'oven' && r(t))) for (const ch of 'TE') assert.ok(useful.some(t => t.ch === ch && r(t)), 'oven without ' + ch);
   });
   test(level.id + ': the bot cooks every dish on the menu', () => {
-    const g = start(level.id); g.timeLeft = 9999;
+    const g = start(level.id); g.timeLeft = 9999; g.nextEmber = Infinity; /* the lava has its own tests */
     const bot = new Bot(g);
     for (const r of g.menu) bot.cook(r);
     assert.equal(g.stats.served + g.stats.wrong, g.menu.length);
@@ -70,7 +70,7 @@ for (const level of Data.LEVELS) {
         }
         g.step(DT, inp);
       }
-      run(g, 6);
+      g.nextEmber = Infinity; run(g, 6);
       const items = [...g.tiles.map(t => t.item), ...g.players.map(p => p.held), ...g.floor.map(f => f.item)].filter(Boolean);
       const count = items.reduce((n, it) => n + (it.kind === 'plate' ? 1 : it.kind === 'dirty' ? it.n : 0), 0) + g.tiles.reduce((n, t) => n + t.clean + t.dirty, 0) + g.returns.reduce((n, r) => n + r.n, 0);
       assert.equal(count, plates, 'plates, seed ' + seed);
@@ -81,9 +81,9 @@ for (const level of Data.LEVELS) {
     }
   });
 }
-test('eight stages of three levels, each stage one size, and every recipe is on some menu', () => {
-  assert.equal(Data.STAGES.length, 8); assert.equal(Data.LEVELS.length, 24);
+test('nine stages of three levels, each stage one size, and every recipe is on some menu', () => {
+  assert.equal(Data.STAGES.length, 9); assert.equal(Data.LEVELS.length, 27);
   for (const s of Data.STAGES) { assert.equal(s.levels.length, 3); assert.equal(new Set(s.levels.map(l => l.map.length + 'x' + l.map[0].length)).size, 1, s.id); }
   assert.deepEqual([...new Set(Data.LEVELS.flatMap(l => l.menu))].sort(), Object.keys(Data.RECIPES).sort());
-  assert.equal(new Set(Data.LEVELS.map(l => l.id)).size, 24);
+  assert.equal(new Set(Data.LEVELS.map(l => l.id)).size, 27);
 });

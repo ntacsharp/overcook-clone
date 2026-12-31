@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Data, Rules, custom, start, run, press, face, find, DT } = require('./helpers');
+const { Data, Rules, Bot, custom, start, run, press, face, find, DT } = require('./helpers');
 
 const ROOM = [
   '##t#f#C#M#O##',
@@ -68,6 +68,14 @@ test('a forgotten tray burns, starts a fire and is saved by the extinguisher', (
   p.held = null; press(g, 0, 'grab'); assert.equal(p.held.kind, 'tray');
   face(g, 0, at(g, 'T')); press(g, 0, 'grab');
   assert.equal(p.held.kind, 'tray'); assert.equal(p.held.state, 'empty');
+});
+test('every bake left in the oven warns, then burns on every level, and goes to waste', () => {
+  for (const type of ['dough', 'pastry']) {
+    const g = custom(ROOM), o = at(g, 'O'), p = g.players[0]; face(g, 0, o); p.held = ing(type); press(g, 0, 'grab');
+    run(g, 7.1); assert.equal(o.item.state, 'done'); assert.equal(o.item.danger, 0);
+    run(g, 6); assert.equal(o.item.state, 'done'); assert.ok(o.item.danger > 0.3, 'it warns first'); run(g, 4); assert.equal(o.item.state, 'burnt');
+    o.fire = 0; p.held = { kind: 'plate', parts: [] }; press(g, 0, 'grab'); assert.deepEqual(p.held.parts, [], 'nobody is served a burnt one');
+  }
 });
 test('fire spreads when ignored', () => {
   const g = custom(ROOM), s = at(g, 'O');
@@ -139,8 +147,8 @@ test('falling: chef comes back, plate and tray are never lost', () => {
 test('belts carry food to the far side and stop at a full counter', () => {
   const g = start('attic-1');
   const first = find(g, t => t.type === 'belt'), end = g.tile(12, 4);
-  first.item = ing('tomato'); run(g, 8); assert.equal(end.item && end.item.type, 'tomato');
-  first.item = ing('cheese'); run(g, 8);
+  first.item = ing('tomato'); run(g, 16); assert.equal(end.item && end.item.type, 'tomato');
+  first.item = ing('cheese'); run(g, 16);
   assert.equal(end.item.type, 'tomato'); assert.equal(g.tile(11, 4).item.type, 'cheese');
 });
 test('platform carries a chef across the pond', () => {
@@ -216,4 +224,20 @@ test('serving belt: it runs straight out of the kitchen and carries the dish off
   }
   const g = custom(ROOM, { menu: ['baguette'], weights: [1] }), p = g.players[0]; p.held = { kind: 'plate', parts: ['loaf'] };
   face(g, 0, at(g, 'P')); press(g, 0, 'grab'); assert.equal(g.leaving.length, 1); assert.deepEqual(g.leaving[0].parts, ['loaf']); run(g, 2); assert.equal(g.leaving.length, 0);
+});
+
+test('lava: a ring warns first, then the counter it showed burns, and the extinguisher can put it out', () => {
+  const { EMBER_FLY } = Rules, first = Data.LEVELS.find(l => l.id === 'ember-1').lava.first;
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const g = start('ember-1', { seed }); run(g, first - 0.5); assert.equal(g.embers.length, 0); assert.ok(!g.tiles.some(t => t.fire > 0));
+    run(g, 1); assert.equal(g.embers.length, 1); const e = g.embers[0], t = g.tile(e.x, e.y); assert.ok(['counter', 'board'].includes(t.type)); assert.ok(!(t.item && t.item.kind === 'ext')); assert.equal(t.fire, 0, 'a warning before the fire');
+    run(g, EMBER_FLY); assert.ok(t.fire > 0); assert.equal(g.embers.length, 0);
+    const bot = new Bot(g); bot.douse(); assert.ok(!g.tiles.some(q => q.fire > 0), 'put out, seed ' + seed);
+  }
+});
+test('lava never comes on top of a fire, comes less often in cozy mode, and only in the lava kitchens', () => {
+  const g = start('ember-3'); g.nextEmber = 0.1; g.tiles.find(t => t.type === 'counter').fire = 0.5; run(g, 1); assert.equal(g.embers.length, 0);
+  const count = cozy => { let n = 0; for (const seed of [1, 2, 3]) { const q = start('ember-3', { seed, cozy }); q.timeLeft = 9999; for (let i = 0; i < 60 * 400; i++) { q.step(DT, [{}, {}]); for (const t of q.tiles) t.fire = 0; n += q.events.filter(e => e.type === 'ember').length; q.events.length = 0; } } return n; };
+  const a = count(false), b = count(true); assert.ok(a > 20 && b > 8 && b < a * 0.75, a + ' and ' + b);
+  for (const l of Data.LEVELS) assert.equal(!!l.lava, l.stage === 'ember', l.id);
 });

@@ -62,12 +62,18 @@ test('the light shapes used by scenery are sound, and making one leaves the full
     for (let i = 0; i < m.nor.length; i += 3) assert.ok(Math.abs(Math.hypot(m.nor[i], m.nor[i + 1], m.nor[i + 2]) - 1) < 0.02, n + '~ normal');
   }
 });
-test('every chef wears a hat with a ribbon in the colour of the player, and the caramel is one smooth skin', () => {
-  for (const id of M.SPIRITS) { const b = new M.Parts(); M.chef(b, id, { t: 1, scarf: '#ff7a6e' }); assert.equal(b.batches.get('toque') && b.batches.get('toque').n, 1, id); assert.ok(b.batches.get('disc').n >= 1, id); assert.equal((b.batches.get('caramel') || { n: 0 }).n, id === 'flan' ? 1 : 0, id); }
+test('every chef wears the same plain white puffy hat and a scarf in the colour of the player, and the caramel is one smooth skin', () => {
+  for (const id of M.SPIRITS) { const b = new M.Parts(); M.chef(b, id, { t: 1, scarf: '#ff7a6e' }); const hat = b.batches.get('toque'), red = M.cloth('#ff7a6e'); assert.equal(hat && hat.n, 1, id); assert.deepEqual([...hat.data.subarray(24, 27)], [1, 1, 1], id); assert.ok([...b.batches.values()].some(q => { for (let i = 0; i < q.n; i++) if (red.every((v, k) => k > 2 || q.data[i * M.STRIDE + 24 + k] === v)) return true; }), id + ' shows no team colour'); assert.equal((b.batches.get('caramel') || { n: 0 }).n, id === 'flan' ? 1 : 0, id); }
   const g = M.mesh('caramel'); let low = 9, high = -9; for (let i = 0; i < g.pos.length; i += 3) { low = Math.min(low, g.pos[i + 1]); high = Math.max(high, g.pos[i + 1]); } assert.ok(low > 0.38 && high > 0.5, low + ' ' + high); /* no long strands */
 });
-test('ten chefs, each with a move of their own that begins and ends at rest and never jumps', () => {
-  const A = globalThis.MSC.Art; assert.equal(A.CHEFS.length, 10); assert.deepEqual(A.CHEFS.map(c => c.id).sort(), [...M.SPIRITS].sort()); assert.equal(new Set(A.CHEFS.map(c => c.move)).size, 10);
+test('the baguette cat has hands that hold things, and nobody pokes through what they carry', () => {
+  const top = b => { let h = -9; for (const [n, q] of b.batches) { if (!/^(body|ball|box|pill|glaze|caramel|catEar)/.test(n)) continue; const p = M.mesh(n).pos; for (let i = 0; i < q.n; i++) { const o = i * M.STRIDE, d = q.data; for (let v = 0; v < p.length; v += 3) { const at = k => d[o + k] * p[v] + d[o + k + 1] * p[v + 1] + d[o + k + 2] * p[v + 2] + d[o + k + 3]; if (Math.hypot(at(0), at(8) - 0.12) < 0.2) h = Math.max(h, at(4)); } } } return h; };
+  for (const id of M.SPIRITS) { const b = new M.Parts(); M.chef(b, id, { t: 1, scarf: '#ff7a6e', carry: true }); assert.ok(top(b) < 0.78, id + ' reaches up to ' + top(b).toFixed(2)); }
+  const hands = o => { const b = new M.Parts(), skin = M.vinyl('#f8ac10'), out = []; M.chef(b, 'miette', { t: 1, scarf: '#ff7a6e', ...o }); const q = b.batches.get('ball'); for (let i = 0; i < q.n; i++) if (skin.every((v, k) => q.data[i * M.STRIDE + 24 + k] === v)) out.push(q.data[i * M.STRIDE + 7]); return out; };
+  assert.equal(hands({}).length, 2); for (const work of ['chop', 'roll', 'wash']) assert.equal(hands({ work }).length, 2, work); assert.ok(Math.min(...hands({ carry: true })) > Math.max(...hands({})) + 0.2, 'the hands go up to carry');
+});
+test('eleven chefs, each with a move of their own that begins and ends at rest and never jumps', () => {
+  const A = globalThis.MSC.Art; assert.equal(A.CHEFS.length, 11); assert.deepEqual(A.CHEFS.map(c => c.id).sort(), [...M.SPIRITS].sort()); assert.equal(new Set(A.CHEFS.map(c => c.move)).size, 11);
   for (const { id } of A.CHEFS) {
     assert.equal(A.move(id, -0.01), null); assert.equal(A.move(id, A.MOVE_TIME), null); let was = A.move(id, 0), far = 0, parts = 0;
     const still = m => { for (const k of ['x', 'y']) assert.ok(Math.abs(m[k]) < 0.03, id + ' ' + k); for (const k of ['turn', 'roll', 'pitch']) assert.ok(Math.abs(m[k] - Math.round(m[k] / Math.PI / 2) * Math.PI * 2) < 0.05, id + ' ' + k); for (const k of ['tall', 'wide']) assert.ok(Math.abs(m[k] - 1) < 0.03, id + ' ' + k); }; still(was);
@@ -77,4 +83,12 @@ test('ten chefs, each with a move of their own that begins and ends at rest and 
     }
     assert.ok(far > 0.25, id + ' hardly moves'); still(was);
   }
+});
+test('packets, the cooker and the dish return are closed shapes that face outwards', () => {
+  for (const n of ['word:FLOUR', 'word:MILK', 'word:CREAM', 'prism:0.07,-0.47,0,0.48,0,0.48,0.1,-0.16,0.5,-0.47,0.5', 'prism:0.31,-0.13,0,0.13,0,0.03,0.12,-0.03,0.12', 'holed', 'dishwell', 'arrow']) for (const e of ['', '~']) {
+    const m = M.mesh(n + e), p = m.pos; let v = 0, bad = 0;
+    for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(q => p[m.idx[i + k] * 3 + q])), u = b.map((x, k) => x - a[k]), w = c.map((x, k) => x - a[k]), f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; v += a[0] * f[0] + a[1] * f[1] + a[2] * f[2]; if (f.reduce((s, x, k) => s + x * (m.nor[m.idx[i] * 3 + k] + m.nor[m.idx[i + 1] * 3 + k] + m.nor[m.idx[i + 2] * 3 + k]), 0) < -1e-9) bad++; }
+    assert.ok(v > 0, n + e + ' is inside out'); assert.equal(bad, 0, n + e);
+  }
+  const low = Math.min(...M.mesh('dishwell').pos.filter((v, i, a) => i % 3 === 1 && Math.hypot(a[i - 1], a[i + 1]) < 0.05 && v > -0.1)); assert.ok(low < -0.08, 'the return has a hollow');
 });

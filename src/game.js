@@ -4,8 +4,8 @@
   const { INGREDIENTS, MIXES, MIX_TIME, BAKES, BAKE_TIME, RECIPES, CRATES } = root.MSC.Data;
 
   const R = 0.31, SPEED = 4.3, DASH_SPEED = 10.5, DASH_TIME = 0.17, DASH_COOLDOWN = 0.55;
-  const CHOP_TIME = 1.8, WASH_TIME = 1.8, BURN_TIME = 12, THROW_NEAR = 1.2, THROW_FAR = 7, THROW_GROW = 5.2, THROW_SPEED = 9.5;
-  const RESPAWN = 3, RETURN_DELAY = 5, BELT_SPEED = 1.5, BELT_OUT = 1, MAX_ORDERS = 5;
+  const CHOP_TIME = 1.8, WASH_TIME = 1.8, BURN_TIME = 9, THROW_NEAR = 1.2, THROW_FAR = 7, THROW_GROW = 5.2, THROW_SPEED = 9.5;
+  const RESPAWN = 3, RETURN_DELAY = 5, BELT_SPEED = 0.75, EMBER_FLY = 2.6, BELT_OUT = 1, MAX_ORDERS = 5;
   const HOLDS = new Set(['counter', 'board', 'belt']);          // take any item
   const FLAMMABLE = new Set(['counter', 'board', 'belt', 'oven']);
   const DIRS = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
@@ -49,6 +49,7 @@
       this.menuParts = new Set(this.menu.flatMap(r => r.parts));
       this.mixes = Object.keys(MIXES).filter(m => [...this.menuParts].some(p => BAKES[p] && BAKES[p].from === m)).map(out => ({ out, need: MIXES[out] }));
       this.tiles = []; this.players = []; this.floor = []; this.flying = [];
+      this.embers = []; this.nextEmber = level.lava ? level.lava.first : Infinity; /* lava on its way to a counter */
       this.limbo = []; this.returns = []; this.leaving = []; this.orders = []; this.events = [];
       this.phase = 'ready'; this.countdown = 3; this.t = 0;
       this.timeLeft = level.time + (this.cozy ? 60 : 0);
@@ -121,6 +122,7 @@
       this.stepCookers(dt);
       this.stepBelts(dt);
       this.leaving = this.leaving.filter(d => (d.gone += dt * BELT_SPEED) < d.len);
+      this.stepLava(dt);
       this.stepFire(dt);
       this.stepReturns(dt);
       this.stepOrders(dt);
@@ -368,7 +370,7 @@
       if ((h.kind === 'bowl' || h.kind === 'tray') && h.contents.length) { this.empty(h); return true; }
       return false;
     }
-    empty(c) { c.contents = []; c.state = 'empty'; c.prog = 0; c.over = 0; }
+    empty(c) { c.contents = []; c.state = 'empty'; c.prog = 0; c.over = 0; c.danger = 0; }
 
     canPlate(parts, extra) { const all = [...parts, ...extra]; return this.menu.some(r => within(all, r.parts)); }
     /* the oven's result for a dough, or undefined when nobody ordered it */
@@ -545,6 +547,20 @@
         if (t.beltT >= 1) { n.item = t.item; n.beltT = 0; n.prog = 0; t.item = null; t.beltT = 0; }
       }
     }
+    /* A volcano nearby spits lava at the kitchen. A ring shows where it comes down, EMBER_FLY seconds ahead. Never while
+       something burns already, and never at the extinguisher */
+    stepLava(dt) {
+      const l = this.level.lava; if (!l) return;
+      this.embers = this.embers.filter(e => {
+        if ((e.t += dt) < EMBER_FLY) return true;
+        const t = this.tile(e.x, e.y); if (t.fire <= 0) { t.fire = 0.5; t.spread = 7; } this.emit('fire', t.x + 0.5, t.y + 0.5, { lava: true }); return false;
+      });
+      if ((this.nextEmber -= dt) > 0) return;
+      if (this.timeLeft < 15 || this.tiles.some(t => t.fire > 0)) { this.nextEmber = 5; return; }
+      this.nextEmber = l.every * (this.cozy ? 1.8 : 1) * (0.8 + this.rng() * 0.4);
+      const list = this.tiles.filter(t => (t.type === 'counter' || t.type === 'board') && !(t.item && t.item.kind === 'ext') && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(d => this.standable(t.x + d[0] + 0.5, t.y + d[1] + 0.5))), t = list[Math.floor(this.rng() * list.length)];
+      this.embers.push({ x: t.x, y: t.y, t: 0 }); this.emit('ember', t.x + 0.5, t.y + 0.5);
+    }
     stepFire(dt) {
       const burning = this.tiles.filter(t => t.fire > 0);
       for (const t of burning) {
@@ -608,5 +624,5 @@
   }
 
   root.MSC.Game = Game;
-  root.MSC.Rules = { partOf, within, sameParts, WALKABLE, THROW_NEAR, THROW_FAR, BELT_OUT, arc, R };
+  root.MSC.Rules = { partOf, within, sameParts, WALKABLE, THROW_NEAR, THROW_FAR, BELT_OUT, BELT_SPEED, EMBER_FLY, arc, R };
 })(typeof window !== 'undefined' ? window : globalThis);

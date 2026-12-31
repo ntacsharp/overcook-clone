@@ -31,11 +31,11 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .pick .panel { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; border-top-width: 14px; }
 .p1 { border-top-color: var(--coral) !important; } .p2 { border-top-color: var(--teal) !important; }
 .stand { width: min(190px, 21vh); height: min(190px, 21vh); }
-#ui .faces { display: grid; grid-template-columns: repeat(10, minmax(0, 46px)); gap: 5px; justify-content: center; width: 100%; padding: 0 10px; }
+#ui .faces { display: grid; grid-template-columns: repeat(11, minmax(0, 46px)); gap: 5px; justify-content: center; width: 100%; padding: 0 10px; }
 #ui .faces button { padding: 0; min-width: 0; border-width: 3px; border-radius: 13px; box-shadow: 0 3px 0 var(--ink); background: #ece2f5; line-height: 0; overflow: hidden; }
 #ui .faces canvas { width: 100%; height: auto; }
 #ui .p1 .faces .on { background: var(--coral); } #ui .p2 .faces .on { background: var(--teal); }
-@media (max-width: 1000px) { #ui .faces { grid-template-columns: repeat(5, minmax(0, 46px)); } }
+@media (max-width: 1000px) { #ui .faces { grid-template-columns: repeat(6, minmax(0, 46px)); } }
 /* with 3D on, the picker's window is a hole onto the 3D scene behind it */
 .solid .pick .panel { background: none; padding: 0 0 18px; overflow: hidden; }
 .solid .pick .panel::after { content: ""; position: absolute; inset: 27vh 0 0; background: var(--cream); z-index: -1; }

@@ -19,13 +19,14 @@
     hollow: { ...NIGHT, sunlight: [1.6, 1.8, 2.3], ambient: [0.19, 0.21, 0.38], horizon: [0.15, 0.18, 0.44], ground: [0.08, 0.12, 0.28] },
     rink: { ...NIGHT, sunlight: [1.65, 1.75, 2.1], ambient: [0.19, 0.24, 0.4], horizon: [0.18, 0.26, 0.5], zenith: [0.03, 0.07, 0.26], ground: [0.14, 0.2, 0.4], tint: [2, 2.2, 2.6], exposure: 0.9 },
     comet: { ...NIGHT, sunlight: [1.95, 1.8, 2.25], horizon: [0.28, 0.15, 0.42], ground: [0.11, 0.08, 0.25], fog: [0.022, 26, 0.06, 0.015] },
+    ember: { ...NIGHT, sunlight: [2.35, 1.6, 1.35], ambient: [0.3, 0.19, 0.24], horizon: [0.62, 0.2, 0.12], zenith: [0.12, 0.04, 0.12], ground: [0.42, 0.13, 0.05], tint: [3.4, 1.4, 1.0], sun: dir(2.6, 0.08), air: [1, 1.5], fog: [0.02, 24, 0.045, 0.02] },
     title: { ...NIGHT, light: unit([-0.5, 0.75, 0.62]), sunlight: [2.1, 1.85, 2.15], ambient: [0.2, 0.18, 0.32], sun: dir(2.82, 0.13), horizon: [0.3, 0.14, 0.34], zenith: [0.03, 0.025, 0.13], ground: [0.16, 0.1, 0.27], tint: [1.9, 1.2, 1.6], air: [1, 1], disc: [6, 4.5, 2, 1], fog: [0.02, 16, 0.02, 0.03] },
     route: { ...NIGHT, light: unit([-0.6, 1, 0.35]), sunlight: [2.5, 2.3, 2.45], ambient: [0.36, 0.35, 0.46], horizon: [0.34, 0.2, 0.38], zenith: [0.08, 0.07, 0.24], ground: [0.12, 0.12, 0.22], tint: [2.2, 1.5, 1.8], sun: dir(2.75, 0.2), air: [1, 1], fog: [0, 999, 0, 0] },
     icon: { ...NIGHT, light: unit([-0.45, 1, 0.7]), sunlight: [3, 2.8, 2.6], ambient: [0.62, 0.6, 0.66] }
   };
 
   /* what flies off a thing the bus drives through */
-  const RUSTLE = { 'tree forest': ['#6fb24e', '#93b04a', '#4f9e54'], 'tree farm': ['#d98a3c', '#d8b04a'], 'tree pond': ['#5aa869', '#7fbf6a'], 'tree clouds': ['#f7c0d8', '#ffffff'], fir: ['#5a9a8c', '#dcebff'], pumpkin: ['#ff9d3a', '#6fae72'], hay: ['#e0b85c', '#fff0a0'], corn: ['#8fa845', '#f2c14a'], reeds: ['#6f9a4c', '#c9a27c'], snowman: ['#ffffff', '#dcebff'], puff: ['#ffffff', '#f3e6ff'], planter: ['#6fae72', '#ff9dbb'], cart: ['#fff4e2', '#ff8a6a'], laundry: ['#ff9dbb', '#ffffff'], parasol: ['#ffd35c', '#fff4e2'] };
+  const RUSTLE = { 'tree forest': ['#6fb24e', '#93b04a', '#4f9e54'], 'tree farm': ['#d98a3c', '#d8b04a'], 'tree pond': ['#5aa869', '#7fbf6a'], 'tree clouds': ['#f7c0d8', '#ffffff'], fir: ['#5a9a8c', '#dcebff'], pumpkin: ['#ff9d3a', '#6fae72'], hay: ['#e0b85c', '#fff0a0'], corn: ['#8fa845', '#f2c14a'], reeds: ['#6f9a4c', '#c9a27c'], snowman: ['#ffffff', '#dcebff'], puff: ['#ffffff', '#f3e6ff'], planter: ['#6fae72', '#ff9dbb'], char: ['#ffe9cf', '#6b4336'], ember: ['#ff7a24', '#4a2f34'], vent: ['#ff7a24', '#8d7484'], cart: ['#fff4e2', '#ff8a6a'], laundry: ['#ff9dbb', '#ffffff'], parasol: ['#ffd35c', '#fff4e2'] };
   /* what flies off a chef doing their own move: [when, from 0 to 1, how high, how many, colours, how] */
   const RAIN = { g: 5, up: 0.1, v: 0.35, r: 0.045, life: 0.6 }, FLASH = { shape: 'star', glow: 1.7, r: 0.07, up: 1.6, g: 2 };
   const SPARKS = {
@@ -33,8 +34,10 @@
     mochi: [[0.2, 0.05, 6, ['#ffffff'], { up: 0.6, g: 1, r: 0.07, life: 0.45 }], [0.68, 0.4, 9, ['#ff7ea6', '#ffd0e0'], { shape: 'heart', up: 1.7, g: 0.5, r: 0.09, life: 1 }]], nimbus: [...[0.24, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72].map(k => [k, 0.35, 4, ['#8fd0ff', '#cfeaff'], RAIN]), [0.8, 0.7, 7, ['#ff8fae', '#ffd35c', '#7fe3d0', '#9fb8ff'], FLASH]],
     bao: [[0.46, 0.7, 9, ['#ffffff', '#f4efff'], { up: 1.5, g: -0.6, r: 0.13, v: 1, life: 1 }], ...[0.58, 0.7, 0.82].map(k => [k, 0.4, 4, ['#ffffff'], { up: 0.8, g: -0.4, r: 0.1, life: 0.7 }])], cinna: [0.12, 0.26, 0.4, 0.62, 0.76, 0.9].map(k => [k, 0.1, 4, ['#a8622e', '#fff8ec', '#e8ab66'], { up: 1.3, g: 6, r: 0.045 }]),
     ginger: [0, 1, 2, 3, 4, 5, 6].map(i => [i / 8 + 0.03, 0.05, 3, ['#ffffff', '#ff6a6a', '#5fd08a'], { up: 1.3, g: 6, r: 0.04 }]), dottie: [0.1, 0.25, 0.4, 0.55, 0.7].map(k => [k, 0.6, 5, ['#ffffff', '#ffd35c', '#ff8fae', '#7fe3d0'], { up: 1.6, g: 5, v: 1.9, r: 0.045 }]),
-    toasty: [[0.29, 0.1, 10, ['#ffb347', '#ffe08f'], { ...FLASH, up: 2.4, g: 7 }], [0.75, 0.05, 6, ['#c98440', '#ffe3a8'], { up: 1.2, g: 6, r: 0.045 }]], minty: [...[0.1, 0.24, 0.38, 0.52].map(k => [k, 0.6, 4, ['#a9f0d2', '#ffffff'], { up: 1.4, g: 4, v: 1.4, r: 0.055 }]), [0.8, 0.8, 7, ['#ffe27a', '#ffffff'], FLASH]]
+    toasty: [[0.29, 0.1, 10, ['#ffb347', '#ffe08f'], { ...FLASH, up: 2.4, g: 7 }], [0.75, 0.05, 6, ['#c98440', '#ffe3a8'], { up: 1.2, g: 6, r: 0.045 }]], minty: [...[0.1, 0.24, 0.38, 0.52].map(k => [k, 0.6, 4, ['#a9f0d2', '#ffffff'], { up: 1.4, g: 4, v: 1.4, r: 0.055 }]), [0.8, 0.8, 7, ['#ffe27a', '#ffffff'], FLASH]],
+    miette: [[0.3, 0.1, 6, ['#d98a3e', '#ffe6c4'], { up: 1.1, g: 6, r: 0.04 }], [0.62, 0.75, 8, ['#ff8fae', '#ffd35c'], { shape: 'heart', up: 1.5, g: 0.6, r: 0.08, life: 1 }], [0.9, 0.05, 6, ['#d98a3e', '#ffe6c4'], { up: 1.2, g: 6, r: 0.045 }]]
   };
+  const CONFETTI = ['#ffd35c', '#ff8fae', '#7fe3d0', '#8fc1ff'];
   class World {
     constructor(canvas) {
       this.canvas = canvas; this.engine = new E.Engine(canvas); this.parts = new M.Parts(); this.wild = new M.Parts(); this.iconParts = new M.Parts(); this.skies = {}; this.ids = new WeakMap(); this.nextId = 1; this.last = new WeakMap();
@@ -135,7 +138,8 @@
         case 'fall': this.burst(x, 0, z, 9, ['#ffffff', '#d9e7ff'], { r: 0.12, up: 1 }); break;
         case 'respawn': case 'plate': this.burst(x, 0.6, z, 9, ['#ffe27a', '#ff9dbb', '#8fc1ff'], st); break;
         case 'portal': this.burst(x, 0.2, z, 14, ['#c98bff', '#7cf0dc'], { glow: 2.4, v: 1.8, up: 2.6, g: 2 }); break;
-        case 'fire': this.shake = 0.3; this.burst(x, up, z, 14, ['#ff6a2a', '#ffc13a'], { glow: 4, up: 3, r: 0.08 }); break;
+        case 'ember': this.shake = 0.22; break;
+        case 'fire': if (e.lava) this.burst(x, up, z, 22, ['#ff6a1a', '#ffc548', '#ff3a12'], { glow: 3.2, v: 2.4, up: 4, g: 9, r: 0.13, life: 0.9 }); this.shake = 0.3; this.burst(x, up, z, 14, ['#ff6a2a', '#ffc13a'], { glow: 4, up: 3, r: 0.08 }); break;
         case 'fireout': this.burst(x, up, z, 10, ['#ffffff', '#dcdcf0'], { r: 0.15, up: 1.4, g: 0.5, life: 0.9 }); break;
         case 'trash': this.burst(x, up, z, 5, ['#8d7bb5'], { up: 1.8 }); break;
         case 'heart': this.burst(x, 1, z, 5, ['#ff5c86', '#ff9dbb'], { shape: 'heart', up: 1.6, g: -0.4, r: 0.1, life: 1.1, v: 0.6 }); break;
@@ -155,6 +159,12 @@
     rolls(g) { return g.bakeOf('dough', true) || g.bakeOf('pastry', true); }
     furnish(g, b, lights) {
       const t = this.time;
+      /* lava on its way: a ring closes on the counter it will hit, and the blob comes over in a high arc from the volcano */
+      g.embers.forEach((e, i) => {
+        const u = Math.min(1, e.t / root.MSC.Rules.EMBER_FLY), x = e.x + 0.5, z = e.y + 0.5, c = this.static && this.static.place && this.static.place.L.crater, [cx, cy, cz] = c ? c[0] : [x + 3, 3, z - 9], q = Math.max(0, (u - 0.3) / 0.7), at = k => [lerp(cx, x, k), lerp(cy, CH, k) + Math.sin(k * Math.PI) * 5.5, lerp(cz, z, k)], r = 0.95 - u * 0.5, hot = M.glow('#ff2f12', 2.4 + Math.sin(t * 18) * 1.4);
+        b.object('ember' + i); b.add('ring', hot, x, CH + 0.09, z, r, 0.55, r).add('ring', M.glow('#ffd35c', 2.6), x, CH + 0.1, z, 0.3, 0.4, 0.3);
+        if (q > 0) { b.object('blob' + i); const p = at(q); b.add('ball', M.glow('#ff7a1f', 2.4), ...p, 0.24, 0.26, 0.24).add('ball', M.glow('#ffd35c', 3), p[0], p[1] + 0.06, p[2], 0.16, 0.2, 0.17); for (let k = 1; k < 7; k++) { const s = at(Math.max(0, q - k * 0.022)); b.add('ball', M.glow(k % 2 ? '#ffb02e' : '#ff5a1c', 2.2), s[0] + Math.sin(k * 5 + t * 9) * 0.04, s[1], s[2], 0.2 - k * 0.026); } lights.push([...p, 5, 9, 3.6, 0.9]); }
+      });
       for (const s of g.tiles) {
         if (!g.solid(s) && s.type !== 'portal') continue;
         const x = s.x + 0.5, z = s.y + 0.5; b.object('t' + s.x + ',' + s.y);
@@ -162,16 +172,23 @@
           const pin = this.rolls(g), cut = !pin || this.chops(g); if (cut) b.push(x + (pin ? 0.18 : 0.02), CH + 0.07, z - 0.02, 0, 0.5 - (pin ? 0.35 : 0), Math.PI / 2, pin ? 1.25 : 1.45).push(0, 0, -0.17).call(M.knife).pop().pop(); if (pin) b.push(x - (cut ? 0.18 : 0), CH + 0.11, z, 0, cut ? 1.4 : 0.35, 0, 1.1).call(M.pin).pop();
         }
         if (s.type === 'mixer') { const on = s.item && s.item.hot && s.item.state === 'cooking', a = on ? t * 14 : 0.4; b.push(x + (on ? Math.sin(t * 5) * 0.05 : 0), CH + 0.24, z + (on ? Math.cos(t * 5) * 0.05 : 0), 0, a).add('post', M.metal('#dfe6f5'), 0, 0.1, 0, 0.022, 0.13, 0.022); for (let i = 0; i < 2; i++) b.add('ring', M.metal('#eef3ff'), 0, 0.02, 0, 0.085, 0.1, 0.11, Math.PI / 2, 0, i * Math.PI / 2); b.pop(); }
-        if (s.type === 'oven') { const hot = s.item && s.item.hot; b.add(M.box(0.74, 0.26, 0.03, 0.01), hot ? M.glow('#ff7a2a', 3.4 + Math.sin(t * 9 + x) * 0.4) : M.paint('#5a2f38', { rough: 0.8 }), x, CH + 0.19, z - 0.375); if (hot) { lights.push([x, CH + 0.25, z, 1.8, 2.2, 0.85, 0.22]); for (let i = 0; i < 3; i++) { const q = (t * 0.5 + i / 3) % 1, r = Math.sin(q * Math.PI) * 0.09; b.add('dot', M.paint('#fff4e6', { rough: 1, soft: 1 }), x + 0.28 + Math.sin(q * 4 + i) * 0.05, CH + 0.62 + q * 0.5, z - 0.32, r); } } }
+        if (s.type === 'oven') { const hot = s.item && s.item.hot; for (let i = 0; i < 3; i++) b.add('pill', hot ? M.glow('#ff5a1e', 5) : M.metal('#8a8294'), x, CH + 0.13 + i * 0.11, z - 0.385, 0.03, 0.34, 0.03, 0, 0, Math.PI / 2); b.add(M.box(0.84, 0.44, 0.02, 0.006), hot ? M.glow('#ff8a3a', 1.7 + Math.sin(t * 9 + x) * 0.2) : M.paint('#5a3a44', { rough: 0.8 }), x, CH + 0.23, z - 0.42); if (hot) { lights.push([x, CH + 0.25, z, 1.8, 2.2, 0.85, 0.22]); for (let i = 0; i < 3; i++) { const q = (t * 0.5 + i / 3) % 1, r = Math.sin(q * Math.PI) * 0.09; b.add('dot', M.paint('#fff4e6', { rough: 1, soft: 1 }), x + 0.28 + Math.sin(q * 4 + i) * 0.05, CH + 0.66 + q * 0.5, z - 0.4, r); } } }
         if (s.type === 'sink') {
-          b.add(M.box(0.42, 0.02, 0.78, 0.008), M.paint('#6fd6f0', { rough: 0.08, coat: 1, kind: 'water' }), x - 0.22, CH - 0.07, z);
-          for (let i = 0; i < 6; i++) b.add('dot', M.paint('#ffffff', { rough: 0.2, coat: 1, soft: 0.8 }), x - 0.33 + (i % 3) * 0.1, CH - 0.055 + Math.sin(t * 2 + i) * 0.006, z - 0.2 + i * 0.09, 0.05 + (i % 2) * 0.018);
-          for (let i = 0; i < Math.min(4, s.dirty); i++) b.push(x - 0.2, CH - 0.04 + i * 0.05, z + 0.02, 0.12, i, 0, 0.62).call(M.plate, null, true).pop();
-          for (let i = 0; i < Math.min(5, s.clean); i++) b.push(x + 0.27, CH + i * 0.045, z, 0, 0, 0, 0.68).call(M.plate, []).pop();
+          const bx = x - 0.15, bz = z + 0.065, busy = s.dirty > 0 && g.players.some(p => p.work && p.work.x === s.x && p.work.y === s.y);
+          if (s.dirty > 0) { /* water, foam and the plates still to wash; without them the basin is dry */
+            b.add(M.box(0.55, 0.02, 0.69, 0.004), M.paint('#58c4f0', { rough: 0.08, coat: 1, kind: 'water' }), bx, CH - 0.14, bz);
+            for (let i = 0; i < Math.min(4, s.dirty); i++) b.push(bx + (i % 2) * 0.03 - 0.01, CH - 0.15 + i * 0.05, bz + 0.01, 0.16 - (i % 2) * 0.22, i, 0.1, 0.62).call(M.plate, null, true).pop();
+            for (let i = 0; i < 13; i++) { const a = i * 2.4, e = 0.86 + (i % 3) * 0.07; b.add('dot', M.paint('#ffffff', { rough: 0.2, coat: 1, soft: 0.8 }), bx + Math.max(-0.21, Math.min(0.21, Math.sin(a) * 0.3 * e)), CH - 0.12 + Math.sin(t * 2 + i) * 0.006, bz + Math.max(-0.28, Math.min(0.28, Math.cos(a) * 0.36 * e)), (0.045 + (i % 4) * 0.012) * (busy ? 1.15 + Math.sin(t * 9 + i) * 0.12 : 1)); }
+          }
+          if (busy) b.add('post', M.paint('#9fe2ff', { rough: 0.08, coat: 1 }), bx, CH - 0.14, z - 0.08, 0.02 + Math.sin(t * 30) * 0.002, 0.45, 0.02);
+          for (let i = 0; i < Math.min(5, s.clean); i++) b.push(x + 0.31, CH + 0.045 + i * 0.045, z + 0.05, 0, 0, 0, 0.6).call(M.plate, []).pop();
         }
-        if (s.type === 'return') { for (let i = 0; i < Math.min(5, s.dirty); i++) b.push(x + (i % 2) * 0.02, CH + 0.02 + i * 0.055, z, 0, i).call(M.plate, null, true).pop(); for (let i = 0; i < Math.min(5, s.clean); i++) b.push(x, CH + 0.02 + i * 0.055, z).call(M.plate, []).pop(); }
+        if (s.type === 'return') { for (let i = 0; i < Math.min(5, s.dirty); i++) b.push(x + (i % 2) * 0.02, CH - 0.085 + i * 0.055, z, 0, i).call(M.plate, null, true).pop(); for (let i = 0; i < Math.min(5, s.clean); i++) b.push(x, CH - 0.085 + i * 0.055, z).call(M.plate, []).pop(); }
         if (s.type === 'portal') { lights.push([x, 0.5, z, 2.2, 1.6, 0.7, 2.8]); for (let i = 0; i < 3; i++) b.add('ring', M.glow(['#7a3cff', '#a868ff', '#e0b8ff'][i], 1.6 + i), x, 0.02 + i * 0.012, z, 0.43 - i * 0.13, 0.3, 0.43 - i * 0.13); b.add('disc', M.glow('#5a22c8', 0.8), x, 0, z, 0.42, 0.015, 0.42); for (let i = 0; i < 5; i++) { const a = t * 2 + i / 5 * TAU, h = (t * 0.6 + i * 0.2) % 1; b.add('star', M.glow('#fff0b0', 2.5), x + Math.cos(a) * 0.36, 0.05 + h * 0.6, z + Math.sin(a) * 0.36, 0.05 * Math.sin(h * Math.PI), undefined, undefined, 0, a); } }
-        if (s.type === 'belt' || s.type === 'hatch') { const ph = t * 1.5 / 0.2, o = (ph % 1) * 0.2; b.object('b' + s.x + ',' + s.y + ',' + Math.floor(ph)); const r = Math.atan2(-s.dir[1], s.dir[0]); b.push(x, 0, z, 0, r); for (let i = 0, n = s.type === 'hatch' ? 5 + root.MSC.Rules.BELT_OUT * 5 - 1 : 5; i < n; i++) { const q = -0.5 + i * 0.2 + o; b.add(M.box(0.17, 0.035, s.type === 'hatch' ? 0.94 : 0.82, 0.012), M.paint(s.type === 'hatch' ? (i % 2 ? '#3f9f97' : '#4fb8ad') : i % 2 ? '#5b4b80' : '#66558f', { rough: 0.55, coat: 0.3 }), q, CH - 0.03, 0); } b.pop(); }
+        if (s.type === 'belt' || s.type === 'hatch') { /* one plain white belt; pale arrows ride on it, and grow and shrink where it begins and ends */
+          const ph = t * root.MSC.Rules.BELT_SPEED / 0.5, serve = s.type === 'hatch', L = serve ? 1 + root.MSC.Rules.BELT_OUT : 1, from = g.tile(s.x - s.dir[0], s.y - s.dir[1]), to = g.tile(s.x + s.dir[0], s.y + s.dir[1]), joins = n => !serve && n && n.type === 'belt' && n.dir[0] === s.dir[0] && n.dir[1] === s.dir[1], a = joins(from), z1 = joins(to);
+          b.object('b' + s.x + ',' + s.y + ',' + Math.floor(ph)); b.push(x, 0, z, 0, Math.atan2(-s.dir[1], s.dir[0])); for (let i = 0; i < L * 2; i++) { const q = (i + ph % 1) * 0.5, k = Math.max(0.01, Math.min(1, a ? 1 : q / 0.2, z1 ? 1 : (L - q) / 0.2)); b.add('arrow', M.paint('#cfcdda', { rough: 0.6 }), q - 0.5, CH - 0.011, 0, 0.11 * k, 0.012, 0.17 * k); } b.pop(); b.object('t' + s.x + ',' + s.y);
+        }
         if (s.item) { let ox = 0, oz = 0; if (s.type === 'belt') { ox = s.dir[0] * s.beltT; oz = s.dir[1] * s.beltT; } const it = s.item, h = CH + (s.type === 'board' ? 0.05 : s.type === 'mixer' ? 0.045 : s.type === 'oven' ? 0.035 : 0), w = it.hot && it.danger > 0 ? Math.sin(t * 40) * 0.05 * it.danger : 0; this.put(b, it, x + ox, h, z + oz, w, it.kind === 'ing' ? 1.2 : 1.12); }
         if (s.fire > 0) { b.object('f' + s.x + ',' + s.y); b.push(x, CH + (s.item && s.item.contents ? 0.12 : 0), z).call(M.flame, t, 0.75 + s.fire * 0.6, s.x + s.y).pop(); lights.push([x, CH + 0.7, z, 3.4, 5.5 + Math.sin(t * 17 + x) * 1.2, 1.9, 0.4]); }
       }
@@ -181,15 +198,17 @@
       const t = this.time;
       g.players.forEach((p, i) => {
         const me = this.people[i]; if (p.dead > 0) { me.gone = true; return; }
-        const q = this.ease(p, this.k), want = Math.atan2(p.fx, p.fy); if (me.yaw === undefined || me.gone) me.yaw = want;
+        const over = g.phase === 'over', party = over && g.stars() > 0, q = this.ease(p, this.k), want = party ? 0 : Math.atan2(p.fx, p.fy); me.dance = party ? (me.dance || 0) + dt : 0; if (me.yaw === undefined || me.gone) me.yaw = want;
         let d = ((want - me.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; me.yaw += d * (1 - Math.exp(-dt * 18)); if (p.moving) me.walk = (me.walk || 0) + dt * 13; me.cheer = Math.max(0, (me.cheer || 0) - dt);
         const jump = Math.hypot(q[0] - (me.x || 0), q[1] - (me.y || 0)) > 1.2; me.x = q[0]; me.y = q[1];
-        const f = p.falling > 0 ? 1 - p.falling / 0.6 : 0, over = g.phase === 'over', yaw = over ? lerp(me.yaw, 0, 0) : me.yaw, s = 1.12 * (1 - f * 0.45), dash = p.dashT > 0 ? 1.12 : 1;
+        const f = p.falling > 0 ? 1 - p.falling / 0.6 : 0, yaw = me.yaw, s = 1.12 * (1 - f * 0.45), dash = p.dashT > 0 ? 1.12 : 1;
+        const id = o.chefs[i], move = f || p.dead ? null : party ? Art.dance(id, me.dance, i) : p.held ? null : Art.hooray(me.cheer); if (party && move) move.x *= 0.6; /* the counters are close */
+        if (party && dt && !f) this.party(id, q, me.dance, dt, i, g.stars());
         b.object('c' + i, jump || me.gone); me.gone = false;
         b.push(q[0], -f * f * 3.4, q[1], f * 2, yaw + f * 5, 0, s, s / dash, s * dash);
-        M.chef(b, o.chefs[i], { walk: me.walk || 0, moving: p.moving, carry: !!p.held, work: p.work ? (g.workable(p.work) || 'chop') : '', t: t + i * 1.3, scarf: TEAM[i], cheer: me.cheer > 0 || p.heart > 0 || (over && g.stars() > 0) }); b.pop();
+        M.chef(b, id, { move, walk: me.walk || 0, moving: p.moving && !party, carry: !!p.held && !party, work: p.work ? (g.workable(p.work) || 'chop') : '', t: t + i * 1.3, scarf: TEAM[i], cheer: me.cheer > 0 || p.heart > 0 || party }); b.pop();
         if (!f) b.object('r' + i, jump), b.add('ring', M.glow(TEAM[i], 0.95), q[0], 0.012, q[1], 0.44, 0.16, 0.44);
-        if (p.held) { const it = p.held; b.object('h' + this.id(it) + M.itemState(it), jump); const hop = p.moving ? Math.abs(Math.sin(me.walk)) * 0.055 : 0; b.push(q[0] + Math.sin(me.yaw) * 0.12, 0.76 + hop, q[1] + Math.cos(me.yaw) * 0.12, 0, me.yaw).call(M.item, it, t).pop(); }
+        if (p.held && !party) { const it = p.held; b.object('h' + this.id(it) + M.itemState(it), jump); const hop = p.moving ? Math.abs(Math.sin(me.walk)) * 0.055 : 0; b.push(q[0] + Math.sin(me.yaw) * 0.12, 0.76 + hop, q[1] + Math.cos(me.yaw) * 0.12, 0, me.yaw).call(M.item, it, t).pop(); }
         if (p.spraying && dt) for (let k = 0; k < 3; k++) { const a = Math.atan2(p.fx, p.fy) + (Math.random() - 0.5) * 0.6; if (this.bits.length < 200) this.bits.push({ id: this.bitId++, x: p.x + p.fx * 0.35, y: 0.95, z: p.y + p.fy * 0.35, vx: Math.sin(a) * 5, vz: Math.cos(a) * 5, vy: -0.4, g: 0.6, r: 0.11 + Math.random() * 0.05, t: 0, life: 0.5, mat: M.paint('#ffffff', { rough: 1, soft: 1 }), shape: 'dot', a, grow: true }); }
       });
       for (const f of g.floor) { const q = this.ease(f, this.k); this.put(b, f.item, q[0], this.water ? 0 : 0.005, q[1], f.x * 5, 1.05); }
@@ -197,7 +216,14 @@
       /* served dishes ride the belt and go through the gate */
       for (const d of g.leaving) { const q = Math.min(1, (d.len - d.gone) / 0.3); b.object('l' + this.id(d)); b.push(d.x + d.dir[0] * d.gone, CH, d.y + d.dir[1] * d.gone, 0, 0, 0, 0.35 + 0.8 * Math.max(0, q)).call(M.plate, d.parts).pop(); }
       for (const s of g.tiles) if (s.item && s.item.state === 'burnt' && Math.random() < dt * 9) this.burst(s.x + 0.5, CH + 0.35, s.y + 0.5, 1, ['#4a3d4a'], { v: 0.15, up: 0.9, g: -0.5, r: 0.13, life: 1.2 });
+        else if (s.item && s.item.hot && s.item.danger > 0 && Math.random() < dt * (3 + s.item.danger * 9)) this.burst(s.x + 0.5, CH + 0.4, s.y + 0.5, 1, [s.item.danger > 0.6 ? '#6b5d6b' : '#b9afb9'], { v: 0.15, up: 0.8, g: -0.5, r: 0.07 + s.item.danger * 0.05, life: 1 });
       this.sparkle(b, dt);
+    }
+    /* confetti over a dancing chef, and what flies off their own move. sec: how long they have danced */
+    party(id, q, sec, dt, i, stars) {
+      if (Math.random() < dt * (5 + stars * 4)) this.burst(q[0] + (Math.random() - 0.5) * 2.4, 2.5, q[1] + (Math.random() - 0.5) * 1.4, 3, [CONFETTI[Math.floor(Math.random() * 4)]], { shape: Math.random() < 0.4 ? 'star' : 'dot', up: 0.3, g: 1.7, v: 0.7, r: 0.065, life: 1.7 });
+      const beat = Art.MOVE_TIME + 0.7, k = (((sec - 0.3 - i * 0.6) % beat) + beat) % beat / Art.MOVE_TIME, was = k - dt / Art.MOVE_TIME;
+      if (sec > 0.3 + i * 0.6) for (const [at, up, n, cols, how] of SPARKS[id]) if (was < at && k >= at) this.burst(q[0], up, q[1] + 0.1, n, cols, how);
     }
     sparkle(b, dt) {
       this.bits = this.bits.filter(q => (q.t += dt) < q.life);
@@ -248,7 +274,7 @@
         for (const [n, b] of ghosts.batches) for (let i = from.get(n) || 0; i < b.n; i++) b.data[i * M.STRIDE + 12] = g.k;
       }
     }
-    /* one frame of driving. o: chefs, k (how far between two steps), state(i): 0 locked, 1 new, 2 done, wide: show it all */
+    /* one frame of driving. o: chefs, k (how far between two steps), state(i): 0 locked, 1 new, 2 done, wide: show it all, party: seconds left to cheer after a good round */
     drive(d, W, H, dpr, dt, o) {
       this.W = W; this.H = H; this.time += dt; this.round = null; const t = this.time, b = this.parts, e = this.engine;
       if (!this.map) { /* kept, so coming back from a kitchen is quick */
@@ -268,9 +294,10 @@
       if (dash && dt) this.burst(x - fx * 1.5, y + 0.4, z - fz * 1.5, 2, ['#ffe27a', '#ff9dbb', '#8fc1ff'], { shape: 'star', glow: 1.8, r: 0.16, up: 1.2, v: 0.9 });
       else if (sea > 0.5) { if (dt && d.v > 2 && Math.random() < dt * 26) { const q = Math.random() < 0.5 ? 1 : -1; this.burst(x - fx * 1.2 + fz * q * 0.9, y + 0.3, z - fz * 1.2 - fx * q * 0.9, 1, ['#ffffff', '#d2f4ff'], { r: 0.12, v: 0.7, up: 1.3, g: 5, life: 0.5 }); } }
       else if (dt && d.v > 3 && Math.random() < dt * 12) this.burst(x - fx * 1.4, y + 0.15, z - fz * 1.4, 1, [Route.GROUND[land][1]], { r: 0.14, v: 0.4, up: 0.7, g: 0.3, life: 0.5 }); /* dust in the colour of the land */
-      b.clear(); b.object('bus'); b.push(x, y, z, 0, yaw).push(0, 0, 0, -nose, 0, roll, 1.2); Route.bus(b, { t, float: d.float, v: d.v, steer: d.steer, spin: this.spin, lean: this.lean, dash, stop: Math.abs(d.v) < 0.3, chefs: o.chefs, team: TEAM, cheer: near >= 0 && o.state(near) > 0 }); b.pop().pop(); this.sparkle(b, dt);
+      const joy = o.party > 0 ? Math.min(1, o.party) : 0; if (joy && dt && Math.random() < dt * 14) this.burst(x + (Math.random() - 0.5) * 3, y + 3.6, z + (Math.random() - 0.5) * 3, 4, CONFETTI, { shape: Math.random() < 0.4 ? 'star' : 'dot', up: 0.6, g: 2.2, v: 1.4, r: 0.13, life: 1.6 });
+      b.clear(); b.object('bus'); b.push(x, y + joy * Math.abs(Math.sin(t * 6)) * 0.4, z, 0, yaw).push(0, 0, 0, -nose, 0, roll + joy * Math.sin(t * 6) * 0.09, 1.2); Route.bus(b, { t, float: d.float, v: d.v, steer: d.steer, spin: this.spin, lean: this.lean, dash, stop: Math.abs(d.v) < 0.3, chefs: o.chefs, team: TEAM, cheer: joy > 0 || (near >= 0 && o.state(near) > 0) }); b.pop().pop(); this.sparkle(b, dt);
       this.fade(x, z, dt);
-      this.wild.clear(); Route.signs(this.wild, t, o.state, near); Route.life(this.wild, t, cam.at[0], cam.at[2], this.tail.k > 0.02 ? 0 : cam.d, W / H, [x, z, yaw]);
+      this.wild.clear(); Route.signs(this.wild, t, o.state, near, o.stars, [x, z], Route.inView(cam.at[0], cam.at[2], this.tail.k > 0.02 ? 0 : cam.d, W / H)); Route.life(this.wild, t, cam.at[0], cam.at[2], this.tail.k > 0.02 ? 0 : cam.d, W / H, [x, z, yaw]);
       /* lamps cost time on every pixel: the bus, then the four closest, fading out before they are swapped */
       const lamps = D.LAMPS.map(l => ({ l, d: Math.hypot(l.x - x - fx * 2, l.z - z - fz * 2) })).sort((p, q) => p.d - q.d).slice(0, 5), last = lamps[4].d, lights = [[x + fx * 2.3, y + 0.9, z + fz * 2.3, 5.5, 5, 3.6, 1.9], ...lamps.slice(0, 4).map(({ l, d: q }) => { const k = smooth((last - q) / 4); return [l.x, 1.9, l.z, 6.5, 8 * k, 4 * k, 1.4 * k]; })];
       /* the light takes on some of the colour of the kitchen whose land this is */
@@ -300,9 +327,9 @@
       } else {
         const a = Math.sin(t * 0.12) * 0.16 * sway, d = Math.max(9.6, 14.5 * Math.min(1.6, H / W * 1.72)); cam = { eye: [Math.sin(a) * d, 2.5 + Math.sin(t * 0.21) * 0.15 * sway, Math.cos(a) * d], at: [0, 1.75, 0], fov: 0.5 }; dof = [d - 1, 2.5, 0.5];
         /* all of them, the back row on stools; one after another they show their move */
-        [['flan', -4.5, 0, 0.9, 0.4], ['pip', -3.2, 0, 1.45, 0.25], ['mochi', 3.2, 0, 1.45, -0.25], ['nimbus', 4.5, 0, 0.9, -0.4], ['cinna', -5, 0.95, -0.5, 0.4], ['bao', -4, 1, -0.35, 0.3], ['ginger', -3, 0.8, -0.2, 0.2], ['dottie', 3, 0.8, -0.2, -0.2], ['toasty', 4, 1, -0.35, -0.3], ['minty', 5, 0.95, -0.5, -0.4]].forEach(([id, x, y, z, ry], i) => {
+        [['flan', -4.5, 0, 0.9, 0.4], ['pip', -3.2, 0, 1.45, 0.25], ['mochi', 3.2, 0, 1.45, -0.25], ['nimbus', 4.5, 0, 0.9, -0.4], ['cinna', -5, 0.95, -0.5, 0.4], ['bao', -4, 1, -0.35, 0.3], ['ginger', -3, 0.8, -0.2, 0.2], ['dottie', 3, 0.8, -0.2, -0.2], ['toasty', 4, 1, -0.35, -0.3], ['minty', 5, 0.95, -0.5, -0.4], ['miette', -2.05, 0, 1.75, 0.2]].forEach(([id, x, y, z, ry], i) => {
           b.object('m' + i); if (y) b.add('post', M.paint('#b87843', { rough: 0.7, layer: 'wood' }), x, -0.05, z, 0.36, y + 0.02, 0.36).add('disc', M.cloth(TEAM[i % 2]), x, y - 0.05, z, 0.42, 0.06, 0.42);
-          b.push(x, y, z, 0, ry, 0, 1.25).call(M.chef, id, { t: t + i, scarf: TEAM[i % 2], move: Art.move(id, (t + 18 - i * 2) % 20) }).pop();
+          b.push(x, y, z, 0, ry, 0, 1.25).call(M.chef, id, { t: t + i, scarf: TEAM[i % 2], move: Art.move(id, (t + 20 - i * 2) % 22) }).pop();
         });
         Object.keys(M.raw).forEach((f, i) => { const u = ((i * 0.1 + t * 0.008) % 1) * TAU; b.object('o' + i); b.push(Math.sin(u) * 6.4, 3 + Math.sin(t * 0.6 + i * 2) * 0.35 + (i % 3) * 0.55, Math.cos(u) * 4.2 - 3, Math.sin(t * 0.5 + i) * 0.3, t * 0.4 + i, 0, 1.25).call(M.raw[f]).pop(); });
       }

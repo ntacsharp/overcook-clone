@@ -127,7 +127,8 @@
     ginger: [[0, 0], [0.22, 0], [0.31, 0.06], [0.315, 0.16], [0.295, 0.25], [0.32, 0.36], [0.27, 0.5], [0.14, 0.57], [0, 0.58]],
     dottie: [[0, 0], [0.2, 0.01], [0.32, 0.09], [0.35, 0.22], [0.31, 0.38], [0.2, 0.49], [0, 0.53]],
     toasty: [[0, 0], [0.3, 0], [0.34, 0.05], [0.34, 0.5], [0, 0.6]],
-    minty: [[0, 0], [0.2, 0], [0.245, 0.03], [0.285, 0.18], [0.325, 0.34], [0.34, 0.4], [0.27, 0.5], [0.12, 0.57], [0, 0.58]]
+    minty: [[0, 0], [0.2, 0], [0.245, 0.03], [0.285, 0.18], [0.325, 0.34], [0.34, 0.4], [0.27, 0.5], [0.12, 0.57], [0, 0.58]],
+    miette: [[0, 0], [0.14, 0], [0.215, 0.035], [0.25, 0.12], [0.257, 0.25], [0.255, 0.4], [0.24, 0.51], [0.195, 0.595], [0.12, 0.64], [0, 0.655]]
   };
   const RECIPE = {
     ball: () => { const p = []; for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI; p.push([Math.sin(a), -Math.cos(a)]); } return lathe(p, { smooth: false, seg: 20 }); },
@@ -158,8 +159,32 @@
       return finish(...grid(rows.length, seg, (i, j) => { const a = j / seg * TAU, s = rows[i], [r, y, nr, ny] = at(s * down({ flan: 0.45, cinna: 0.465, dottie: 0.435, minty: 0.43 }[id] + 0.017 * Math.cos(6 * a) + 0.009 * Math.cos(3 * a))), t = s > 0.82 ? 0.024 * Math.sqrt(Math.max(0, 1 - ((s - 0.82) / 0.18) ** 2)) - 0.006 * (s - 0.82) / 0.18 : 0.024, q = Math.max(0, r + nr * t); return [q * Math.sin(a), y + ny * t, q * Math.cos(a)]; }, true));
     },
     peak: () => lathe([[1, 0], [0.8, 0.16], [0.62, 0.36], [0.36, 0.64], [0.14, 0.88], [0, 1]], { smooth: false, seg: 7 }),
-    /* a chef's hat: a straight band, then a soft pleated puff. It stands on y 0 */
-    toque: () => { const p = spline([[0.15, 0], [0.152, 0.05], [0.15, 0.1], [0.185, 0.15], [0.232, 0.215], [0.225, 0.29], [0.155, 0.345], [0.07, 0.36], [0, 0.355]], lite ? 1 : 3), seg = lite ? 20 : 60; return finish(...grid(p.length, seg, (i, j) => { const a = j / seg * TAU, [r, y] = p[i], k = Math.max(0, Math.min(1, (y - 0.1) / 0.06)) * Math.min(1, r / 0.12), q = r * (1 + 0.07 * k * (Math.abs(Math.cos(a * 5)) - 0.5)); return [q * Math.sin(a), y, q * Math.cos(a)]; }, true)); },
+    /* a chef's hat: a short band that widens upwards, and on it a puff of round lobes, like a little cloud. It stands on y 0 */
+    toque: () => { const round = (n, r, y, a0, ...q) => Array.from({ length: n }, (_, i) => { const a = (i + a0) / n * TAU; return [Math.sin(a) * r, y, Math.cos(a) * r, ...q]; });
+      return sculpt([{ a: [0, 0, 0], b: [0, 0.08, 0], ra: 0.108, rb: 0.12 }, [0, 0.145, 0, 0.14, 0.07, 0.14, 0.02], ...round(7, 0.124, 0.142, 0, 0.082, 0.066, 0.082, 0.012), ...round(5, 0.066, 0.196, 0.5, 0.073, 0.056, 0.073, 0.012), [0, 0.218, 0, 0.056, 0.042, 0.056, 0.02]], 27); },
+    /* for the baguette cat: an ear, a tail, and cuts across the loaf. A cut follows the body's own curve; arg: height, half its width, half its height */
+    catEar: () => sculpt([{ a: [0, 0, 0], b: [0, 0.03, 0], ra: 0.09, rb: 0.078 }, { a: [0, 0.03, 0], b: [0, 0.1, 0], ra: 0.076, rb: 0.03, k: 0.03 }], 14),
+    catTail: () => tube(spline([[0, 0, 0], [0.01, 0.01, -0.09], [0.05, 0.07, -0.16], [0.08, 0.17, -0.16], [0.06, 0.25, -0.12]], lite ? 2 : 4), t => 0.036 - t * 0.008, lite ? 7 : 12),
+    cut: arg => { const [y0, w, h] = arg.split(',').map(Number), R = [[1, -0.012], [1, 0.004], [0.9, 0.009], [0.6, 0.012], [0, 0.013]], seg = lite ? 14 : 36; return finish(...grid(R.length, seg, (i, j) => { const v = j / seg * TAU, [q, up] = R[i], u = Math.cos(v) * q, x = u * w, y = y0 + Math.sin(v) * q * h * (1 - 0.2 * u * u) + x * 0.2, r = profileAt('miette', y)[0], a = x / r; return [Math.sin(a) * (r + up), y, Math.cos(a) * (r + up)]; }, true)); },
+    /* words on a packet, 1 wide, round x 0 and y 0; only the letters needed so far */
+    word: arg => {
+      const L = { F: [0.6, [[0, 0], [0, 1], [0.6, 1]], [[0, 0.5], [0.45, 0.5]]], L: [0.55, [[0, 1], [0, 0], [0.55, 0]]], O: [0.66, [[0.33, 0], [0.08, 0.14], [0, 0.5], [0.08, 0.86], [0.33, 1], [0.58, 0.86], [0.66, 0.5], [0.58, 0.14], [0.33, 0]]], U: [0.6, [[0, 1], [0, 0.25], [0.14, 0.03], [0.3, 0], [0.46, 0.03], [0.6, 0.25], [0.6, 1]]], R: [0.6, [[0, 0], [0, 1], [0.4, 1], [0.58, 0.88], [0.58, 0.64], [0.4, 0.5], [0, 0.5]], [[0.28, 0.5], [0.6, 0]]], M: [0.8, [[0, 0], [0, 1], [0.4, 0.35], [0.8, 1], [0.8, 0]]], I: [0, [[0, 0], [0, 1]]], C: [0.6, [[0.6, 0.85], [0.33, 1], [0.08, 0.86], [0, 0.5], [0.08, 0.14], [0.33, 0], [0.6, 0.15]]], E: [0.55, [[0.55, 0], [0, 0], [0, 1], [0.55, 1]], [[0, 0.5], [0.45, 0.5]]], A: [0.7, [[0, 0], [0.35, 1], [0.7, 0]], [[0.14, 0.36], [0.56, 0.36]]], K: [0.58, [[0, 0], [0, 1]], [[0.55, 1], [0, 0.42]], [[0.2, 0.6], [0.58, 0]]] };
+      const gap = 0.36, all = [...arg].reduce((s, q) => s + L[q][0] + gap, -gap), pos = [], nor = [], idx = []; let x = -all / 2;
+      for (const q of arg) { for (const line of L[q].slice(1)) for (let i = 1; i < line.length; i++) { const [[ax, ay], [bx, by]] = [line[i - 1], line[i]], k = 0.06 / Math.hypot(bx - ax, by - ay), m = tube([[ax - (bx - ax) * k, ay - (by - ay) * k], [bx + (bx - ax) * k, by + (by - ay) * k]].map(p => [(p[0] + x) / all, (p[1] - 0.5) / all, 0]), 0.12 / all, 5), at = pos.length / 3; pos.push(...m.pos); nor.push(...m.nor); idx.push(...Array.from(m.idx, i => i + at)); } x += L[q][0] + gap; }
+      return finish(pos, idx, nor);
+    },
+    /* an outline with no dents, pulled along x, with sharp edges. arg: width, then its corners as z and y */
+    prism: arg => {
+      const [w, ...n] = arg.split(',').map(Number), P = n.flatMap((v, i) => i % 2 ? [] : [[v, n[i + 1]]]), mid = [0, 1].map(k => P.reduce((s, p) => s + p[k], 0) / P.length), pos = [], nor = [], idx = [];
+      const face = (Q, N) => { const at = pos.length / 3, [a, b, c] = Q, u = b.map((v, i) => v - a[i]), v = c.map((v, i) => v - a[i]), turn = N[0] * (u[1] * v[2] - u[2] * v[1]) + N[1] * (u[2] * v[0] - u[0] * v[2]) + N[2] * (u[0] * v[1] - u[1] * v[0]) < 0; for (const q of Q) { pos.push(...q); nor.push(...N); } for (let i = 1; i + 1 < Q.length; i++) idx.push(at, at + (turn ? i + 1 : i), at + (turn ? i : i + 1)); };
+      for (const s of [-1, 1]) face(P.map(([z, y]) => [s * w / 2, y, z]), [s, 0, 0]);
+      P.forEach((p, i) => { const q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); let nz = (q[1] - p[1]) / l, ny = -(q[0] - p[0]) / l; if (nz * (p[0] - mid[0]) + ny * (p[1] - mid[1]) < 0) { nz = -nz; ny = -ny; } face([[-w / 2, p[1], p[0]], [w / 2, p[1], p[0]], [w / 2, q[1], q[0]], [-w / 2, q[1], q[0]]], [0, ny, nz]); });
+      return finish(pos, idx, nor);
+    },
+    /* a counter top with a round hole, and the dish that hangs in it. Their top is y 0 */
+    holed: () => { const Q = [[0.4, -0.1], [-0.5, -0.1], [-0.5, -0.014], [-0.488, 0], [0.4, 0], [0.4, -0.1]]; return finish(...grid(Q.length, 48, (i, j) => { const a = j / 48 * TAU, [q, y] = Q[i], r = q < 0 ? -q / Math.max(Math.abs(Math.sin(a)), Math.abs(Math.cos(a))) : q; return [r * Math.sin(a), y, r * Math.cos(a)]; }, true)); },
+    dishwell: () => lathe([[0, -0.115], [0.3, -0.115], [0.4, -0.06], [0.425, 0.002], [0.418, 0.016], [0.395, 0.014], [0.36, -0.02], [0.3, -0.075], [0.22, -0.092], [0, -0.092]], { n: 3, seg: 40 }),
+    arrow: () => tube([[-0.5, 0, -1], [-0.25, 0, -0.5], [0.5, 0, 0], [-0.25, 0, 0.5], [-0.5, 0, 1]].map(([x, y, z]) => [x, y, z]), 0.24, 6),
     stalk: () => tube(spline([[0, 0, 0], [0.01, 0.4, 0], [0.12, 0.8, 0], [0.3, 1, 0]], 5), t => 0.17 - t * 0.05, 8),
     hose: () => tube(spline([[0, 0, 0], [0.5, 0.1, 0], [0.75, -0.4, 0], [0.7, -1, 0]], 5), 0.12, 8)
   };
@@ -216,7 +241,7 @@
 
   /* ---------- materials ---------- */
   const LAYER = { smooth: 0, planks: 1, wood: 2, ceramic: 3, metal: 4, cloth: 5, stone: 6, moss: 7, ice: 8, skin: 9, bark: 10, soil: 11, shingle: 12, brick: 13, snow: 14, foliage: 15, waves: 16 };
-  const KIND = { solid: 0, water: 1, glow: 2, cloud: 3, portal: 4, land: 5, grass: 6, weather: 7 };
+  const KIND = { solid: 0, toasted: 0.25 /* solid, and darker in front, as if baked there */, water: 1, glow: 2, cloud: 3, lava: 4, land: 5, grass: 6, weather: 7 };
   const lin = v => (v /= 255) <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   const paints = new Map();
   /* rough, metal, coat (clearcoat), layer + scale (texture), soft (light bleeding through), glow */
@@ -299,13 +324,24 @@
   };
   /* the same for what an oven bakes and a bowl makes. `raw.pumpkin`, `mushroom` and `fish` only decorate the lands */
   Object.assign(raw, {
-    flour(b) { b.add('sack', cloth('#f3e6cf'), 0, 0, 0, 0.2, 0.27, 0.17).add('ball', matte('#ffffff'), 0, 0.3, 0, 0.14, 0.07, 0.12).add('scarf', cloth('#5aa0d8'), 0, 0.255, 0, 0.128, 0.15, 0.11); for (const q of [-1, 0, 1]) b.add('leaf', food('#e0a63c'), q * 0.025, 0.045, 0.168, 0.05, 0.05, 0.2, -0.1, 0, -q * 0.6); face(b, 0.165, 0.172, 0.15); },
+    /* an open paper bag with its name and an ear of wheat on it, heaped with white flour */
+    flour(b) {
+      const bag = paint('#d9a566', { rough: 0.8 }), white = matte('#ffffff'); b.add(box(0.4, 0.34, 0.24, 0.035), bag, 0, 0.17, 0).add(box(0.43, 0.06, 0.27, 0.028), paint('#efc68c', { rough: 0.8 }), 0, 0.345, 0).add('ball', white, 0, 0.36, 0, 0.18, 0.115, 0.105).add('ball', white, -0.05, 0.42, 0.01, 0.09, 0.07, 0.07);
+      b.add(box(0.37, 0.27, 0.02, 0.009), paint('#fffaf0', { rough: 0.6 }), 0, 0.17, 0.117).add('word:FLOUR', enamel('#b5442f'), 0, 0.245, 0.13, 0.32, 0.36, 0.18);
+      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.add('leaf', food('#dc9a26'), s * (0.125 + (i % 2) * 0.012), 0.045 + i * 0.026, 0.13, 0.055, 0.06, 0.2, 0, 0, i === 3 ? 0 : (i % 2 ? -0.6 : 0.6));
+      face(b, 0.115, 0.13, 0.125);
+    },
     egg(b) { b.add('ball', food('#ffe2c4'), 0, 0.19, 0, 0.175, 0.2, 0.17).add('ball', food('#ffe8cf'), 0, 0.26, 0, 0.13, 0.17, 0.125); face(b, 0.18, 0.172, 0.15); },
-    milk(b) { const w = paint('#ffffff', { rough: 0.2, coat: 1, soft: 0.5 }); b.add(box(0.27, 0.27, 0.25, 0.04), w, 0, 0.14, 0).add(box(0.255, 0.09, 0.15, 0.04), w, 0, 0.29, 0).add(box(0.24, 0.08, 0.035, 0.012), w, 0, 0.36, 0).add(box(0.275, 0.075, 0.255, 0.03), enamel('#5aa9ee'), 0, 0.055, 0); face(b, 0.2, 0.127, 0.15); },
+    /* a carton with a blue gable roof, its name and the patches of a cow */
+    milk(b) {
+      const w = paint('#ffffff', { rough: 0.25, coat: 1, soft: 0.4 }), blue = enamel('#2f86e0'), cow = enamel('#3a3142'); b.add(box(0.32, 0.32, 0.27, 0.025), w, 0, 0.16, 0).add('prism:0.31,-0.13,0,0.13,0,0.03,0.12,-0.03,0.12', blue, 0, 0.315, 0).add(box(0.31, 0.075, 0.035, 0.012), w, 0, 0.455, 0).add(box(0.324, 0.05, 0.274, 0.02), blue, 0, 0.03, 0);
+      b.add('word:MILK', blue, 0, 0.245, 0.138, 0.26, 0.32, 0.2); for (const [x, y, z, r, h, d] of [[-0.158, 0.14, 0.05, 0.008, 0.06, 0.075], [0.158, 0.2, 0.03, 0.008, 0.07, 0.08], [0.158, 0.1, -0.08, 0.008, 0.035, 0.04], [-0.158, 0.25, -0.06, 0.008, 0.04, 0.05], [-0.12, 0.085, 0.133, 0.03, 0.026, 0.008], [0.122, 0.175, 0.133, 0.028, 0.022, 0.008]]) b.add('dot', cow, x, y, z, r, h, d);
+      face(b, 0.135, 0.139, 0.12);
+    },
     butter(b) { b.add(box(0.38, 0.03, 0.25, 0.012), paint('#e8f1ff', { rough: 0.4, coat: 0.6 }), 0, 0.015, 0).add(box(0.33, 0.17, 0.2, 0.035), food('#ffd84a'), 0, 0.115, 0).add(box(0.13, 0.18, 0.21, 0.035), cloth('#7fb6f0'), 0.105, 0.115, 0); b.push(-0.045, 0, 0).call(face, 0.13, 0.102, 0.13).pop(); },
     apple(b) { b.add('tomato', food('#8ccf3e'), 0, 0, 0, 0.21, 0.26, 0.21).add('stalk', food('#7a4a2a'), 0, 0.27, 0, 0.12).add('leaf', food('#4fa75a'), 0.03, 0.34, 0, 0.13, 0.13, 0.4, 0, 0.6, -0.9).add('ball', food('#ff8f7a'), 0.1, 0.17, 0.02, 0.112, 0.1, 0.13); face(b, 0.16, 0.2, 0.17); },
     choc(b) { b.push(0, 0.02, -0.03, -0.32); b.add(box(0.31, 0.37, 0.06, 0.015), food('#6b3a22'), 0, 0.19, 0); for (const x of [-0.075, 0.075]) for (const y of [0.24, 0.32]) b.add(box(0.12, 0.06, 0.03, 0.012), food('#83492c'), x, y, 0.035); b.add(box(0.33, 0.21, 0.075, 0.015), cloth('#e8546e'), 0, 0.1, 0); face(b, 0.115, 0.043, 0.16); b.pop(); },
-    cream(b) { b.add('cup', enamel('#ff9dbb'), 0, 0, 0, 0.19, 0.2, 0.19).add('dollop', matte('#ffffff'), 0, 0.16, 0, 0.215, 0.25, 0.215); face(b, 0.105, 0.165, 0.15, { tilt: 0.2 }); },
+    cream(b) { b.add(box(0.36, 0.24, 0.28, 0.05), enamel('#ff8fb2'), 0, 0.12, 0).add(box(0.39, 0.05, 0.31, 0.022), enamel('#ffd3e0'), 0, 0.235, 0).add('dollop', matte('#ffffff'), 0, 0.24, 0, 0.165, 0.24, 0.135).add(box(0.32, 0.17, 0.02, 0.009), paint('#ffffff', { rough: 0.5 }), 0, 0.115, 0.135).add('word:CREAM', enamel('#d63f74'), 0, 0.16, 0.148, 0.28, 0.32, 0.18); face(b, 0.085, 0.148, 0.11); },
     cheese(b) { b.push(0, 0.105, -0.02, 0, Math.PI); b.add('pizza', food('#ffc93a'), 0, 0, 0, 0.3, 0.105, 0.3).pop(); for (const [x, y, z, r] of [[-0.07, 0.211, 0.03, 0.045], [0.06, 0.211, -0.04, 0.034], [0.03, 0.211, 0.09, 0.028]]) b.add('dot', food('#e59a1e'), x, y, z, r, 0.006, r); face(b, 0.12, 0.15, 0.16); },
     dough(b) { b.add('bun', matte('#fbe6bd'), 0, 0, 0, 0.225, 0.24, 0.205); face(b, 0.12, 0.202, 0.17); },
     pastry(b) { for (let i = 0; i < 4; i++) b.add(box(0.36 - i * 0.012, 0.06, 0.27 - i * 0.01, 0.022), matte(i % 2 ? '#ffd873' : '#fff0c0'), (i % 2) * 0.012, 0.03 + i * 0.054, 0, 1, 1, 1, 0, i * 0.03); face(b, 0.12, 0.137, 0.16); },
@@ -321,7 +357,8 @@
     BITS.forEach(([x, z, r], i) => { b.push(x, 0, z, 0, r).add(box(0.15, 0.09, 0.11, 0.03), food(c), 0, 0.05, 0).add(box(0.12, 0.02, 0.085, 0.008), food(d), 0, 0.096, 0).pop(); });
   }
   /* what comes out of the oven, k from 0 (pale dough) to 1 (golden) */
-  const PALE = '#fbe6bd', bakedColor = (k, c) => mix(PALE, c, Math.round(Math.min(1, Math.max(0, k)) * 6) / 6);
+  let scorch = 0; /* see `charred` in src/art.js */
+  const PALE = '#fbe6bd', bakedColor = (k, c) => mix(mix(PALE, c, Math.round(Math.min(1, Math.max(0, k)) * 6) / 6), '#1d1212', scorch);
   const baked = {
     loaf(b, k) { b.push(0, 0.095, 0, 0, Math.PI / 2, 0, 1.05, 0.75 + k * 0.3, 1.05).add('baguette', food(bakedColor(k, '#dc8f3c')), 0, 0, -0.105); for (const q of [-0.16, -0.05, 0.06, 0.17]) b.add('pill', matte(bakedColor(k, '#ffe3ad')), 0, 0.107, q, 0.022, 0.06, 0.014, Math.PI / 2, 0.7); b.pop(); },
     crust(b, k) { b.add('disc', matte(bakedColor(k, '#eebb6a')), 0, 0, 0, 0.27, 0.04, 0.27).add('crimp', food(bakedColor(k, '#d98d3c')), 0, 0.045, 0, 0.245, 0.24, 0.245); },
@@ -334,7 +371,7 @@
   function ingredient(b, it) { if (it.chopped) chopped(b, it.type); else raw[it.type](b); }
 
   /* ---------- plates and dishes ---------- */
-  const has = (p, q) => p.includes(q), china = paint('#fbfaff', { rough: 0.3, coat: 1, soft: 0.2 }), SNOW = matte('#ffffff');
+  const has = (p, q) => p.includes(q), china = paint('#fbfaff', { rough: 0.3, coat: 1, soft: 0.2 }), SNOW = matte('#ffffff'), RIM = enamel('#2f5fe0'), RIM_DIRTY = paint('#6079b8', { rough: 0.5, coat: 0.4 });
   const round = (n, r, f, a0 = 0) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + a0; f(Math.sin(a) * r, Math.cos(a) * r, a, i); } };
   const wedgeOf = (b, x, y, z, a, c, d) => b.push(x, y, z, 0.35, a).add('ball', food(c), 0, 0, 0, 0.05, 0.035, 0.085).add('ball', food(d), 0.012, 0.012, 0, 0.042, 0.03, 0.075).pop();
   const berries = (b, list, y, s) => list.forEach(([x, z], i) => b.add('berry', food('#ff3f6a'), x, y + 1.35 * s, z, s, s, s, Math.PI, i * 2));
@@ -357,6 +394,9 @@
       if (cream) round(8, 0.15, (x, z) => b.add('dollop', SNOW, x, 0.08, z, 0.062, 0.075, 0.062));
       if (apple) { round(9, 0.135, (x, z, a) => wedgeOf(b, x, 0.105, z, a + 1.2, '#7dbb35', '#fff0b8')); round(4, 0.045, (x, z, a) => wedgeOf(b, x, 0.13, z, a + 1.2, '#7dbb35', '#fff0b8')); }
       if (berry) berries(b, [[0, 0], [0.09, 0.02], [-0.08, 0.05], [0.0, -0.09], [0.03, 0.1]], 0.08, 0.062);
+    } else if (base === 'sponge' && cream && choc) { /* lava cake: its middle has melted and runs over the edge */
+      const hot = paint('#ff7a1f', { rough: 0.15, coat: 1, soft: 0.6, glow: 0.55 }); b.add('caketop', food('#5d301c'), 0, 0.055, 0, 0.226, 0.105, 0.226).add('disc', hot, 0, 0.158, 0, 0.145, 0.014, 0.145);
+      for (const [a, h] of [[0.2, 0.1], [1.3, 0.06], [2.5, 0.09], [3.7, 0.07], [5.1, 0.11]]) b.push(0, 0, 0, 0, a).add('pill', hot, 0, 0.162, 0.17, 0.034, 0.075, 0.018, Math.PI / 2).add('pill', hot, 0, 0.155 - h * 0.5, 0.236, 0.032, h * 0.62, 0.02).pop(); b.add('dollop', SNOW, 0, 0.165, 0, 0.075, 0.09, 0.075);
     } else if (base === 'sponge') {
       if (cream || choc) b.add('caketop', cream ? paint('#fffaf2', { rough: 0.45, coat: 0.4, soft: 0.6 }) : food('#5d301c'), 0, 0.055, 0, 0.226, 0.105, 0.226);
       if (cream) round(6, 0.155, (x, z) => b.add('dollop', SNOW, x, 0.155, z, 0.055, 0.07, 0.055));
@@ -371,7 +411,8 @@
     b.pop();
   }
   function plate(b, parts, dirty) {
-    b.add('plate', dirty ? paint('#e6dfe0', { rough: 0.6, coat: 0.3 }) : china, 0, 0, 0, 0.33, 0.36, 0.33).add('thin', enamel('#8fa5ef'), 0, 0.058, 0, 0.305, 0.12, 0.305);
+    /* a broad blue rim round a white middle, so a plate stands out on any counter */
+    b.add('plate', dirty ? RIM_DIRTY : RIM, 0, 0, 0, 0.365, 0.4, 0.365).add('disc', dirty ? paint('#d9c9b4', { rough: 0.6, coat: 0.3 }) : china, 0, 0.022, 0, 0.255, 0.016, 0.255).add('thin', enamel('#ffffff'), 0, 0.066, 0, 0.345, 0.1, 0.345);
     if (dirty) for (const [x, z, r] of [[-0.09, 0.03, 0.07], [0.08, 0.07, 0.085], [0.06, -0.09, 0.05]]) b.add('dot', matte('#8a5a36'), x, 0.03, z, r, 0.02, r * 0.7);
     else if (parts && parts.length) dish(b, parts);
   }
@@ -399,13 +440,12 @@
     const m = metal(it.state === 'burnt' ? '#5a5260' : '#aeb6cc'); b.add(box(0.7, 0.03, 0.58, 0.012), m, 0, 0.018, 0); for (const q of [-1, 1]) b.add(box(0.72, 0.05, 0.03, 0.01), m, 0, 0.035, q * 0.285).add(box(0.03, 0.05, 0.6, 0.01), m, q * 0.35, 0.035, 0);
     if (!it.contents.length) return;
     b.push(0, 0.034, 0);
-    if (it.state === 'burnt') b.add('ball', paint('#17100f', { rough: 0.95, layer: 'stone' }), 0, 0.05, 0, 0.21, 0.08, 0.18);
-    else baked[it.contents[0]](b, it.state === 'done' ? 1 : it.prog / 7);
+    scorch = root.MSC.Art.charred(it); baked[it.contents[0]](b, it.state === 'cooking' ? it.prog / 7 : 1); scorch = 0;
     b.pop();
   }
   function extinguisher(b) {
-    b.add('pill', enamel('#f0413f'), 0, 0.19, 0, 0.23, 0.17, 0.23).add('post', metal('#ffcf5c'), 0, 0.34, 0, 0.05, 0.1, 0.05).add(box(0.18, 0.04, 0.06, 0.015), metal('#cfd6ea'), 0.03, 0.44, 0).add('hose', paint('#2a2033', { rough: 0.5 }), 0.04, 0.4, 0, 0.19);
-    face(b, 0.2, 0.113, 0.13);
+    b.push(0, 0, 0, 0, 0, 0, 1.85).add('pill', enamel('#f0413f'), 0, 0.19, 0, 0.23, 0.17, 0.23).add('post', metal('#ffcf5c'), 0, 0.34, 0, 0.05, 0.1, 0.05).add(box(0.18, 0.04, 0.06, 0.015), metal('#cfd6ea'), 0.03, 0.44, 0).add('hose', paint('#2a2033', { rough: 0.5 }), 0.04, 0.4, 0, 0.19);
+    b.add('post', enamel('#ffffff'), 0, 0.09, 0, 0.1165, 0.045, 0.1165); face(b, 0.22, 0.113, 0.13); b.pop();
   }
   function item(b, it, t) {
     if (it.kind === 'ing') ingredient(b, it);
@@ -419,10 +459,10 @@
 
   /* ---------- the spirits ---------- */
   const SKIN = { flan: ['#ffc94d', '#c06a24'], pip: ['#8fd873', '#4c9a55'], mochi: ['#ffb0ca', '#dd6a90'], nimbus: ['#a9ccff', '#6488d8'],
-    bao: ['#fff1dc', '#e0ac74'], cinna: ['#e8ab66', '#a8622e'], ginger: ['#bd7036', '#7a3f1a'], dottie: ['#f0c07c', '#b9763a'], toasty: ['#c98440', '#8f5524'], minty: ['#ff9c8a', '#d65f5a'] };
+    bao: ['#fff1dc', '#e0ac74'], cinna: ['#e8ab66', '#a8622e'], ginger: ['#bd7036', '#7a3f1a'], dottie: ['#f0c07c', '#b9763a'], toasty: ['#c98440', '#8f5524'], minty: ['#ff9c8a', '#d65f5a'], miette: ['#f8ac10', '#c9701f'] };
   /* stick something on the body at a height and an angle, following the surface */
-  const HAT = { flan: [0.575, -0.01, 1, -0.06], pip: [0.595, -0.01, 0.88, -0.05], mochi: [0.545, 0.05, 0.8, 0.06], nimbus: [0.58, -0.02, 1, -0.08],
-    bao: [0.545, -0.01, 0.95, -0.06], cinna: [0.57, -0.01, 1, -0.06], ginger: [0.575, -0.01, 0.95, -0.06], dottie: [0.635, -0.01, 0.92, -0.05], toasty: [0.6, 0, 0.95, -0.04], minty: [0.62, -0.01, 0.92, -0.06] }; /* how high, how far forward, how big, how tilted */
+  const HAT = { flan: [0.565, -0.01, 1.1, -0.06], pip: [0.6, -0.01, 0.95, -0.05], mochi: [0.555, 0.03, 0.9, 0.04], nimbus: [0.59, -0.02, 1.1, -0.08],
+    bao: [0.545, -0.01, 1.05, -0.06], cinna: [0.57, -0.01, 1.1, -0.06], ginger: [0.57, -0.01, 1.05, -0.06], dottie: [0.6, -0.01, 1, -0.05], toasty: [0.6, 0, 1.05, -0.04], minty: [0.61, -0.01, 1, -0.06], miette: [0.645, 0, 0.88, -0.02] }; /* how high, how far forward, how big, how tilted */
   function on(b, id, y, a, f, lift = 0) { if (id === 'toasty') { b.push(Math.sin(a) * 0.33, y, 0.178 + lift); f(b); b.pop(); return; } /* a slice of toast is flat */ const [r, s] = profileAt(id, y); b.push(Math.sin(a) * (r + lift), y, Math.cos(a) * (r + lift), 0, a).push(0, 0, 0, -s); f(b); b.pop().pop(); }
   /* o: walk, moving, carry, work ('chop'|'roll'|'wash'), t, scarf, cheer */
   /* a big kitchen knife, blade standing on its edge and pointing to +z, held at 0; and a rolling pin along x */
@@ -435,7 +475,7 @@
     const sq = 1 + (mv ? Math.sin(w * 2) * 0.05 : Math.sin(t * 2.6) * 0.018);
     for (const s of [-1, 1]) b.add('ball', vinyl(dark), s * 0.12, 0.045 + Math.max(0, s * step) * 0.07 + (o.cheer ? hop * 0.8 : 0), 0.03 + s * step * 0.12, 0.085, 0.055, 0.115);
     b.push(0, 0.07 + hop, 0, mv * 0.13 + (o.work ? 0.1 : 0), 0, step * 0.07, 1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-    const body = id === 'ginger' ? matte(skin) : vinyl(skin);
+    const cat = id === 'miette', body = id === 'ginger' ? matte(skin) : cat ? paint(skin, { rough: 0.3, coat: 1, soft: 0.35, kind: 'toasted' }) : vinyl(skin);
     if (id === 'nimbus') {
       b.add('ball', body, 0, 0.25, 0.02, 0.3, 0.25, 0.27);
       const puffs = [[0.24, 0.13, 0.02, 0.15], [-0.24, 0.13, 0.02, 0.15], [0.2, 0.36, -0.03, 0.17], [-0.19, 0.35, -0.02, 0.16], [0, 0.46, -0.03, 0.18], [0.11, 0.12, -0.17, 0.17], [-0.12, 0.14, -0.17, 0.17], [0.05, 0.33, -0.18, 0.18], [-0.13, 0.42, -0.12, 0.13], [0, 0.1, 0.12, 0.15]];
@@ -457,6 +497,12 @@
       for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU; if (Math.cos(a) < 0.55) on(b, id, 0.24, a, q => q.add('pill', vinyl('#ffc2b4'), 0, 0, -0.004, 0.03, 0.09, 0.02)); }
       on(b, id, 0.5, 1.2, q => q.add('ball', enamel('#e8304f'), 0, 0, 0.05, 0.065));
     }
+    if (cat) { /* a loaf that stands: cuts in front and behind, where the crust burst open */
+      const edge = vinyl('#b4581c'), crumb = paint('#ffddb8', { rough: 0.5, coat: 0.5, soft: 0.5 });
+      [0.31, 0.215, 0.12].forEach((y, i) => { for (const r of i < 2 ? [0, Math.PI] : [0]) b.push(0, 0, 0, 0, r).add('cut:' + y + ',0.13,0.043', edge).push(0, 0, 0.003).add('cut:' + y + ',0.114,0.031', crumb).pop().pop(); });
+      const fold = o.carry ? 1 : 0; /* the ears make room for what is held overhead */ for (const s of [-1, 1]) { const tw = Math.max(0, Math.sin(t * 1.7 + s)) ** 24 * 0.35; b.push(s * 0.15, 0.565 - fold * 0.02, -0.005, -fold * 1.0 - mv * 0.15, s * tw, -s * (0.32 + tw + fold * 0.5)).add('catEar', body, 0, 0, 0, 1, 1, 0.85).add('catEar', vinyl('#7a3f1a'), 0, 0.016, 0.024, 0.62, 0.72, 0.62).pop(); }
+      b.push(0, 0.09, -0.225, 0, Math.sin(t * 2.2) * 0.3 + step * 0.35, Math.sin(t * 2.2 - 0.6) * 0.12).add('catTail', vinyl(skin)).add('ball', vinyl('#c9701f'), 0.06, 0.25, -0.12, 0.034).pop();
+    }
     if (id === 'flan') {
       b.add('caramel', paint('#b85a1c', { rough: 0.16, coat: 1, soft: 0.6 }));
     }
@@ -467,17 +513,25 @@
     if (id === 'mochi') for (const s of [-1, 1]) { b.push(s * 0.13, 0.5, -0.02, -mv * 0.35 - (o.carry ? 1 : 0) + Math.sin(t * 2 + s) * 0.05, 0, -s * (0.24 + Math.abs(step) * 0.18)); b.add('ball', body, 0, 0.19, 0, 0.082, 0.235, 0.06).add('ball', vinyl('#ff7ea6'), 0, 0.19, 0.03, 0.045, 0.165, 0.038).pop(); }
     if (id === 'mochi') b.add('ball', vinyl('#ffd9e6'), 0, 0.12, -0.33, 0.085);
     { const [y, z, k, lean] = HAT[id], back = o.carry ? 1 : 0; /* what they carry is held overhead, so the hat slips back */
-      b.push(0, y - back * 0.05, z - back * 0.17, lean - back * 0.75 - mv * 0.06, 0, Math.sin(t * 2.6) * 0.02 + step * 0.05, k).add('toque', paint('#ffffff', { rough: 0.9, soft: 0.6 }), 0, 0, 0).add('disc', cloth(o.scarf || '#ff8fae'), 0, 0.03, 0, 0.158, 0.05, 0.158).pop(); }
+      b.push(0, y - back * 0.05, z - back * 0.17, lean - back * 0.75 - mv * 0.06, 0, Math.sin(t * 2.6) * 0.02 + step * 0.05, k).add('toque', paint('#ffffff', { rough: 0.55, coat: 0.35, soft: 0.6 })).pop(); }
     /* face */
     const lift = id === 'nimbus' ? -0.018 : 0;
-    for (const s of [-1, 1]) {
+    if (cat) {
+      for (const s of [-1, 1]) {
+        on(b, id, 0.52, s * 0.4, q => o.cheer ? q.add('lid', INK, 0, -0.012, 0.003, 0.036, 0.04, 0.036) : ((t + 0.4) % 3.7 < 0.12) ? q.add('pill', INK, 0, 0, 0, 0.015, 0.034, 0.015, 0, 0, Math.PI / 2) : q.add('ball', INK, 0, 0, 0, 0.034, 0.038, 0.02).add('dot', WHITE, 0.011, 0.014, 0.017, 0.011));
+        for (const k of [0, 1]) on(b, id, 0.495 - k * 0.032, s * 0.86, q => q.add('pill', INK, 0, 0, 0.002, 0.008, 0.034, 0.008, 0, 0, Math.PI / 2 + s * (0.14 - k * 0.3)));
+        on(b, id, 0.472, s * 0.6, q => q.add('dot', paint('#ff8a5c', { rough: 0.8, soft: 0.5 }), 0, 0, 0, 0.034, 0.02, 0.01));
+        on(b, id, 0.482, s * 0.082, q => q.add('smile', INK, 0, 0.012, 0.003, 0.0215, 0.0215, 0.02));
+      }
+      on(b, id, 0.462, 0, q => { const m = o.cheer || o.work ? 1 : 0.02; q.add('ball', paint('#8e1f3c', { rough: 0.4, coat: 1 }), 0, 0, -0.002, 0.024 * m, 0.024 * m, 0.012 * m); });
+    } else for (const s of [-1, 1]) {
       on(b, id, 0.33, s * 0.38, q => o.cheer ? q.add('lid', INK, 0, -0.01, 0.004, 0.045, 0.05, 0.045) : ((t + 0.4) % 3.7 < 0.12) ? q.add('pill', INK, 0, 0, 0, 0.018, 0.045, 0.018, 0, 0, Math.PI / 2) : q.add('ball', INK, 0, 0, 0, 0.05, 0.067, 0.028).add('dot', WHITE, 0.017, 0.026, 0.022, 0.017).add('dot', WHITE, -0.015, -0.024, 0.023, 0.008), lift);
       on(b, id, 0.255, s * 0.72, q => q.add('dot', BLUSH, 0, 0, 0, 0.055, 0.034, 0.014), lift);
     }
-    on(b, id, 0.255, 0, q => o.cheer || o.work ? q.add('ball', paint('#8e1f3c', { rough: 0.4, coat: 1 }), 0, -0.005, 0, 0.042, 0.046, 0.018).add('dot', vinyl('#ff7f9c'), 0, -0.025, 0.012, 0.026, 0.016, 0.01) : q.add('smile', INK, 0, 0.015, 0.002, 0.045), lift);
+    if (!cat) on(b, id, 0.255, 0, q => o.cheer || o.work ? q.add('ball', paint('#8e1f3c', { rough: 0.4, coat: 1 }), 0, -0.005, 0, 0.042, 0.046, 0.018).add('dot', vinyl('#ff7f9c'), 0, -0.025, 0.012, 0.026, 0.016, 0.01) : q.add('smile', INK, 0, 0.015, 0.002, 0.045), lift);
     /* scarf in the player's colour */
     if (o.scarf && id === 'toasty') b.add(box(0.67, 0.09, 0.36, 0.035), cloth(o.scarf), 0, 0.135, 0).add(box(0.1, 0.17, 0.035, 0.015), cloth(o.scarf), 0.17, 0.04, -0.19, 1, 1, 1, 0.25 + mv * 0.5, -0.4, 0.15);
-    else if (o.scarf) { const r = profileAt(id, 0.13)[0]; b.add('scarf', cloth(o.scarf), 0, 0.135, 0, r - 0.005, 0.3, r - 0.005).add(box(0.1, 0.17, 0.035, 0.015), cloth(o.scarf), 0.17, 0.04, -r + 0.02, 1, 1, 1, 0.25 + mv * 0.5, -0.4, 0.15); }
+    else if (o.scarf) { const y = cat ? 0.395 : 0.135, r = profileAt(id, y)[0]; b.add('scarf', cloth(o.scarf), 0, y, 0, r - 0.005, cat ? 0.21 : 0.3, r - 0.005).add(box(0.1, 0.17, 0.035, 0.015), cloth(o.scarf), cat ? 0.1 : 0.17, y - 0.095, -r + 0.02, 1, 1, 1, 0.25 + mv * 0.5, -0.4, 0.15); }
     /* hands */
     const hand = vinyl(skin), k = 0.072;
     if (o.carry) for (const s of [-1, 1]) b.add('ball', hand, s * 0.25, 0.6, 0.1, k);
@@ -487,14 +541,14 @@
       if (o.work === 'chop') b.push(0.15, 0.85 + c, 0.4, 0.25 - c * 2, 0, 0, 1.2).call(knife).pop();
       else if (o.work === 'roll') b.push(0, 0.7, 0.48 + c).call(pin, c * 14).pop();
       else b.add(box(0.13, 0.06, 0.09, 0.025), paint('#ffd84f', { rough: 0.95, layer: 'stone', scale: 3 }), 0.14, 0.55 + c, 0.44);
-    } else if (o.cheer) for (const s of [-1, 1]) b.add('ball', hand, s * 0.36, 0.46 + Math.sin(t * 9 + s) * 0.04, 0.08, k);
-    else for (const s of [-1, 1]) b.add('ball', hand, s * 0.355, 0.17, 0.05 - s * step * 0.16, k);
+    } else if (o.cheer) for (const s of [-1, 1]) b.add('ball', hand, s * (cat ? 0.31 : 0.36), 0.46 + Math.sin(t * 9 + s) * 0.04, 0.08, k);
+    else for (const s of [-1, 1]) b.add('ball', hand, s * (cat ? 0.29 : 0.355), cat ? 0.24 : 0.17, 0.05 - s * step * 0.16, k);
     b.pop();
   }
 
   /* ---------- kitchens ---------- */
   const LOOK = { /* floor texture, counter texture, wall colour, surroundings */
-    treehouse: { floor: 'planks', top: 'wood', env: 'forest' }, pumpkin: { floor: 'planks', top: 'wood', env: 'farm' }, pond: { floor: 'moss', top: 'wood', env: 'pond' }, attic: { floor: 'planks', top: 'ceramic', env: 'toys' },
+    ember: { floor: 'stone', top: 'ceramic', env: 'lava' }, treehouse: { floor: 'planks', top: 'wood', env: 'forest' }, pumpkin: { floor: 'planks', top: 'wood', env: 'farm' }, pond: { floor: 'moss', top: 'wood', env: 'pond' }, attic: { floor: 'planks', top: 'ceramic', env: 'toys' },
     clouds: { floor: 'ceramic', top: 'ceramic', env: 'clouds' }, hollow: { floor: 'stone', top: 'stone', env: 'mushrooms' }, rink: { floor: 'ice', top: 'ceramic', env: 'snow' }, comet: { floor: 'ceramic', top: 'ceramic', env: 'rooftops' }
   };
   const seeded = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -505,6 +559,7 @@
     }
     for (const q of [-1, 1]) b.add('dot', INK, q * 0.07 * s, 0.17 * s, 0.17 * s, 0.03 * s, 0.045 * s, 0.02 * s);
   }
+  const BELT = paint('#fbfaf7', { rough: 0.6, coat: 0.2 });
   function station(b, g, t, th, look) {
     const { x, y: z } = t, open = !g.solid(g.tile(x, z + 1)), side = enamel(th.side), panel = enamel(mix(th.side, '#ffffff', 0.18)), top = paint(th.top, { rough: look.top === 'wood' ? 0.55 : 0.4, coat: look.top === 'wood' ? 0.35 : 0.7, layer: look.top, scale: 1, seed: x * 3 + z * 7 });
     b.push(x + 0.5, 0, z + 0.5);
@@ -513,36 +568,55 @@
       b.add(box(0.98, 0.98, 0.98, 0.07), m, 0, 0.49, 0); if (look.env === 'toys') b.add('star', enamel('#fff8ea'), 0, 0.98, 0, 0.26, 0.26, 0.12, -Math.PI / 2).add('star', enamel('#fff8ea'), 0, 0.5, 0.48, 0.26, 0.26, 0.12);
       b.pop(); return;
     }
-    b.add(box(0.96, CH - 0.06, 0.9, 0.04), side, 0, (CH - 0.06) / 2, -0.01);
+    if (t.type === 'bin') { /* an open square tub that takes up its whole tile, with rubbish at the bottom */
+      const tub = enamel('#6f5bb5'), lip = enamel('#a48ae6'), low = 0.3, h = CH - low; b.add(box(0.98, low, 0.98, 0.03), tub, 0, low / 2, 0).add(box(0.9, 0.02, 0.9, 0.004), paint('#191026', { rough: 0.95 }), 0, low + 0.01, 0);
+      for (const s of [-1, 1]) b.add(box(0.98, h, 0.06, 0.02), tub, 0, low + h / 2 - 0.01, s * 0.46).add(box(0.06, h, 0.98, 0.02), tub, s * 0.46, low + h / 2 - 0.01, 0).add(box(1, 0.08, 0.12, 0.03), lip, 0, CH, s * 0.44).add(box(0.12, 0.08, 1, 0.03), lip, s * 0.44, CH, 0);
+      b.add('rock1', matte('#f4efe4'), -0.17, low + 0.07, -0.12, 0.13, 0.1, 0.12, 0, 1).add('rock2', matte('#d9cfe6'), 0.2, low + 0.06, 0.15, 0.12, 0.09, 0.11, 0, 2).add('ball', food('#f04a3c'), 0.17, low + 0.06, -0.17, 0.09, 0.08, 0.09).add('pill', paint('#e8c069', { rough: 0.6 }), -0.14, low + 0.05, 0.18, 0.045, 0.14, 0.045, 0, 0.6, Math.PI / 2);
+      if (open) for (let i = -2; i < 3; i++) b.add(box(0.05, 0.36, 0.03, 0.012), lip, i * 0.17, 0.27, 0.485);
+      b.pop(); return;
+    }
+    if (t.type === 'sink') { /* a washing-up sink: a deep steel basin under a tall tap on the left, a rack for clean plates on the right.
+         Water and dirty plates are in it only while there is something to wash: see World.furnish */
+      const blue = enamel('#8fcdf8'), deep = enamel('#3d8fd6'), steel = metal('#e6ecf6'), inside = paint('#aebccb', { rough: 0.35, coat: 0.6 }), white = enamel('#ffffff'), low = CH - 0.36, h = CH - low;
+      b.add(box(0.96, low, 0.94, 0.03), deep, 0, low / 2, 0).add(box(0.6, 0.02, 0.72, 0.004), inside, -0.15, low + 0.01, 0.06);
+      b.add(box(0.05, h, 0.94, 0.012), inside, -0.45, low + h / 2 - 0.02, 0).add(box(0.6, h, 0.05, 0.012), inside, -0.15, low + h / 2 - 0.02, 0.43).add(box(0.6, h, 0.05, 0.012), inside, -0.15, low + h / 2 - 0.02, -0.3).add(box(0.36, h - 0.04, 0.94, 0.02), deep, 0.31, low + h / 2 - 0.02, 0).add(box(0.64, h - 0.03, 0.03, 0.006), deep, -0.165, low + h / 2 - 0.02, 0.458).add(box(0.03, h - 0.03, 0.94, 0.006), deep, -0.468, low + h / 2 - 0.02, 0).add(box(0.03, h, 0.72, 0.008), inside, 0.125, low + h / 2 - 0.02, 0.06).add(box(0.62, h - 0.04, 0.17, 0.02), deep, -0.17, low + h / 2 - 0.02, -0.4);
+      b.add('disc', steel, -0.15, low + 0.022, 0.08, 0.085, 0.012, 0.085).add('disc', paint('#3b4454', { rough: 0.8 }), -0.15, low + 0.03, 0.08, 0.05, 0.012, 0.05); /* the plug hole */
+      b.add(box(1, 0.08, 0.21, 0.03), blue, 0, CH - 0.02, -0.395).add(box(1, 0.08, 0.1, 0.03), blue, 0, CH - 0.02, 0.45).add(box(0.09, 0.08, 0.98, 0.03), blue, -0.455, CH - 0.02, 0).add(box(0.39, 0.08, 0.98, 0.03), blue, 0.305, CH - 0.02, 0);
+      for (let q = -3; q < 4; q++) b.add('pill', white, 0.31, CH + 0.025, q * 0.105 + 0.05, 0.012, 0.15, 0.012, 0, 0, Math.PI / 2); for (const q of [-1, 1]) b.add('pill', white, 0.31 + q * 0.145, CH + 0.035, 0.05, 0.014, 0.36, 0.014, Math.PI / 2);
+      b.add('post', steel, -0.15, CH, -0.39, 0.035, 0.42, 0.035).add('pill', steel, -0.15, CH + 0.42, -0.24, 0.036, 0.18, 0.036, Math.PI / 2).add('post', steel, -0.15, CH + 0.3, -0.08, 0.032, 0.12, 0.032); [['#f0503f', -0.31], ['#2f7fe0', 0.01]].forEach(([c, x]) => b.add('post', steel, x, CH, -0.39, 0.025, 0.08, 0.025).add('dot', enamel(c), x, CH + 0.1, -0.39, 0.05, 0.035, 0.05));
+      b.add(box(0.15, 0.06, 0.1, 0.02), matte('#ffd84d'), 0.2, CH + 0.045, -0.4).add(box(0.15, 0.025, 0.1, 0.008), matte('#4fae5f'), 0.2, CH + 0.085, -0.4).add('post', enamel('#ff8fae'), 0.39, CH + 0.02, -0.4, 0.05, 0.14, 0.05).add('post', white, 0.39, CH + 0.16, -0.4, 0.02, 0.05, 0.02);
+      if (open) b.add('disc', white, 0, 0.27, 0.475, 0.17, 0.02, 0.17, Math.PI / 2).add('disc', enamel('#2f5fe0'), 0, 0.27, 0.49, 0.13, 0.02, 0.13, Math.PI / 2).add('disc', white, 0, 0.27, 0.5, 0.085, 0.02, 0.085, Math.PI / 2);
+      b.pop(); return;
+    }
+    const body = CH - (t.type === 'return' ? 0.1 : 0.06); b.add(box(0.96, body, 0.9, 0.04), side, 0, body / 2, -0.01);
     if (open && t.type !== 'oven') b.add(box(0.74, 0.3, 0.05, 0.02), panel, 0, 0.25, 0.43).add('dot', metal('#ffcf5c'), 0, 0.33, 0.475, 0.04);
-    if (t.type !== 'sink' && t.type !== 'crate' && t.type !== 'bin' && t.type !== 'belt' && t.type !== 'hatch') b.add(box(1, 0.09, 1, 0.03), top, 0, CH - 0.045, 0);
+    if (t.type !== 'crate' && t.type !== 'belt' && t.type !== 'hatch' && t.type !== 'return') b.add(box(1, 0.09, 1, 0.03), top, 0, CH - 0.045, 0);
     if (t.type === 'board') b.add(box(0.76, 0.05, 0.6, 0.022), paint('#e6a867', { rough: 0.6, coat: 0.25, layer: 'wood', scale: 1.3, seed: x + z }), 0, CH + 0.025, 0);
     if (t.type === 'mixer') { /* a stand mixer without its whisk, which turns: see World.furnish */
       const m = enamel('#ff8fa8'); b.add(box(0.8, 0.05, 0.86, 0.02), m, 0, CH + 0.02, 0).add(box(0.24, 0.46, 0.16, 0.05), m, 0, CH + 0.26, -0.37).add('pill', m, 0, CH + 0.58, -0.17, 0.17, 0.25, 0.13, Math.PI / 2).add('thin', enamel('#ffffff'), 0, CH + 0.69, -0.2, 0.07, 0.3, 0.07).add('disc', metal('#dfe6f5'), 0, CH + 0.44, 0.0, 0.055, 0.04, 0.055).add('dot', metal('#ffcf5c'), 0.12, CH + 0.56, -0.2, 0.035);
     }
-    if (t.type === 'oven') { /* bricks round the back, a warm floor for the tray */
-      const brick = paint('#d2705a', { rough: 0.85, layer: 'brick', scale: 1.4 }), roof = paint('#b9574a', { rough: 0.85, layer: 'brick', scale: 1.4, seed: 2 });
-      b.add(box(0.94, 0.035, 0.94, 0.012), paint('#4a3540', { rough: 0.8, layer: 'stone' }), 0, CH + 0.017, 0).add(box(0.96, 0.36, 0.1, 0.03), brick, 0, CH + 0.18, -0.44); for (const q of [-1, 1]) b.add(box(0.1, 0.36, 0.5, 0.03), brick, q * 0.43, CH + 0.18, -0.2);
-      b.add(box(1, 0.09, 0.5, 0.035), roof, 0, CH + 0.39, -0.24).add('post', roof, 0.28, CH + 0.4, -0.32, 0.09, 0.22, 0.09);
-      if (open) { b.add(box(0.8, 0.36, 0.05, 0.02), paint('#4a3b66', { rough: 0.3, coat: 1 }), 0, 0.24, 0.43).add(box(0.6, 0.18, 0.03, 0.01), glow('#ff8a3a', 0.9), 0, 0.2, 0.452); for (const q of [-0.22, 0, 0.22]) b.add('dot', metal('#ffcf5c'), q, 0.37, 0.46, 0.035); }
+    if (t.type === 'oven') { /* a red cooker. Its window slopes towards the camera and has no glass, so the tray inside is in full view */
+      const red = enamel('#e2503f'), cream = enamel('#fff1dc'), steel = metal('#dfe4f0'), dark = paint('#3a2a36', { rough: 0.7 }), slope = Math.atan2(0.4, 0.64), long = Math.hypot(0.4, 0.64);
+      b.add(box(0.96, 0.02, 0.96, 0.008), dark, 0, CH + 0.01, 0).add(box(0.98, 0.54, 0.06, 0.025), red, 0, CH + 0.27, -0.46); for (const q of [-1, 1]) b.add('prism:0.07,-0.47,0,0.48,0,0.48,0.1,-0.16,0.5,-0.47,0.5', red, q * 0.455, CH, 0).add('pill', red, q * 0.455, CH + 0.305, 0.16, 0.085, long / 2 - 0.02, 0.05, Math.PI / 2 + slope);
+      b.add(box(0.99, 0.12, 0.34, 0.04), red, 0, CH + 0.485, -0.31).add(box(0.88, 0.1, 0.26, 0.03), cream, 0, CH + 0.51, -0.31).add(box(0.98, 0.1, 0.06, 0.025), red, 0, CH + 0.05, 0.475).add('pill', steel, 0, CH + 0.1, 0.53, 0.05, 0.36, 0.05, 0, 0, Math.PI / 2); for (const q of [-0.3, 0.3]) b.add('dot', steel, q, CH + 0.09, 0.505, 0.03, 0.03, 0.04);
+      for (const q of [-0.34, -0.13]) b.add('post', enamel('#e2503f'), q, CH + 0.55, -0.3, 0.068, 0.045, 0.068).add(box(0.02, 0.015, 0.09, 0.005), cream, q, CH + 0.598, -0.29, 1, 1, 1, 0, q * 3); b.add(box(0.34, 0.025, 0.15, 0.01), dark, 0.22, CH + 0.562, -0.3); for (const q of [0, 1, 2]) b.add(box(0.05, 0.012, 0.08, 0.004), glow('#8dffb0', 1.3), 0.13 + q * 0.09, CH + 0.575, -0.3);
+      if (open) b.add(box(0.86, 0.42, 0.05, 0.03), red, 0, 0.28, 0.43).add(box(0.62, 0.2, 0.03, 0.02), dark, 0, 0.23, 0.45).add(box(0.56, 0.14, 0.03, 0.015), glow('#ff8a3a', 0.8), 0, 0.23, 0.455).add('pill', steel, 0, 0.42, 0.5, 0.045, 0.32, 0.045, 0, 0, Math.PI / 2);
     }
-    if (t.type === 'sink') { b.add(box(0.44, 0.09, 1, 0.03), top, 0.28, CH - 0.045, 0).add(box(0.56, 0.09, 0.12, 0.03), top, -0.22, CH - 0.045, -0.44).add(box(0.56, 0.09, 0.12, 0.03), top, -0.22, CH - 0.045, 0.44).add(box(0.07, 0.09, 0.8, 0.03), top, -0.465, CH - 0.045, 0); b.add('post', metal('#dfe6f5'), -0.2, CH, -0.42, 0.035, 0.26, 0.035).add('pill', metal('#dfe6f5'), -0.2, CH + 0.25, -0.33, 0.06, 0.09, 0.06, Math.PI / 2); }
-    if (t.type === 'bin') { b.add(box(1, 0.09, 1, 0.03), top, 0, CH - 0.06, 0).add('disc', paint('#120a1c', { rough: 0.9 }), 0, CH - 0.015, 0, 0.32, 0.012, 0.32).add('ring', enamel('#8a72c4'), 0, CH, 0, 0.35, 0.55, 0.35); }
     if (t.type === 'hatch') { /* the serving belt, turned so that it runs along +x: over the counter and out past the edge, through a gate at its end */
       const out = root.MSC.Rules.BELT_OUT, L = 1 + out, mid = out / 2, end = 0.44 + out, yellow = enamel('#ffcf4d'), purple = enamel('#8a5cf0');
-      b.push(0, 0, 0, 0, Math.atan2(-t.dir[1], t.dir[0])).add(box(L, 0.05, 1, 0.01), paint('#221a33', { rough: 0.7 }), mid, CH - 0.07, 0).add(box(out, 0.1, 0.94, 0.03), purple, 0.5 + mid, CH - 0.14, 0).add(box(0.12, 0.09, 1, 0.03), yellow, 0.46 + out, CH - 0.06, 0);
+      b.push(0, 0, 0, 0, Math.atan2(-t.dir[1], t.dir[0])).add(box(L, 0.06, 1, 0.002), BELT, mid, CH - 0.04, 0).add(box(out, 0.1, 0.94, 0.03), purple, 0.5 + mid, CH - 0.14, 0).add(box(0.12, 0.09, 1, 0.03), yellow, 0.46 + out, CH - 0.06, 0);
       [-1, 1].forEach((s, i) => { if (!t.rail[i]) return; b.add(box(L, 0.13, 0.08, 0.02), yellow, mid, CH - 0.015, s * 0.46).add(box(0.1, 0.5, 0.1, 0.03), purple, end, CH + 0.22, s * 0.44).add('post', purple, end - 0.1, 0.06, s * 0.36, 0.05, CH - 0.2, 0.05); });
       b.add(box(0.14, 0.14, 1, 0.04), purple, end, CH + 0.5, 0); for (let i = 0; i < 5; i++) b.add(box(0.02, 0.15, 0.18, 0.006), cloth(i % 2 ? '#ffffff' : '#ff8fae'), end - 0.02, CH + 0.36, (i - 2) * 0.19); b.add('star', glow('#ffd56a', 2.2), end, CH + 0.66, 0, 0.12);
       b.pop();
     }
-    if (t.type === 'return') b.add('disc', cloth('#8f7fd0'), 0, CH, 0, 0.4, 0.018, 0.4).add('thin', enamel('#ffffff'), 0, CH + 0.015, 0, 0.38, 0.2, 0.38);
+    if (t.type === 'return') b.add('holed', enamel('#8fcdf8'), 0, CH, 0).add('dishwell', enamel('#3d8fd6'), 0, CH, 0).add('thin', enamel('#ffffff'), 0, CH + 0.012, 0, 0.405, 0.3, 0.405); /* blue like the sink, with a plate-shaped hollow */
     if (t.type === 'crate') {
       const w = paint('#b87843', { rough: 0.7, layer: 'wood', coat: 0.1, seed: x }), w2 = paint('#d39a5e', { rough: 0.7, layer: 'wood', coat: 0.1, seed: x + 3 });
       b.add(box(0.9, 0.06, 0.9, 0.02), w, 0, CH - 0.05, 0); for (const s of [-1, 1]) b.add(box(0.94, 0.2, 0.07, 0.02), w2, 0, CH + 0.05, s * 0.44).add(box(0.07, 0.2, 0.9, 0.02), w, s * 0.44, CH + 0.05, 0);
-      const it = { type: t.crate }, big = t.crate === 'choc' || t.crate === 'butter' || t.crate === 'cheese';
-      for (const [px, pz, r, k] of big ? [[-0.16, -0.14, 0.1, 0.8], [0.17, 0.1, -0.1, 0.85]] : [[-0.2, -0.18, 0.3, 0.8], [0.2, -0.18, -0.3, 0.8], [0, 0.16, 0, 0.95]]) b.push(px, CH - 0.01, pz, 0, r, 0, k).call(ingredient, it).pop();
+      /* one of its kind on every crate, as big as fits, leaning back a little to show its face */
+      b.push(0, CH - 0.01, 0.1, -0.3, 0, 0, { flour: 1.45, milk: 1.45, cream: 1.45, butter: 1.75, cheese: 1.4, choc: 1.6 }[t.crate] || 1.6).call(ingredient, { type: t.crate }).pop();
     }
-    if (t.type === 'belt') { b.add(box(1, 0.05, 0.86, 0.01), paint('#221a33', { rough: 0.7 }), 0, CH - 0.07, 0); const along = t.dir[0] !== 0; for (const s of [-1, 1]) b.add(box(along ? 1 : 0.08, 0.12, along ? 0.08 : 1, 0.02), enamel('#ff9f6e'), along ? 0 : s * 0.46, CH - 0.02, along ? s * 0.46 : 0); }
+    if (t.type === 'belt') { const along = t.dir[0] !== 0; b.add(box(along ? 1 : 0.86, 0.06, along ? 0.86 : 1, 0.002), BELT, 0, CH - 0.04, 0); for (const s of [-1, 1]) b.add(box(along ? 1 : 0.08, 0.12, along ? 0.08 : 1, 0.02), enamel('#ff9f6e'), along ? 0 : s * 0.46, CH - 0.02, along ? s * 0.46 : 0); }
     b.pop();
   }
   function kitchen(b, g) {
@@ -566,6 +640,7 @@
     b.push(p.x + p.w / 2, Math.sin(t * 2 + p.bx) * 0.02 - 0.03, p.y + p.h / 2);
     if (kind === 'water') { b.add('disc', paint('#4fbf78', { rough: 0.45, coat: 0.8, soft: 0.3, layer: 'skin' }), 0, -0.09, 0, p.w * 0.54, 0.09, p.h * 0.54).add('thin', paint('#8fe0a0', { rough: 0.5, coat: 0.6 }), 0, 0, 0, p.w * 0.5, 0.6, p.h * 0.5); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; b.add('pill', paint('#8fe0a0', { rough: 0.5 }), Math.sin(a) * p.w * 0.25, 0, Math.cos(a) * p.h * 0.25, 0.03, p.w * 0.19, 0.012, Math.PI / 2, a); } }
     else if (kind === 'sky') { const c = paint('#ffffff', { rough: 1, soft: 1, kind: 'cloud' }); b.add('disc', c, 0, -0.16, 0, p.w * 0.52, 0.16, p.h * 0.52); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; b.add('ball', c, Math.sin(a) * p.w * 0.43, -0.12, Math.cos(a) * p.h * 0.43, 0.32, 0.17, 0.28); } }
+    else if (kind === 'lava') { const s = paint('#6d5560', { rough: 0.8, layer: 'stone', scale: 0.7 }); b.add(box(p.w * 0.98, 0.2, p.h * 0.98, 0.09), s, 0, -0.1, 0).add('rock1', s, 0, -0.3, 0, p.w * 0.46, 0.22, p.h * 0.46).add(box(p.w * 0.72, 0.03, p.h * 0.72, 0.012), paint('#8d7280', { rough: 0.85, layer: 'stone', scale: 0.7 }), 0, 0.005, 0); }
     else b.add(box(p.w, 0.16, p.h, 0.07), enamel('#ffb93a'), 0, -0.08, 0).add('star', paint('#fff0b0', { rough: 0.3, coat: 1, glow: 0.5 }), 0, 0, 0, 0.5, 0.5, 0.1, -Math.PI / 2).add('drop', glow('#ffb347', 3), -0.3, -0.12, 0, 0.12, 0.3 + Math.sin(t * 20) * 0.05, 0.12, Math.PI).add('drop', glow('#ffb347', 3), 0.3, -0.12, 0, 0.12, 0.3 + Math.cos(t * 23) * 0.05, 0.12, Math.PI);
     b.pop();
   }

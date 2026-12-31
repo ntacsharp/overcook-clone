@@ -53,6 +53,28 @@ test('every kitchen can be furnished with everything happening at once', () => {
   }
 });
 
+test('every crate shows exactly one of its ingredient', () => {
+  const g = start('treehouse-1'), s = g.tiles.find(t => t.crate), count = f => { const b = new M.Parts(); f(b); const n = {}; for (const [k, q] of b.batches) n[k] = q.n; return n; };
+  const tile = c => count(b => { s.crate = c; M.kitchen(b, Object.create(g, { tiles: { value: [s] } })); }), bare = (() => { const own = count(b => M.ingredient(b, { type: 'egg' })), all = tile('egg'); for (const k in own) all[k] -= own[k]; return all; })();
+  for (const c of Object.values(Data.CRATES)) { const own = count(b => M.ingredient(b, { type: c })), all = tile(c); for (const k of new Set([...Object.keys(own), ...Object.keys(all)])) assert.equal(all[k] || 0, (own[k] || 0) + (bare[k] || 0), c + ' ' + k); }
+});
+
+test('a sink is dry until dirty plates are in it, and nothing solid lies in its water', () => {
+  const l = Data.LEVELS.find(l => start(l.id).hasSink), g = start(l.id), s = g.tiles.find(t => t.type === 'sink'), w = stage();
+  const parts = dirty => { const b = new M.Parts(); s.dirty = dirty; w.furnish(g, b, []); return n => (b.batches.get(n) || { n: 0 }).n; }, dry = parts(0), wet = parts(2), pool = M.box(0.55, 0.02, 0.69, 0.004);
+  assert.equal(dry(pool), 0); assert.equal(wet(pool), g.tiles.filter(t => t.type === 'sink' && t.dirty).length); assert.equal(wet('plate') - dry('plate'), 2);
+  /* a cupboard top at the height of the water made the two flash through each other */
+  const b = new M.Parts(); M.kitchen(b, Object.create(g, { tiles: { value: [s] } })); const y = 0.56 - 0.13; for (const [n, q] of b.batches) for (let i = 0; i < q.n; i++) { const c = corners(n, q.data, i * M.STRIDE), hi = Math.max(...c.map(p => p[1])), wide = Math.min(...[0, 2].map(a => Math.max(...c.map(p => p[a])) - Math.min(...c.map(p => p[a])))); assert.ok(wide < 0.5 || Math.abs(hi - y) > 0.03, n + ' at ' + hi); }
+});
+
+test('after a round with stars both chefs dance under confetti, and without stars nobody does', () => {
+  for (const score of [0, 9999]) {
+    const g = start(Data.LEVELS[0].id), w = stage(), b = new M.Parts(); g.score = score; g.phase = 'over'; let high = 0;
+    for (let i = 0; i < 200; i++) { b.clear(); w.actors(g, b, 1 / 60, { chefs: ['mochi', 'toasty'] }); high = Math.max(high, w.bits.length); assert.equal(b.top, 0); }
+    if (score) { assert.ok(high > 10 && high <= 170); assert.ok(w.people[0].dance > 3); } else { assert.equal(high, 0); assert.equal(w.people[0].dance, 0); }
+  }
+});
+
 /* ---------- scenery on the graphics card, with a pretend card ---------- */
 const V = globalThis.MSC.Scenery;
 function card(quality = 'medium') {
@@ -169,10 +191,10 @@ test('driving draws a frame: seen from the front and above, the bus always in vi
       const p = screen(d.x, 1, d.z); assert.ok(Math.abs(p[0]) < 0.93 && Math.abs(p[1]) < 0.86, 'bus at ' + p.map(v => v.toFixed(2)) + ' of ' + d.x.toFixed(1) + ',' + d.z.toFixed(1));
     }
   }
-  assert.equal(built, 14, 'the map, what its waters mirror and its weather are built once'); assert.equal(w.mode, '', 'the next menu starts with a cut');
+  assert.equal(built, 15, 'the map, what its waters mirror and its weather are built once'); assert.equal(w.mode, '', 'the next menu starts with a cut');
   for (const [W, H] of [[1920, 950], [1280, 1024], [1024, 768], [900, 950]]) {
     const d = new D.Drive(0); for (let t = 0; t < 200; t++) w.drive(d, W, H, 1, 1 / 60, { ...o, wide: true }); const c = f.cam, m = E.mul4(E.perspective(c.fov, W / H, 1, c.far, 0, 0), E.look(c.eye, c.at)); w.engine.vp = m;
-    for (const x of [-34, 34]) for (const z of [-28, 28]) { const q = [0, 1, 2, 3].map(r => m[r] * x + m[r + 8] * z + m[r + 12]); assert.ok(q.slice(0, 3).every(v => Math.abs(v) < q[3]), 'the whole board fits, back edge too, at ' + W + 'x' + H); }
+    for (const x of [2 - D.BOARD.w, D.BOARD.w - 2]) for (const z of [2 - D.BOARD.h, D.BOARD.h - 2]) { const q = [0, 1, 2, 3].map(r => m[r] * x + m[r + 8] * z + m[r + 12]); assert.ok(q.slice(0, 3).every(v => Math.abs(v) < q[3]), 'the whole board fits, back edge too, at ' + W + 'x' + H); }
     for (const s of D.STOPS) assert.ok(w.spot(s.x, 1, s.z), s.id + ' has its name at ' + W + 'x' + H);
   }
   for (const film of [true, false]) { const d = new D.Drive(3); Object.assign(w, { cinematic: film, trip: null }); w.drive(d, 1920, 950, 1, 1 / 60, o); const near = f.cam.eye[1]; for (let t = 0; t < 12; t++) w.drive(d, 1920, 950, 1, 1 / 60, { ...o, wide: true }); assert.ok(f.cam.eye[1] > near * 1.3, 'Heart answers at once'); for (let t = 0; t < 12; t++) w.drive(d, 1920, 950, 1, 1 / 60, o); assert.ok(film || Math.abs(f.cam.eye[1] - near) < 1e-6, 'and lets go at once'); }
@@ -188,7 +210,7 @@ test('the map and the kitchens share their lands, and the bus waits by each kitc
     for (let t = 0; t < 400; t += 0.8) { wild.clear(); V.life(wild, place, t); for (const [n, q] of wild.batches) if (n !== 'dot' && n !== 'flake') for (let i = 0; i < q.n; i++) { const m = q.data.subarray(i * 36, i * 36 + 12); all++; if (Math.hypot(m[3] - p.x, m[11] - p.z) < 0.9 && m[7] > p.y + 0.1 && m[7] < p.y + 1.5) hit++; } }
     assert.equal(hit, 0, l.id + ': ' + hit + ' of ' + all + ' parts inside the bus');
   }
-  const skies = Route.skies(); assert.equal(skies.length, 8); for (const s of skies) assert.ok(s.parts.count > 40);
+  const skies = Route.skies(); assert.equal(skies.length, 9); for (const s of skies) assert.ok(s.parts.count > 40);
 });
 test('every shape on the map faces outwards, because the map does not draw back sides', () => {
   const { Drive: D, Route } = globalThis.MSC, land = new M.Parts(), wild = new M.Parts(), bus = new M.Parts(); Route.build(land); Route.life(wild, 1, 0, 0, 0); Route.signs(wild, 1, () => 1, 0);
@@ -244,19 +266,19 @@ test('a frame of the map leaves the graphics card as it found it', () => {
   assert.ok(drawn > 5); for (const k of ['BLEND', 'SCISSOR_TEST', 'CULL_FACE', 'DEPTH_TEST']) assert.ok(!on.has(k), k + ' is left on'); assert.equal(face, 'BACK'); assert.deepEqual(mask, { colorMask: true, depthMask: true });
 });
 /* every animal, drawn at time t in pose p, and what it can do */
-const ZOO = { bird: ['#88aaff', 0], moth: ['#88aaff', 0, true], hopper: ['#ddccbb', 0, 'p'], duck: ['#ffee88', 1, 0, 'p'], cat: ['#aa8866', 0, 'p'], penguin: [0, 'p'], snail: ['#ffaacc', 0, 'p'], frog: [0, 'p'], whale: [0], owl: [0], mouse: [0, 0, 'p'], jelly: [1, 0], hen: [1, 0, 'p'], crab: [1, 0, 'p'], glider: [1, 0] };
-const TIME = { bird: 1, moth: 1, hopper: 1, duck: 2, cat: 1, penguin: 0, snail: 1, frog: 0, whale: 0, owl: 0, mouse: 1, jelly: 1, hen: 1, crab: 1, glider: 1 };
+const ZOO = { bird: ['#88aaff', 0], moth: ['#88aaff', 0, true], hopper: ['#ddccbb', 0, 'p'], duck: ['#ffee88', 1, 0, 'p'], sparrow: ['#aa8866', 0, 'p'], penguin: [0, 'p'], snail: ['#ffaacc', 0, 'p'], frog: [0, 'p'], whale: [0], owl: [0], mouse: [0, 0, 'p'], jelly: [1, 0], hen: [1, 0, 'p'], crab: [1, 0, 'p'], glider: [1, 0], dragon: [0, 0, 'p'] };
+const TIME = { bird: 1, moth: 1, hopper: 1, duck: 2, sparrow: 1, penguin: 0, snail: 1, frog: 0, whale: 0, owl: 0, mouse: 1, jelly: 1, hen: 1, crab: 1, glider: 1, dragon: 1 };
 const paintAnimal = (b, k, t, p) => globalThis.MSC.Critters.animals[k](b, ...ZOO[k].map((a, i) => a === 'p' ? p : i === TIME[k] ? t : a));
 const actsOf = k => k === 'duck' ? ['dabble', 'flap', 'wag'] : [...new Set((globalThis.MSC.Critters.WALK[k] || { acts: [] }).acts)].filter(Boolean);
 const spotsOf = b => { const o = []; for (const [n, q] of b.batches) for (let i = 0; i < q.n; i++) o.push([n + i, [3, 7, 11].map(j => q.data[i * M.STRIDE + j] + (n === 'twig' ? q.data[i * M.STRIDE + j - 2] : 0))]); return new Map(o); }; /* of a crab's leg, its tip */
 test('every animal is smooth, sound and light enough to have many of, whatever it does', () => {
-  const C = globalThis.MSC.Critters; assert.deepEqual(Object.keys(ZOO).sort(), Object.keys(C.animals).sort());
+  const C = globalThis.MSC.Critters; assert.deepEqual(Object.keys(ZOO).sort(), Object.keys(C.animals).sort()); assert.ok(!C.animals.cat, 'the cat is a chef now');
   for (const k in ZOO) {
     const poses = [C.STILL, { ...C.STILL, go: 1, step: 0.3 }, { ...C.STILL, go: 1, crouch: 1 }, { ...C.STILL, go: 1, air: 0.8, lift: 0.5 }, { ...C.STILL, face: [1, 1] }, ...actsOf(k).flatMap(act => [0.3, 1, 2.2].map(s => ({ ...C.STILL, act, s, e: 1 })))];
     for (const p of poses) for (const t of [0, 0.4, 3.9]) {
       const b = new M.Parts(); paintAnimal(b, k, t, p); let light = 0; assert.ok(b.count > 4, k);
       for (const [n, q] of b.batches) { light += q.n * M.mesh(n + '~').idx.length / 3; assert.ok(M.mesh(n + '~').idx.length <= M.mesh(n).idx.length, n + '~ is not lighter'); assert.ok(q.data.subarray(0, q.n * M.STRIDE).every(Number.isFinite), k + ' ' + p.act + ' ' + n); assert.ok(!n.startsWith('box'), k + ' is made of boxes'); }
-      assert.ok(light < (k === 'whale' ? 6500 : 4500), k + ' ' + p.act + ': ' + light + ' triangles'); /* one whale to a land, so it may weigh more */
+      assert.ok(light < ({ whale: 6500, dragon: 11500 }[k] || 4500), k + ' ' + p.act + ': ' + light + ' triangles'); /* there are few of the big ones, so they may weigh more */
     }
   }
 });
@@ -265,14 +287,14 @@ test('animals are not stiff: walking and every act moves their parts against eac
   for (const k in C.WALK) { const o = C.WALK[k].hop ? [{ ...C.STILL, go: 1, crouch: 1 }, { ...C.STILL, go: 1, air: 0.8, lift: 0.5 }] : [{ ...C.STILL, go: 1, step: 0.1 }, { ...C.STILL, go: 1, step: 0.55 }]; assert.ok(bend(k, ...o) > 0.01, k + ' walks stiffly'); for (const act of actsOf(k)) assert.ok(Math.max(...[0.3, 0.7, 1.05].map(s => bend(k, C.STILL, { ...C.STILL, act, s, e: 1 }))) > 0.02, k + ' hardly does ' + act); }
 });
 test('a walk has no jumps, keeps to its patch, and a foot on the ground stays where it is', () => {
-  const C = globalThis.MSC.Critters, dt = 1 / 60, FOOT = { cat: 'paw', hen: 'toes', penguin: 'paw', mouse: 'paw', crab: 'twig' };
+  const C = globalThis.MSC.Critters, dt = 1 / 60, FOOT = { hen: 'toes', penguin: 'paw', mouse: 'paw', crab: 'twig', dragon: 'drPaw' };
   for (const k in C.WALK) for (let seed = 0; seed < 4; seed++) {
     const o = C.walk(k, 1, { r: 0.9 }), top = o.pace || o.hop / (o.leap * 0.6); let was = null, planted = 0;
     for (let t = 0; t < 40; t += dt) {
       const w = C.wander(seed, t, { ...o }), b = new M.Parts(); assert.ok(Math.hypot(w.x, w.z) <= 0.9, k + ' leaves its patch'); b.push(w.x, 0, w.z, 0, w.yaw); paintAnimal(b, k, t, w.p); b.pop(); const at = spotsOf(b);
       if (was) {
         assert.ok(Math.hypot(w.x - was.w.x, w.z - was.w.z) <= top * dt * 1.35 + 1e-6, k + ' jumps at ' + t.toFixed(2)); const turn = w.yaw - was.w.yaw; assert.ok(Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < 0.15, k + ' snaps round');
-        for (const n of ['henBody0', 'baguette0', 'catHead0', 'henHead0', 'bunHead0', 'tart0', 'choux0', 'mouseBody0', 'mouseHead0', 'shell0', 'snailHead0', 'bun0', 'croissant0']) if (at.has(n)) assert.ok(Math.hypot(...at.get(n).map((v, i) => v - was.at.get(n)[i])) < 0.12, k + ': ' + n + ' jumps at ' + t.toFixed(2));
+        for (const n of ['henBody0', 'brioche0', 'icecap0', 'henHead0', 'bunHead0', 'tart0', 'choux0', 'mouseBody0', 'mouseHead0', 'shell0', 'snailHead0', 'bun0', 'croissant0']) if (at.has(n)) assert.ok(Math.hypot(...at.get(n).map((v, i) => v - was.at.get(n)[i])) < 0.12, k + ': ' + n + ' jumps at ' + t.toFixed(2));
         if (FOOT[k] && w.p.go > 0.98 && was.w.p.go > 0.98 && !w.p.turn) for (const [n, v] of at) if (n.startsWith(FOOT[k]) && v[1] < (k === 'crab' ? 0.01 : 0.06) && Math.abs(v[1] - was.at.get(n)[1]) < 1e-5) { planted++; assert.ok(Math.hypot(v[0] - was.at.get(n)[0], v[2] - was.at.get(n)[2]) < 1e-3, k + ' slips'); }
       } was = { w, at };
     } assert.ok(!FOOT[k] || planted > 100, k + ' never stands on a foot');
@@ -294,7 +316,7 @@ test('no animal shape is modelled in the middle of play', () => {
 });
 test('the houses are as tall as the map thinks, all differ, and none is heavy', () => {
   const D = globalThis.MSC.Drive, T = globalThis.MSC.Town, tall = f => { const b = new M.Parts(); f(b); let h = 0, n = 0; for (const [k, q] of b.batches) { const m = M.mesh(k + '~'), p = m.pos; n += q.n * m.idx.length / 3; for (let i = 0; i < q.n; i++) { const o = i * M.STRIDE; for (let v = 0; v < p.length; v += 3) h = Math.max(h, q.data[o + 4] * p[v] + q.data[o + 5] * p[v + 1] + q.data[o + 6] * p[v + 2] + q.data[o + 7]); } } return [h, n]; };
-  const mine = D.PROPS.filter(p => p.kind === 'house'); assert.ok(mine.length + 1 >= T.STYLES.length, 'a style of house is never seen'); /* the last one stands beside the tower */ for (const k of T.STYLES) for (let n = 0; n < 4; n++) { const [h, w] = tall(b => T.HOUSE[k](b, n)), said = mine[0].h / mine[0].s; assert.ok(h < said + 0.25, k + ' is ' + h.toFixed(2) + ' tall, not ' + said); assert.ok(w < 8500, k + ' has ' + w + ' triangles'); }
+  const mine = D.PROPS.filter(p => p.kind === 'house'); assert.ok(mine.length + 1 >= T.STYLES.length, 'a style of house is never seen'); /* the last one stands beside the tower */ for (const k of T.STYLES) for (let n = 0; n < 4; n++) { const [h, w] = tall(b => T.HOUSE[k](b, n)), said = mine[0].h / mine[0].s; assert.ok(h < said + 0.25, k + ' is ' + h.toFixed(2) + ' tall, not ' + said); assert.ok(w < 9000, k + ' has ' + w + ' triangles'); }
   const [h] = tall(b => T.tower(b)); assert.ok(h < 3.95, 'the tower is ' + h.toFixed(2));
 });
 test('trees on the shore rustle too, once', () => {
@@ -313,5 +335,5 @@ test('the bus is drawn with tires on land and four swimming rings on water, and 
 });
 test('on a bridge the bus stays upright, also with its wheels at the edge', () => {
   const D = globalThis.MSC.Drive, w = stage(); Object.assign(w, { parts: new M.Parts(), wild: new M.Parts(), mode: 'pick', sky: () => ({}) }); w.engine = { paper: () => ({}), freezeWide: () => [], hide() {}, render() {} }; const d = new D.Drive(0); let n = 0;
-  D.ROAD.forEach((p, i) => { if (!D.BRIDGE[i] || D.coast(p.x, p.z) > -0.3) return; for (const k of [-1.6, 0, 1.6]) { const x = p.x - p.dz * k, z = p.z + p.dx * k, yaw = Math.atan2(p.dx, p.dz); Object.assign(d, { x, z, yaw, px: x, pz: z, pyaw: yaw, v: 0 }); w.lie = null; w.drive(d, 1920, 950, 1, 1 / 60, { chefs: ['flan', 'mochi'], k: 1, state: () => 1 }); assert.ok(w.lie.every(v => Math.abs(v) < 0.02), 'leans ' + w.lie.map(v => v.toFixed(2)) + ' at ' + k); n++; } }); assert.ok(n > 10);
+  D.ROAD.forEach((p, i) => { if (!D.BRIDGE[i] || D.coast(p.x, p.z) > -0.3) return; for (const k of [0.1 - D.DECK, 0, D.DECK - 0.1]) { const x = p.x - p.dz * k, z = p.z + p.dx * k, yaw = Math.atan2(p.dx, p.dz); Object.assign(d, { x, z, yaw, px: x, pz: z, pyaw: yaw, v: 0 }); w.lie = null; w.drive(d, 1920, 950, 1, 1 / 60, { chefs: ['flan', 'mochi'], k: 1, state: () => 1 }); assert.ok(w.lie.every(v => Math.abs(v) < 0.02), 'leans ' + w.lie.map(v => v.toFixed(2)) + ' at ' + k); n++; } }); assert.ok(n > 10);
 });

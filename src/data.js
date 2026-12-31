@@ -48,7 +48,8 @@
     berryCake: { name: 'Strawberry Cake', parts: ['sponge', 'cream', 'berry:chop'], score: 46 },
     chocCake: { name: 'Chocolate Cake', parts: ['sponge', 'choc:chop'], score: 42 },
     creamPuff: { name: 'Cream Puff', parts: ['puff', 'cream'], score: 34 },
-    eclair: { name: 'Chocolate Eclair', parts: ['puff', 'cream', 'choc:chop'], score: 46 }
+    eclair: { name: 'Chocolate Eclair', parts: ['puff', 'cream', 'choc:chop'], score: 46 },
+    lavaCake: { name: 'Lava Cake', parts: ['sponge', 'choc:chop', 'cream'], score: 50 }
   };
 
   /* Map legend
@@ -67,7 +68,7 @@
       theme: { sky: ['#40356f', '#7c5a94'], floor: ['#d9a877', '#cf9b6a'], top: '#ffe3b3', side: '#b97a4f', voidKind: 'leaves' },
       levels: [
         {
-          title: 'First Loaf', time: 150, gap: 17, patience: 90, stars: [50, 120, 190], menu: ['baguette'], weights: [1], burn: 2,
+          title: 'First Loaf', time: 150, gap: 17, patience: 90, stars: [50, 120, 190], menu: ['baguette'], weights: [1], burn: 1.4,
           tip: 'Put flour and milk in a mixer. Bake the dough in an oven, plate it, and set it on the serving belt.',
           map: ['##f#f#m#m##T#',
                 'M...........#',
@@ -79,7 +80,7 @@
                 '##O##T##E#D##']
         },
         {
-          title: 'Tomato Toast', time: 165, gap: 18, patience: 95, stars: [50, 110, 170], menu: ['baguette', 'tomatoToast'], weights: [1, 2], burn: 1.5,
+          title: 'Tomato Toast', time: 165, gap: 18, patience: 95, stars: [50, 110, 170], menu: ['baguette', 'tomatoToast'], weights: [1, 2], burn: 1.2,
           tip: 'Tomatoes go on a board first: press Use to chop. Then add them to the plate.',
           map: ['##f#m###t#t##',
                 'M...........C',
@@ -149,7 +150,7 @@
       theme: { sky: ['#1f3b63', '#2f6f7e'], floor: ['#9ccf9b', '#8fc48f'], top: '#fff0c7', side: '#5f8f77', voidKind: 'water' },
       levels: [
         {
-          title: 'Across the Water', time: 180, gap: 19, patience: 105, stars: [90, 200, 320], menu: ['croissant'], weights: [1],
+          title: 'Across the Water', time: 180, gap: 19, patience: 105, stars: [80, 190, 310], menu: ['croissant'], weights: [1],
           tip: 'Hold Use to throw: the longer you hold, the farther it flies. Or ride the lily pad.',
           platforms: [pad(6, 3.6, 1.4, 0)],
           map: ['#f#b##   ##OO##',
@@ -402,6 +403,48 @@
                 'O......   ......D',
                 '#......   ......D',
                 '#TE#D#W   RPP#T##']
+        }]
+    },
+    { /* lava: now and then a blob of it lands on a counter and sets it on fire. first: after how many seconds, every: how often */
+      id: 'ember', name: 'Lava Cake Crater',
+      theme: { sky: ['#3a1430', '#c2512f'], floor: ['#a7808c', '#987280'], top: '#ffe3bd', side: '#8a4338', voidKind: 'lava' },
+      levels: [
+        {
+          title: 'First Eruption', time: 215, gap: 21, patience: 130, stars: [70, 160, 260], menu: ['chocCake', 'lavaCake'], weights: [1, 2], lava: { first: 30, every: 38 },
+          tip: 'The volcano spits! Watch for the red ring: lava lands there. Keep the extinguisher close.',
+          map: ['#f#m#e##c#k#T#',
+                'M............C',
+                'M....    ....C',
+                '#..1......2..P',
+                'D....    ....P',
+                'D............R',
+                'O............#',
+                '##O#T##E##DWD#']
+        },
+        {
+          title: 'Hot Crossing', time: 235, gap: 22, patience: 135, stars: [70, 180, 300], menu: ['tomatoToast', 'cheeseToast', 'pizza'], weights: [1, 1, 2], lava: { first: 34, every: 36 },
+          tip: 'Slabs of rock drift over the lava. Mix on the left, bake on the right.',
+          platforms: [pad(5, 1.2, 2.4, 0), pad(5, 5.2, 2.4, 0, { phase: 0.5 })],
+          map: ['#f#m#    #t#h#',
+                'M....    ....C',
+                'M....    ....C',
+                'E..1.    .2..P',
+                '#....>>>>....P',
+                'D....    ....R',
+                'D....    ....O',
+                '#WTDD    TE#O#']
+        },
+        {
+          title: 'Dragon Feast', time: 260, gap: 22, patience: 150, stars: [80, 190, 310], menu: ['chocCroissant', 'eclair', 'lavaCake'], weights: [1, 1, 2], lava: { first: 28, every: 32 },
+          tip: 'The dragon is hungry. Two pools of lava, six crates, and more eruptions than ever.',
+          map: ['#f#b#e#m#c#k##',
+                'M............#',
+                'M..  ....  ..C',
+                '#..  1..2  ..C',
+                'D..  ....  ..P',
+                'D............P',
+                'O............R',
+                '#OO#T##E##DWD#']
         }]
     }
   ];
