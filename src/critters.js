@@ -1,4 +1,4 @@
-/* Midnight Snack Club - the animals. Each one is also something from a bakery: a baguette cat, a cream puff hen, a croissant crab. Drawn in the
+/* Midnight Snack Club - the animals. Each one is also something from a bakery: a cream puff hen, a croissant crab, a brioche bird. Drawn in the
    manner of the chefs: soft round shapes, a big head, large shiny eyes, rosy cheeks. Bodies are modelled from lumps of clay
    (Models.sculpt) and jointed: body, head, legs and tail are pieces of their own that overlap where they meet. All look towards
    +z and stand on y 0; what flies or swims has its middle there. */
@@ -10,7 +10,8 @@
   const baked = once({ rough: 0.7, coat: 0.3, soft: 0.5, layer: 'skin', scale: 2.2 }), fruit = once({ rough: 0.35, coat: 0.9, soft: 0.6 }), icing = once({ rough: 0.3, coat: 0.9, soft: 0.7 }), CREAMY = icing('#fff6ea'), CHERRY = fruit('#f0304e'), LEAF = fruit('#62b84f');
   const SPRINKLE = ['#ff6f91', '#ffd35c', '#5cd0c0', '#8f9bff', '#ffffff'].map(c => paint(c, { rough: 0.4, coat: 0.6, soft: 0.4 }));
   /* what an oven does: crumb, dough, golden, brown and dark crust */
-  const CRUMB = baked('#ffe8bd'), DOUGH = baked('#f3cd8c'), GOLD = baked('#e3a04a'), BROWN = baked('#bd6c2a'), DARK = baked('#85441c'), CHOC = fruit('#4a2718'), SUGAR = paint('#fffaf4', { rough: 0.95, soft: 0.6, layer: 'snow', scale: 2 }), JAM = c => paint(c, { rough: 0.12, coat: 1, soft: 0.8 }), RED = JAM('#e0263f'), BLUE = JAM('#4a55b8');
+  const CRUMB = baked('#ffe8bd'), DOUGH = baked('#f3cd8c'), GOLD = baked('#e3a04a'), BROWN = baked('#bd6c2a'), DARK = baked('#85441c'), CHOC = fruit('#4a2718'), EGGWASH = paint('#e59a3c', { rough: 0.38, coat: 0.8, soft: 0.55 }), SUGAR = paint('#fffaf4', { rough: 0.95, soft: 0.6, layer: 'snow', scale: 2 }), JAM = c => paint(c, { rough: 0.12, coat: 1, soft: 0.8 }), RED = JAM('#e0263f'), BLUE = JAM('#4a55b8');
+  const lite = () => coarse(10) < 10;
   const twin = (x, ...r) => [[x, ...r], [-x, ...r]], smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, lerp = (a, b, k) => a + (b - a) * k, frac = v => v - Math.floor(v), bump = k => k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0;
   const hash = n => frac(Math.sin(n * 127.1 + 311.7) * 43758.5453), { sin, cos, PI } = Math;
 
@@ -51,8 +52,6 @@
   /* ---------- the clay ---------- */
   const CLAY = {
     muzzle: [...twin(0.028, 0, 0, 0.045, 0.036, 0.03, 0.02)],
-    /* baguette cat */
-        catHead: [[0, 0.05, 0.03, 0.18, 0.145, 0.145], ...twin(0.085, -0.005, 0.08, 0.08, 0.065, 0.075, 0.05)], catCap: [[0, 0.078, 0.005, 0.18, 0.137, 0.142]], catEar: [{ a: [0, 0, 0], b: [0, 0.115, 0], ra: 0.055, rb: 0.012 }],
     /* cupcake hen */
     henHead: [[0, 0, 0, 0.1, 0.1, 0.098]], toes: [-0.6, 0, 0.6, Math.PI].map(a => ({ a: [0, 0, 0], b: [sin(a) * 0.05, -0.004, cos(a) * (Math.abs(a) > 1 ? 0.03 : 0.055)], ra: 0.015, rb: 0.011, k: 0.02 })),
     sideWing: [[0, -0.06, -0.01, 0.034, 0.08, 0.115], { a: [0, -0.05, -0.07], b: [0, -0.02, -0.16], ra: 0.036, rb: 0.012, k: 0.05 }],
@@ -71,20 +70,23 @@
     owlHead: [[0, 0.05, 0.01, 0.208, 0.155, 0.175], ...pair.map(s => ({ a: [s * 0.12, 0.13, 0.02], b: [s * 0.185, 0.245, 0.01], ra: 0.055, rb: 0.014, k: 0.05 }))], owlFace: twin(0.086, 0.04, 0.065, 0.1, 0.105, 0.122, 0.03),
     /* layer cake whale: the cake itself is made of discs */
     tail1: [{ a: [0, 0, 0.1], b: [0, 0.03, -0.58], ra: 0.6, rb: 0.34 }], tail2: [{ a: [0, 0, 0], b: [0, 0.04, -0.55], ra: 0.345, rb: 0.16 }], fluke: pair.map(s => ({ a: [0, 0, 0], b: [s * 0.6, 0.02, -0.36], ra: 0.17, rb: 0.13, k: 0.12 })), fin: [[0.38, 0, -0.08, 0.46, 0.085, 0.24], [0.62, 0, -0.18, 0.24, 0.07, 0.17, 0.1]],
-    /* bun bird */
-    bird: [[0, 0, 0, 0.158, 0.148, 0.165]], birdCap: [[0, 0.052, -0.02, 0.15, 0.108, 0.158]],
-    plane: [{ a: [0, 0, 0.06], b: [0, 0.05, -0.34], ra: 0.125, rb: 0.04 }, { a: [0, 0.05, -0.3], b: [0, 0.17, -0.36], ra: 0.035, rb: 0.035, k: 0.04 }, ...pair.map(s => ({ a: [0, 0.05, -0.32], b: [s * 0.12, 0.055, -0.34], ra: 0.035, rb: 0.032, k: 0.03 }))], deck: [{ a: [-0.33, 0, 0], b: [0.33, 0, 0], ra: 0.075, rb: 0.075 }]
+    /* brioche bird: the head is a ball, only used to place its face */
+    birdHead: [[0, 0, 0, 0.112, 0.105, 0.106]],
+    plane: [{ a: [0, 0, 0.06], b: [0, 0.05, -0.34], ra: 0.125, rb: 0.04 }, { a: [0, 0.05, -0.3], b: [0, 0.17, -0.36], ra: 0.035, rb: 0.035, k: 0.04 }, ...pair.map(s => ({ a: [0, 0.05, -0.32], b: [s * 0.12, 0.055, -0.34], ra: 0.035, rb: 0.032, k: 0.03 }))], deck: [{ a: [-0.33, 0, 0], b: [0.33, 0, 0], ra: 0.075, rb: 0.075 }],
+    /* chilli dragon */
+    drBody: [[0, 0.27, 0.09, 0.118, 0.135, 0.15], [0, 0.245, -0.11, 0.1, 0.112, 0.17, 0.12], ...twin(0.085, 0.24, 0.11, 0.055, 0.09, 0.075, 0.05), ...twin(0.088, 0.2, -0.17, 0.056, 0.095, 0.085, 0.05)],
+    drHead: [[0, 0, 0, 0.078, 0.068, 0.085], [0, -0.012, 0.115, 0.05, 0.034, 0.09, 0.05], ...twin(0.026, 0.004, 0.185, 0.02, 0.019, 0.02, 0.018), ...twin(0.044, 0.044, 0.05, 0.026, 0.017, 0.04, 0.022), ...twin(0.05, -0.025, 0.01, 0.03, 0.032, 0.04, 0.03)], drJaw: [[0, 0, 0.09, 0.043, 0.017, 0.095], [0, 0, 0.01, 0.055, 0.02, 0.05, 0.03]], drPaw: [[0, 0, 0.005, 0.046, 0.034, 0.055], ...[-1, 0, 1].map(k => [k * 0.03, -0.01, 0.06, 0.019, 0.018, 0.026, 0.012])]
   };
   /* a left fin: the right one, mirrored */
   CLAY['fin-'] = CLAY.fin.map(l => [-l[0], ...l.slice(1)]); const side = (k, q) => q < 0 ? k + '-' : k;
-  const fine = { muzzle: 16, choux: 19, coat: 19, cream: 15, owlHead: 20, owlFace: 17, tail1: 15, tail2: 14, catHead: 17, catCap: 15, catEar: 11, bunHead: 18, toes: 16 }, SMALL = new Set(['deck', 'ear', 'earIn', 'flipper', 'beak', 'bill', 'sideWing', 'roundEar', 'roundIn', 'birdCap', 'henHead', 'duckHead', 'snailHead', 'catEar', 'bird', 'mouseBody']);
+  const fine = { drHead: 18, drBody: 18, drJaw: 13, muzzle: 16, choux: 19, coat: 19, cream: 15, owlHead: 20, owlFace: 17, tail1: 15, tail2: 14, bunHead: 18, toes: 16 }, SMALL = new Set(['drPaw', 'deck', 'ear', 'earIn', 'flipper', 'beak', 'bill', 'sideWing', 'roundEar', 'roundIn', 'henHead', 'duckHead', 'snailHead', 'birdHead', 'mouseBody']);
   for (const k in CLAY) shape(k, () => sculpt(CLAY[k], fine[k] || (SMALL.has(k) ? 14 : 20), 1));
   /* a cinnamon roll, also a snail's shell: a tube wound up tighter and tighter, its middle standing out on both sides */
   shape('shell', () => { const n = coarse(46); return tube(Array.from({ length: n + 1 }, (_, i) => { const u = i / n, a = u * TAU * 2.35 - 2.2, r = 0.125 * (1 - u) ** 1.15; return [0, cos(a) * r, -sin(a) * r]; }), t => 0.02 + 0.078 * (1 - t * 0.35), coarse(12)); });
   /* the line of icing in it, on its left and right side */
   for (const q of pair) shape(q > 0 ? 'swirl' : 'swirl-', () => { const n = coarse(40); return tube(Array.from({ length: n + 1 }, (_, i) => { const u = i / n, a = u * TAU * 2.3 - 1.4, r = 0.165 * (1 - u) ** 1.05 + 0.004; return [q * (0.062 + 0.034 * u), cos(a) * r, -sin(a) * r]; }), t => 0.017 - t * 0.004, coarse(8)); });
   /* a jellyfish's bell with a frilled edge, and one of its arms */
-  const turned = (P, seg, f) => M.finish(...M.grid(P.length, seg, (i, j) => { const a = j / seg * TAU, [r, y] = f(P[i], a, i); return [r * sin(a), y, r * cos(a)]; }, true));
+  const turned = (P, seg, f, lying) => M.finish(...M.grid(P.length, seg, (i, j) => { const a = j / seg * TAU, [r, y] = f(P[i], a, i); return lying ? [r * sin(a), -r * cos(a), y] : [r * sin(a), y, r * cos(a)]; }, true));
   shape('bell', () => turned(M.spline([[0, 1], [0.45, 0.93], [0.82, 0.62], [1, 0.22], [1.02, 0], [0.9, -0.1], [0.6, 0.02], [0, 0.12]], coarse(4)).reverse(), coarse(40), ([r, y], a) => { const k = Math.max(0, 1 - Math.abs(y) / 0.4) * Math.min(1, r * 2); return [r * (1 + 0.06 * k * cos(a * 8)), y - 0.05 * k * cos(a * 8)]; }));
   shape('arm', () => tube(Array.from({ length: coarse(13) }, (_, k) => k / (coarse(13) - 1) * 12).map(i => [sin(i * 0.75) * 0.05 * (i / 12), -i / 12, cos(i * 0.75) * 0.03 * (i / 12)]), t => 0.075 * (1 - t * 0.75), coarse(7)));
   /* cream from a piping bag, a pleated paper cup, half a macaron with its frilled foot */
@@ -109,10 +111,29 @@
   /* icing on a doughnut, wavy at its edge; and on a cake, running down its side */
   shape('frosting', () => { const n = coarse(9); return turned([...Array.from({ length: n + 1 }, (_, i) => [i / n, 0.505]), [1, 0.4], [0, 0.4], [0, 0.505]], coarse(44), ([u, k], a) => { const e = 0.12 + 0.2 * cos(a * 7) + 0.08 * cos(a * 4 + 1), v = lerp(-e, PI + e, u); return [1 + cos(v) * k, sin(v) * k]; }); });
   shape('caketop', () => turned([[0, 1], [0.88, 1], [1, 0.9], [1.05, 0.66], [1.055, 0], [1, -0.07], [0.93, 0.1], [0, 0.3]], coarse(66), ([q, y], a, i) => [q, i > 3 && i < 7 ? y + 0.42 - (0.5 + 0.5 * cos(a * 11)) ** 0.8 * (0.5 + 0.3 * cos(a * 4 + 2) + 0.2 * cos(a * 7)) : y]));
-  /* flat things: a rounded wedge of pizza with its tip towards +z, the cheese running off it; a slice of bread */
-  const wedge = a => (0.5 / cos(((a % (TAU / 3)) + TAU / 3) % (TAU / 3) - PI / 3)) ** 0.88, toast = a => (Math.abs(sin(a)) ** 5 + Math.abs(cos(a)) ** 5) ** -0.2 * (0.86 + 0.1 * Math.max(0, cos((Math.abs(Math.atan2(sin(a), cos(a))) - 0.85) * 2.2)) - 0.08 * Math.max(0, cos(a * 1)) ** 12), SLAB = [[0, -1], [0.94, -1], [1, -0.4], [1, 0.4], [0.94, 1], [0, 1]];
+  /* a brioche on its side, along z, tail end first: fluted by its tin, more so towards the tail. Icing that covers the top of a ball */
+  shape('brioche', () => { const P = run([[0, -0.165], [0.05, -0.158], [0.105, -0.115], [0.136, -0.04], [0.136, 0.035], [0.105, 0.1], [0, 0.135]], 2); return turned(P, coarse(36), ([q, y], a) => [q * (1 + 0.085 * cos(a * 9) * smooth((0.02 - y) / 0.1) * Math.min(1, q * 12)), y], true); });
+  shape('icecap', () => turned(run([[0, 1.0], [0.5, 0.88], [0.87, 0.52], [1.02, 0.22], [1.035, 0.1], [0.96, 0.06], [0, 0.1]], 2).reverse(), coarse(26), ([q, y], a) => [q, y < 0.45 ? y - 0.13 * cos(a * 5) * smooth((0.45 - y) / 0.3) * Math.min(1, q * 2) : y]));
+  /* a flat, plump piece with any outline: O(a) is its edge at the angle a, going from +z over +x to -z, C a point well inside */
+  const slab = (C, O, seg, P) => M.finish(...M.grid(P.length, seg, (i, j) => { const e = O(j / seg), [r, y] = P[i]; return [C[0] + (e[0] - C[0]) * r, y, C[1] + (e[1] - C[1]) * r]; }, true));
+  const PLUMP = [[0, -1], [0.7, -0.95], [0.93, -0.55], [1, 0], [0.93, 0.55], [0.7, 0.95], [0, 1]], FLAT = PLUMP.filter((_, i) => i % 6 === 0 || i === 1 || i === 3 || i === 5);
+  /* One wing in one piece, from the shoulder at x 0 to its tip at x 1: a round front edge, and five long feathers along the back edge.
+     `wing-` is the left one */
+  const feather = u => { if (u < 0.4) { const k = u / 0.4; return [k * 0.98 - 0.03, 0.13 + 0.15 * sin(k * PI) - 0.3 * k ** 2.2]; } const k = (u - 0.4) / 0.6, lobe = Math.abs(sin(k * PI * 5)); return [0.95 - 0.97 * k + 0.05 * lobe * (1 - k), lerp(-0.17, -0.12, k) - (0.3 * sin(Math.min(1, k * 1.12 + 0.04) * PI) ** 0.75) - 0.075 * lobe * (1 - k * 0.5)]; };
+  for (const q of pair) shape(q > 0 ? 'wing' : 'wing-', () => slab([q * 0.48, -0.08], u => { const [x, z] = feather(q > 0 ? u : 1 - u); return [q * x, z]; }, lite() ? 31 : 51, (lite() ? FLAT : PLUMP).map(([r, y]) => [r, y * 0.075])));
+  /* a tail of three broad feathers, from x 0 to x 1 */
+  shape('fan', () => slab([0.6, 0], u => { const a = u * TAU, x = sin(a), z = cos(a), back = Math.max(0, x); return [0.55 + 0.45 * x * (1 - 0.0 * back) + 0.09 * back * Math.abs(cos(a * 2.4 + 0.77)), z * (0.4 + 0.16 * x)]; }, lite() ? 21 : 33, (lite() ? FLAT : PLUMP).map(([r, y]) => [r, y * 0.11])));
+  /* dragon: a wing like a tortilla chip with a scalloped back edge, a spike, the green cap of a chilli in five points, and its stem */
+  const bat = u => { if (u < 0.36) { const k = u / 0.36; return [k, 0.12 + 0.2 * sin(k * PI) ** 0.8 - 0.16 * k]; } const k = (u - 0.36) / 0.64, dip = Math.abs(sin(k * PI * 3)); return [lerp(1, -0.02, k), -0.04 * (1 - k) - 0.62 * sin(Math.min(1, 0.12 + k * 0.9) * PI) + 0.13 * dip]; };
+  for (const q of pair) shape(q > 0 ? 'chip' : 'chip-', () => slab([q * 0.42, 0], u => { const [x, z] = bat(q > 0 ? u : 1 - u); return [q * x, z]; }, lite() ? 29 : 47, (lite() ? FLAT : PLUMP).map(([r, y]) => [r, y * 0.06])));
+  shape('spike', () => turned(run([[0, -0.12], [0.8, -0.06], [1, 0.08], [0.62, 0.5], [0.2, 0.93], [0, 1]], lite() ? 1 : 2), coarse(9), q => q));
+  /* a jalapeno: thick at the root, swept back to a blunt point */
+  shape('horn', () => { const n = coarse(11); return tube(Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return [0, u, -0.45 * u * u + 0.12 * u ** 4]; }), u => Math.max(0.02, 0.17 * (1 - u * 0.75) * Math.sqrt(Math.max(0, 1 - u ** 6))), coarse(11)); });
+  shape('sepal', () => turned(run([[0, 1], [0.5, 0.86], [0.85, 0.5], [1.05, 0.05], [0.96, -0.02], [0, 0.3]], 2).reverse(), coarse(30), ([q, y], a) => [q * (1 - 0.2 * smooth((q - 0.5) * 2) * (0.5 - 0.5 * cos(a * 5))), y - 0.42 * smooth((0.6 - y) * 1.6) * Math.max(0, cos(a * 5)) * Math.min(1, q * 1.5)]));
+  shape('stem', () => { const n = coarse(9); return tube(Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return [0, u, -0.65 * u * u]; }), u => 0.17 - 0.05 * u + 0.05 * smooth(u * 6 - 5), coarse(9)); });
+  /* flat things: a rounded wedge of pizza with its tip towards +z, the cheese running off it */
+  const wedge = a => (0.5 / cos(((a % (TAU / 3)) + TAU / 3) % (TAU / 3) - PI / 3)) ** 0.88, SLAB = [[0, -1], [0.94, -1], [1, -0.4], [1, 0.4], [0.94, 1], [0, 1]];
   shape('pizza', () => turned(SLAB, coarse(36), ([q, y], a) => [q * wedge(a), y])); shape('melt', () => turned(SLAB, coarse(48), ([q, y], a) => [q * wedge(a), y < 0.5 && q > 0.5 ? y - 1.6 * Math.max(0, cos(a * 8 + 0.6)) ** 2 : y]));
-  shape('toast', () => turned(SLAB, coarse(20), ([q, y], a) => [q * toast(a), y]));
   /* a palmier: puff pastry rolled up from both sides into a heart */
   shape('palmier', () => join(pair.map(q => { const n = coarse(26); return tube([[0, 0, -0.95], ...Array.from({ length: n + 1 }, (_, i) => { const u = i / n, a = -2.2 + u * TAU * 1.6, k = 0.52 * (1 - u) ** 0.8 + 0.03; return [q * (0.5 + k * cos(a) * 0.95), 0, 0.12 + k * 1.15 * sin(a)]; })], 0.168, coarse(6)); })));
   /* a croissant: a crescent rolled from one long strip, thick in the middle, its horns to the back */
@@ -141,7 +162,7 @@
     const shut = o.happy || (t * 0.27 + gap * 7) % 1 < 0.035;
     for (const q of pair) {
       on(b, name, q * gap, y, k => { if (shut) k.add('lid', INK, 0, -s * 0.2, s * 0.1, s * 0.8, s * 0.8, s * 0.6); else k.add('dome', INK, 0, 0, 0, s, s * 1.25, s * 0.5).add('dome', WHITE, s * 0.32, s * 0.48, s * 0.4, s * 0.36, s * 0.36, s * 0.2).add('dome', WHITE, -s * 0.3, -s * 0.42, s * 0.44, s * 0.17, s * 0.17, s * 0.1); }, 0.8);
-      on(b, name, q * gap * (o.wide || 1.55), y - s * (o.low || 1.75), k => k.add('dome', BLUSH, 0, 0, 0, s * 0.95, s * 0.58, s * 0.24));
+      if (o.cheeks !== false) on(b, name, q * gap * (o.wide || 1.55), y - s * (o.low || 1.75), k => k.add('dome', BLUSH, 0, 0, 0, s * 0.95, s * 0.58, s * 0.24));
     }
     if (o.mouth !== 0) on(b, name, 0, y - s * (o.mouth || 1.5), k => k.add('smile', INK, 0, s * 0.3, s * 0.12, s * (o.grin || 0.62)));
   }
@@ -156,24 +177,6 @@
   const cherry = (b, x, y, z, s) => b.add('ball', CHERRY, x, y, z, s).add('dot', WHITE, x + s * 0.35, y + s * 0.5, z + s * 0.62, s * 0.2).add('post', LEAF, x, y + s * 0.8, z, s * 0.12, s * 1.3, s * 0.12, -0.35, 0, 0.3);
 
   /* ---------- the animals ---------- */
-  /* baguette cat. c: the colour of its crust. When it rests it turns into a loaf */
-  function cat(b, c, t, p = STILL) {
-    const crust = baked(c), dark = baked(mix(c, '#5a2408', 0.42)), dough = DOUGH, w = CRUMB, g = p.go, a = p.step * TAU, loaf = does(p, 'loaf'), str = does(p, 'stretch'), wash = does(p, 'wash'), sit = Math.max(wash, does(p, 'look')), lick = sin(p.s * 7);
-    const H = [0, 0.205 - loaf * 0.075 - sit * 0.07 + str * 0.03 + g * 0.012 * cos(a * 2), -0.21 + sit * 0.08], pitch = sit * 0.66 - str * (0.42 + 0.04 * sin(p.s * 5)) + g * 0.05 * sin(a * 2), sway = g * 0.1 * sin(a), breath = 1 + sin(t * 2.4) * 0.018 * (1 + loaf);
-    b.push(...H, -pitch, sway, -g * 0.09 * cos(a)).push(0, 0, 0, 0, 0, 0, breath * (1.05 + loaf * 0.1), breath, 1).add('baguette', crust);
-    /* four cuts across the top: the crust burst open there, and one edge of each stands up dark */
-    for (let i = 0; i < 4; i++) { const z = -0.075 + i * 0.105, y = 0.097 - Math.abs(i - 1.5) * 0.006; b.push(0, y, z, 0, 0.72).add('paw', w, 0, 0, 0, 0.098, 0.031, 0.036).add('paw', dark, 0, 0.004, -0.034, 0.1, 0.031, 0.014).pop(); } b.pop().pop();
-    const C = tilted(H, pitch, -0.02, 0.29); C[0] = sway * 0.28; const chest = C[1];
-    for (const q of pair) { const f = foot(p, q > 0 ? 0 : 0.5, 0.07, 0.055), r = foot(p, q > 0 ? 0.5 : 0, 0.07, 0.05), up = q > 0 ? wash : 0;
-      const F = blend(blend([q * 0.072, 0.03 + f[1], 0.095 + f[0]], [q * 0.05, 0.05, 0.13], loaf), [q * 0.08, 0.03, 0.25], str), lift = [q * 0.045, chest + 0.075 + lick * 0.025, C[2] + 0.16]; limb(b, crust, [q * 0.07 + C[0], C[1], C[2]], blend(F, [q * 0.06, lift[1] - 0.025, lift[2] - 0.015], up), 0.034); b.add('paw', w, ...blend(F, lift, up), 0.046, 0.034, 0.055);
-      const B = blend(blend([q * 0.08, 0.03 + r[1], -0.215 + r[0]], [q * 0.105, 0.03, -0.02], sit), [q * 0.07, 0.05, -0.16], loaf); limb(b, crust, [q * 0.075, H[1] - 0.02, H[2] + sit * 0.05], B, 0.042); b.add('paw', w, ...B, 0.046, 0.034, 0.058); }
-    const turn = gaze(p, glance(t, c.length + 0.37, 2.6, 0.22, 0.9) * (1 - g * 0.7) * (1 - wash) * (1 - loaf * 0.6), 1.1);
-    b.push(0, chest + 0.15 - g * 0.008 * cos(a * 2 - 0.8), C[2] + 0.055 - sit * 0.01, wash * (0.28 + lick * 0.1) - str * 0.45 + loaf * 0.08 + g * 0.05 * sin(a * 2), turn, wash * 0.22 + sin(t * 0.9) * 0.05).add('catHead', dough).add('catCap', crust);
-    look(b, 'catHead', 0.068, 0.083, 0.035, t, { mouth: 0, happy: loaf > 0.6 || str > 0.6 || wash > 0.6 });
-    on(b, 'catHead', 0, 0.007, q => q.add('muzzle', w, 0, 0, 0, 1.05).add('ball', PINK, 0, 0.026, 0.029, 0.019, 0.014, 0.014).add('smile', INK, -0.0175, 0.009, 0.0365, 0.0175, 0.0175, 0.012).add('smile', INK, 0.0175, 0.009, 0.0365, 0.0175, 0.0175, 0.012), 0.5);
-    for (const q of pair) { const tw = bump(frac(t * 0.31 + q * 0.2) * 9) * 0.5; b.push(q * 0.103, 0.13, 0.01, -0.05 - tw * 0.3, q * tw * 0.5, -q * (0.3 + tw * 0.4 + str * 0.2)).add('catEar', crust).add('catEar', PINK, 0, 0.012, 0.018, 0.6, 0.72, 0.8).pop(); } b.pop();
-    b.push(0, H[1] + 0.02, H[2] - 0.17 + sit * 0.05); const rest = Math.max(loaf, sit); links(b, 5, 0.075, 0.034, crust, dark, i => [lerp(i ? 0.32 : 0.55 + str * 0.5, i ? 0.02 : -0.42, rest) + sin(t * 2.6 - i * 0.7) * 0.08, lerp(sin(t * 2.6 + g * a * 0.2 - i * 0.8) * 0.24, (i ? 0.42 : 0.5) + (i > 2 ? sin(t * 2.2) * 0.3 : 0), rest)]); b.pop();
-  }
   /* cream puff hen: two halves of choux with whipped cream between, dusted with sugar. i: vanilla, strawberry, matcha or chocolate */
   function hen(b, i, t, p = STILL) {
     const cream = icing(['#fff3da', '#ff9fbd', '#b9da86', '#9a6142'][i % 4]), dark = BROWN, g = p.go, a = p.step * TAU, peck = does(p, 'peck'), scr = does(p, 'scratch'), flap = does(p, 'flap'), prim = does(p, 'preen');
@@ -282,11 +285,29 @@
     b.add('dollop', CREAMY, 0, 0.345 / p, 0, 0.11, 0.1, 0.11); cherry(b, 0, 0.345 / p + 0.1, 0, 0.05);
     for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, l = k % 2 ? 0.5 : 0.36, lag = smooth(1 - Math.abs(frac(u - 0.14) - 0.3) * 3); b.push(sin(a) * 0.17 * p, 0.03, cos(a) * 0.17 * p, cos(a) * (0.32 - lag * 0.5) + sin(t * 2 + k) * 0.12, 0, -sin(a) * (0.32 - lag * 0.5) + cos(t * 1.7 + k) * 0.12).add('arm', k % 2 ? c : GOLD, 0, 0, 0, 0.95, l * (0.9 + lag * 0.35), 0.95, 0, a).pop(); } b.pop();
   }
-  /* Bun bird with wings of toast. c: the jam on them and on its head. It beats them a few times, then sails. The outer half of a wing follows the inner one */
+  /* Brioche bird: a fluted brioche with its round top for a head. Its wings are broad cookies in one piece, the feathers iced in the
+     colour c, with a golden half laid over the shoulder. open: how far the wings are spread; closed they lie along its sides. f: how far
+     they are raised, g: how much they twist, fan: how wide the tail is */
+  function brioche(b, c, t, { head, open, f, g, fan, tail, happy = false }) {
+    const dip = icing(c);
+    b.add('brioche', EGGWASH).add('paw', CRUMB, 0, -0.032, 0.02, 0.118, 0.1, 0.125).push(0, 0.02, -0.125, tail, PI / 2).add('fan', dip, 0, 0, 0, 0.17, 0.17, 0.17 * fan).add('fan', GOLD, 0, 0.004, 0, 0.115, 0.2, 0.115 * fan).pop();
+    for (const q of pair) { const k = q > 0 ? 'wing' : 'wing-', L = lerp(0.265, 0.36, open), W = lerp(0.3, 0.4, open); /* closed: turned back along the body, upright, front edge up */
+      b.push(q * lerp(0.128, 0.085, open), lerp(0.03, 0.05, open), lerp(0.055, 0.03, open), 0, 0, q * f * open).push(0, 0, 0, 0, q * lerp(PI / 2 + 0.12, 0.2, open), 0).push(0, 0, 0, -1.4 * (1 - open) + g * 0.3 * open).add(k, dip, 0, 0, 0, L, 0.2, W).add(k, EGGWASH, 0, 0, 0.02 * open, L * 0.62, 0.42, W * 0.66).pop().pop().pop(); }
+    b.push(...head).add('paw', EGGWASH, 0, 0, 0, 0.11, 0.103, 0.104).add('icecap', dip, 0, 0, 0, 0.114, 0.109, 0.109, -0.22).add('beak', BEAK, 0, -0.016, 0.094, 1.05).add('dollop', dip, 0, 0.092, -0.03, 0.036, 0.07, 0.036, -0.5); look(b, 'birdHead', 0.016, 0.058, 0.03, t, { mouth: 0, wide: 1.42, happy }); b.pop();
+  }
+  /* on the wing: it beats them a few times, then sails. The outer half of a wing follows the inner one */
   function bird(b, c, t, glide) {
-    const q0 = frac(t * 0.23 + c.charCodeAt(3) * 0.17), power = glide ? 0.12 : 1 - smooth((q0 - 0.55) / 0.08) * smooth((1 - q0) / 0.08) * 0.9, w = t * 13, jam = JAM(c), slice = (x, z, s) => b.push(x, 0, z).add('toast', BROWN, 0, 0, 0, s, 0.018, s, 0, Math.sign(x) * PI / 2).add('toast', CRUMB, 0, 0, 0, s * 0.86, 0.023, s * 0.86, 0, Math.sign(x) * PI / 2).add('toast', jam, 0, 0, 0, s * 0.62, 0.029, s * 0.62, 0, Math.sign(x) * PI / 2).pop(), f = sin(w) * 0.75 * power + 0.18, g = sin(w - 1) * 0.7 * power + 0.1;
-    b.push(0, -sin(w - 0.4) * 0.035 * power, 0, -0.12 * power + 0.06, 0, sin(t * 1.3) * 0.16).add('bird', GOLD).add('birdCap', jam).add('beak', BEAK, 0, -0.01, 0.152, 0.9); for (let i = 0; i < 6; i++) b.add('sprinkle', CRUMB, sin(i * 2.4) * 0.07, 0.157 - (i % 3) * 0.008, -0.03 + cos(i * 2.4) * 0.07, 0.008, 0.017, 0.008, 1.4, i); look(b, 'bird', 0.028, 0.064, 0.029, t, { mouth: 0, wide: 1.45 });
-    for (const q of pair) { b.add('leaf', BROWN, q * 0.02, 0.02, -0.13, 0.17, 0.2, 0.7, -1.45 - sin(w - 0.8) * 0.2 * power, q * 0.35); b.push(q * 0.12, 0.04, 0.03, 0, 0, q * f); slice(q * 0.11, 0, 0.135); b.push(q * 0.21, 0, -0.02, 0, 0, q * g); slice(q * 0.075, 0, 0.1); b.pop().pop(); } b.pop();
+    const q0 = frac(t * 0.23 + c.charCodeAt(3) * 0.17), power = glide ? 0.12 : 1 - smooth((q0 - 0.55) / 0.08) * smooth((1 - q0) / 0.08) * 0.9, w = t * 13;
+    b.push(0, -sin(w - 0.4) * 0.035 * power, 0, -0.1 * power, 0, sin(t * 1.3) * 0.16); brioche(b, c, t, { open: 1, f: sin(w) * 0.75 * power + 0.16, g: sin(w - 1) * 0.65 * power + 0.06, fan: 1.15, tail: 0.1 + sin(w - 0.8) * 0.14 * power, head: [0, 0.085, 0.125, 0.1 * power + sin(w - 0.6) * 0.05 * power, glance(t, c.charCodeAt(2) * 0.13, 1.7, 0.16, 0.45)] }); b.pop();
+  }
+  /* the same bird on the ground: it hops about and picks up crumbs */
+  function sparrow(b, c, t, p = STILL) {
+    const peck = does(p, 'peck'), prim = does(p, 'preen'), sing = does(p, 'chirp'), flap = does(p, 'flap'), A = p.air, j = frac(p.s * 2.6), jab = peck * (frac(p.s * 0.45) < 0.7 ? bump(j / 0.45) : 0), beat = sin(p.s * 24), trill = sing * Math.max(0, sin(p.s * 17)) * bump(frac(p.s * 0.8) * 1.4), y = A * 0.13 + flap * Math.abs(sin(p.s * 6)) * 0.07, low = p.crouch * 0.03 + peck * 0.02;
+    const H = 0.19 + y - low, pitch = 0.42 - peck * 0.75 + sing * 0.18 + p.lift * 0.25 * Math.min(1, A * 4) - jab * 0.12, quick = c.charCodeAt(1) * 0.07 + c.charCodeAt(4) * 0.11, open = Math.max(flap, 0.35 * Math.min(1, A * 3));
+    b.push(0, H, 0, -pitch, 0, sin(t * 1.4) * 0.03 + prim * 0.1).push(0, 0, 0, 0, 0, 0, 1, 1 + sin(t * 3.4) * 0.018 + trill * 0.03, 1);
+    brioche(b, c, t + quick, { open, f: flap * (0.35 + beat * 0.8) + A * 0.5, g: flap * sin(p.s * 24 - 1) * 0.6, fan: 0.75 + flap * 0.5 + p.lift * 0.2 * Math.min(1, A * 4), tail: -0.12 + bump(frac(t * 0.6 + quick) * 5) * 0.3 + peck * 0.2, happy: prim > 0.6 || sing > 0.6,
+      head: [prim * 0.03, 0.115 - peck * 0.03, 0.09 + peck * 0.04, pitch * 0.85 + peck * 0.55 + jab * 0.45 - sing * 0.35 - trill * 0.2 + prim * 0.3, gaze(p, glance(t, quick, 0.9, 0.12, 0.9) * (1 - peck) * (1 - prim) * (1 - sing), 1.1) + prim * (2.0 + sin(p.s * 10) * 0.12), glance(t, quick + 0.3, 1.4, 0.1, 0.35) * (1 - peck) * (1 - prim)] }); b.pop().pop();
+    for (const q of pair) { const up = Math.min(1, A * 3), F = [q * 0.055, 0.014 + y * 0.8 + up * 0.02, 0.02 - up * 0.03 * p.lift]; limb(b, BEAK, [q * 0.05, H - 0.07, 0], [F[0], F[1] + 0.01, F[2]], 0.012); b.add('toes', BEAK, ...F, 0.9, 1, 0.9, up * 0.7); }
   }
   /* palmier moth: its wings are curled puff pastry (in some countries that is called a butterfly), sugar shining in c */
   function moth(b, c, t, lit) {
@@ -307,6 +328,44 @@
     b.pop();
     for (const q of pair) for (let k = 0; k < 3; k++) { const f = foot(p, (k + (q > 0 ? 0 : 1.5)) / 3, 0.055, 0.04), F = [q * (0.235 - Math.abs(k - 1) * 0.02) + f[0], 0.014 + f[1] + dance * Math.max(0, beat * q) * 0.03, -0.02 - (k - 1) * 0.085], n = [q * 0.215 + f[0] * 0.5, 0.105 + f[1] * 0.6, F[2] + 0.005]; limb(b, pale, [q * 0.12, y - 0.02, -0.03 - (k - 1) * 0.05], n, 0.017, 'twig'); limb(b, top, n, F, 0.0135, 'twig'); } b.pop();
   }
+  /* Nacho dragon, full grown. A plate of spicy nachos: body, neck and tail one long red chilli with its green cap at the back of the
+     head, jalapenos for horns, wings of tortilla chip with melted cheese and jalapeno slices, chips down its back, cheese on its chest.
+     It stands on four legs. fly: how much it is on the wing, 0 to 1. It breathes fire, with a puff of smoke before and after */
+  const CHILLI = fruit('#e2261f'), DEEP = fruit('#a5161b'), CHIP = baked('#e39a38'), CHIPTIP = baked('#c9702a'), STEM = fruit('#4a9a3f'), JALAPENO = fruit('#5fae3a'), PALE = fruit('#d6eb9a'), CHEESE = icing('#ffd429');
+  const bend = (A, B, C, D, n) => Array.from({ length: n + 1 }, (_, k) => { const u = k / n, v = 1 - u; return A.map((_, q) => v * v * v * A[q] + 3 * v * v * u * B[q] + 3 * v * u * u * C[q] + u * u * u * D[q]); }), blendAll = (P, Q, k) => P.map((a, i) => blend(a, Q[i], k));
+  function dragon(b, i, t, p = STILL, fly = 0) {
+    const g = p.go * (1 - fly), a = p.step * TAU, fire = does(p, 'fire'), flap = does(p, 'flap'), yawn = does(p, 'yawn'), roar = fire * smooth(p.s * 2 - 0.6), breath = sin(t * 1.7) * 0.004, beat = sin(t * (fly ? 4.5 : 8)), wide = Math.max(fly, flap);
+    const H = [g * 0.012 * sin(a), g * 0.01 * Math.abs(cos(a)) + fly * (0.02 - beat * 0.05), 0], at = q => [H[0] + q[0], H[1] + q[1], H[2] + q[2]], turn = gaze(p, glance(t, i * 0.37 + 0.3, 2.6, 0.3, 0.55) * (1 - g * 0.7) * (1 - fire) * (1 - fly * 0.6), 0.9);
+    b.push(...H, 0, 0, g * 0.04 * sin(a)).push(0, breath, 0, 0, 0, 0, 1 + breath * 2, 1, 1).add('drBody', CHILLI);
+    for (let k = 0; k < 4; k++) b.add('paw', CHEESE, 0, 0.165 + k * 0.05, 0.158 + k * 0.02 - (k > 2 ? 0.018 : 0), 0.078 - Math.abs(k - 1.5) * 0.008, 0.034, 0.075, 0.5 - k * 0.12); b.pop().pop();
+    /* neck and tail: curves of short round pieces, thinner and thinner. Chips stand along the outside, cheese lies along the throat */
+    const neck = bend(...blendAll(blendAll([[0, 0.32, 0.15], [0, 0.44, 0.34], [turn * 0.03, 0.56, 0.12], [turn * 0.07, 0.68 + yawn * 0.03, 0.27]], [[0, 0.32, 0.15], [0, 0.42, 0.33], [0, 0.55, 0.25], [0, 0.6, 0.4]], Math.max(roar, 0)), [[0, 0.31, 0.15], [0, 0.35, 0.32], [turn * 0.05, 0.45, 0.4], [turn * 0.1, 0.45, 0.58]], fly), 7).map(at);
+    const sway = sin(t * 1.3) * 0.05 + g * 0.05 * sin(a), tail = bend(...blendAll([[0, 0.24, -0.2], [0, 0.1, -0.46], [0.24 + sway, -0.02, -0.72], [0.46 + sway * 2, 0.2 + sin(t * 1.7) * 0.03, -0.5]], [[0, 0.25, -0.2], [sway, 0.24, -0.45], [-sway * 2, 0.2 + beat * 0.03, -0.7], [sway * 3, 0.27 + beat * 0.06, -0.98]], fly), 11).map(at);
+    const dir = (P, k) => { const A = P[Math.max(0, k - 1)], B = P[Math.min(P.length - 1, k + 1)], d = [0, 1, 2].map(q => B[q] - A[q]), l = Math.hypot(...d); return d.map(v => v / l); };
+    neck.forEach((P, k) => { const r = 0.086 - k * 0.0048, d = dir(neck, k); if (k < 7) limb(b, CHILLI, P, neck[k + 1], r); if (k) b.add('paw', CHEESE, P[0], P[1] - d[2] * r * 0.55, P[2] + d[1] * r * 0.55, r * 0.74, 0.034, r * 0.72, Math.atan2(d[2], d[1])); if (k && k < 7) b.add('spike', k % 2 ? CHIP : CHIPTIP, P[0], P[1] + d[2] * r * 0.8, P[2] - d[1] * r * 0.8, 0.019, 0.066, 0.036, Math.atan2(-d[1], d[2])); });
+    tail.forEach((P, k) => { const r = 0.088 * (1 - k / 12) ** 0.85 + 0.008; if (k < 11) limb(b, k > 8 ? DEEP : CHILLI, P, tail[k + 1], r); if (k < 9) b.add('spike', k % 2 ? CHIP : CHIPTIP, P[0], P[1] + r * 0.8, P[2], 0.02 - k * 0.001, 0.07 - k * 0.0045, 0.038 - k * 0.002, -0.45); });
+    { const d = dir(tail, 11), P = tail[11]; b.add('spike', DEEP, ...P, 0.02, 0.085, 0.02, Math.atan2(Math.hypot(d[0], d[2]), d[1]), Math.atan2(d[0], d[2])); }
+    for (let k = 0; k < 3; k++) b.add('spike', k % 2 ? CHIP : CHIPTIP, H[0], H[1] + 0.385 - k * 0.03, 0.05 - k * 0.105, 0.021, 0.085, 0.046, -0.4);
+    /* a wing: a great chip on a chilli arm, its fingers spread, cheese run down from the front edge */
+    for (const q of pair) { const up = fly ? 0.12 + beat * 0.6 : 0.78 + sin(t * 1.1 + q) * 0.03 + flap * (beat * 0.45 - 0.35), S = lerp(0.62, 0.86, wide), n = q > 0 ? 'chip' : 'chip-';
+      b.push(H[0] + q * 0.085, H[1] + 0.34, 0.06, lerp(0.35, 0, wide), q * lerp(0.5, 0.08, wide), q * up).add(n, CHIP, 0, 0, 0, S, 0.24, S).add(n, CHEESE, q * 0.01, 0, 0.03 * S, S * 0.66, 0.42, S * 0.56);
+      limb(b, CHILLI, [0, 0, 0.06 * S], [q * 0.45 * S, 0.005, 0.24 * S], 0.026); limb(b, CHILLI, [q * 0.45 * S, 0.005, 0.24 * S], [q * 0.94 * S, 0, -0.01 * S], 0.017); b.add('spike', CHIPTIP, q * 0.46 * S, 0.01, 0.26 * S, 0.016, 0.06, 0.016, 0.9);
+      for (const [x, z] of [[0.66, -0.36], [0.33, -0.44]]) limb(b, CHIPTIP, [q * 0.47 * S, 0, 0.22 * S], [q * x * S, 0, z * S], 0.009);
+      for (const [x, z, r] of [[0.28, 0.02, 0.05], [0.52, -0.06, 0.044], [0.3, -0.2, 0.04]]) b.add('paw', JALAPENO, q * x * S, 0, z * S, r, 0.03, r).add('paw', PALE, q * x * S, 0, z * S, r * 0.68, 0.034, r * 0.68); b.pop(); }
+    /* head: a long snout with a jaw of its own, heavy brows, the cap and stem of the chilli swept back between the horns */
+    const gape = Math.max(roar, yawn * 0.9), N = neck[7]; b.push(N[0], N[1] + 0.02, N[2] + 0.02, 0.16 - roar * 0.2 - yawn * 0.4 - fire * (1 - smooth(p.s * 2 - 0.6)) * 0.3 - fly * 0.1, turn, glance(t, i + 0.2, 2.9, 0.3, 0.08), 1.18).add('drHead', CHILLI).add('sepal', STEM, 0, 0.022, -0.052, 0.088, 0.07, 0.088, -1.25).add('stem', STEM, 0, 0.035, -0.09, 0.075, 0.13, 0.075, -1.0);
+    for (const q of pair) { b.push(q * 0.046, 0.05, -0.02, -0.75, 0, -q * 0.35).add('horn', JALAPENO, 0, 0, 0, 0.19).pop(); b.add('spike', CHIP, q * 0.075, -0.012, -0.03, 0.018, 0.075, 0.03, -1.1, 0, -q * 0.75).add('spike', CHIPTIP, q * 0.07, -0.045, -0.02, 0.015, 0.055, 0.024, -1.3, 0, -q * 0.9);
+      on(b, 'drHead', q * 0.026, 0.01, k => k.add('dot', INK, 0, 0, 0, 0.0075)); }
+    look(b, 'drHead', 0.018, 0.052, 0.021, t + i, { mouth: 0, cheeks: false, happy: yawn > 0.5 });
+    for (const q of pair) on(b, 'drHead', q * 0.047, 0.036, k => k.add('paw', DEEP, 0, 0.002, -0.002, 0.03, 0.009, 0.013, 0, 0, q * 0.4));
+    b.push(0, -0.04, 0.005, 0.06 + gape * 0.55).add('drJaw', CHILLI).add('spike', CHIP, 0, -0.01, 0.14, 0.014, 0.05, 0.016, 2.7); if (gape > 0.05) b.add('paw', DEEP, 0, 0.012, 0.09, 0.032, 0.012, 0.075); for (const q of pair) b.add('spike', WHITE, q * 0.03, 0.01, 0.15, 0.007, 0.024, 0.007); b.pop(); for (const q of pair) for (const z of [0.12, 0.17]) b.add('spike', WHITE, q * (z > 0.15 ? 0.03 : 0.042), -0.032, z, 0.007, 0.024, 0.007, PI);
+    if (roar > 0.02) for (let k = 0; k < 9; k++) { const u = frac(t * 1.7 + k / 9), r = (0.025 + u * 0.095) * roar * (1 - u * u * 0.6), v = 0.2 + u * 0.5 * roar; b.add('drop', glow(k % 3 === 0 ? '#fff0a0' : k % 3 === 1 ? '#ffb02e' : '#ff5a1c', 3.6 - u * 1.6), sin(k * 2.4) * u * 0.06, -0.04 - u * 0.12 + cos(k * 2.4) * u * 0.05, v, r, r * 1.7, r, PI / 2); }
+    else if (fire) { const u = frac(t * 0.8); if (u < 0.6) for (const q of pair) b.add('paw', SUGAR, q * (0.03 + u * 0.05), 0.02 + u * 0.24, 0.2 + u * 0.04, 0.035 * bump(u / 0.6)); }
+    b.pop();
+    /* four legs; in the air they are drawn up */
+    for (const q of pair) for (const e of [1, -1]) { const f = foot(p, (q > 0 ? 0 : 0.5) + (e > 0 ? 0 : 0.5), 0.062, 0.05), z0 = e > 0 ? 0.12 : -0.17, A = [H[0] + q * 0.09, H[1] + 0.2, z0], F = blend([q * 0.108, 0.036 + f[1], z0 + 0.02 + f[0]], [H[0] + q * 0.085, H[1] + 0.12, z0 - 0.16], fly), K = blend(A, F, 0.5); K[2] += e > 0 ? -0.045 : 0.05; K[0] += q * 0.015;
+      limb(b, CHILLI, A, K, e > 0 ? 0.045 : 0.052); limb(b, CHILLI, K, [F[0], F[1] + 0.01, F[2]], 0.034); b.add('drPaw', CHILLI, ...F, 1, 1, 1, fly * 1.2); }
+  }
   /* not an animal, but it has a face too: a chubby toy plane */
   function glider(b, i, t) {
     const k = fur(i ? '#ff9db4' : '#7fc4f0'), w = fur('#fff4e4'), y = fur('#ffd35c');
@@ -315,9 +374,10 @@
   }
   /* how each one walks, for an animal of size 1. The strides fit the feet above */
   const WALK = {
-    cat: { pace: 0.42, gait: 0.28, rest: 3.6, acts: ['loaf', 'stretch', 'wash', 'look'] }, hen: { pace: 0.3, gait: 0.22, rest: 3.2, acts: ['peck', 'peck', 'scratch', 'flap', 'preen'] }, penguin: { pace: 0.24, gait: 0.18, rest: 2.4, acts: ['flap', 'bow', 'call'] },
-    crab: { pace: 0.34, gait: 0.22, rest: 2.6, acts: ['snap', 'dance', 'wave'] }, mouse: { pace: 0.55, gait: 0.18, rest: 2.4, acts: ['nibble', 'sniff', 'nibble'] }, snail: { pace: 0.045, gait: 0.09, rest: 3.4, acts: ['hide', ''] }, hopper: { hop: 0.42, leap: 0.52, rest: 2.8, acts: ['up', 'groom', 'nibble'] }, frog: { hop: 0.5, leap: 0.75, rest: 2.6, acts: ['croak', 'look'] }
+    sparrow: { hop: 0.2, leap: 0.34, rest: 2.6, acts: ['peck', 'peck', 'preen', 'chirp', 'flap'] }, hen: { pace: 0.3, gait: 0.22, rest: 3.2, acts: ['peck', 'peck', 'scratch', 'flap', 'preen'] }, penguin: { pace: 0.24, gait: 0.18, rest: 2.4, acts: ['flap', 'bow', 'call'] },
+    crab: { pace: 0.34, gait: 0.22, rest: 2.6, acts: ['snap', 'dance', 'wave'] }, mouse: { pace: 0.55, gait: 0.18, rest: 2.4, acts: ['nibble', 'sniff', 'nibble'] }, snail: { pace: 0.045, gait: 0.09, rest: 3.4, acts: ['hide', ''] }, hopper: { hop: 0.42, leap: 0.52, rest: 2.8, acts: ['up', 'groom', 'nibble'] }, frog: { hop: 0.5, leap: 0.75, rest: 2.6, acts: ['croak', 'look'] },
+    dragon: { pace: 0.3, gait: 0.248, rest: 3.6, acts: ['fire', 'fire', 'flap', 'yawn'] }
   };
   const walk = (k, s, more) => { const o = { ...WALK[k], ...more }; for (const q of ['pace', 'gait', 'hop']) if (o[q]) o[q] *= s; return o; };
-  root.MSC.Critters = { CLAY, WALK, STILL, walk, wander, perch, now, foot, smooth, animals: { bird, moth, hopper, duck, cat, penguin, snail, frog, whale, owl, mouse, jelly, hen, crab, glider } };
+  root.MSC.Critters = { CLAY, WALK, STILL, walk, wander, perch, now, foot, smooth, animals: { bird, sparrow, moth, hopper, duck, penguin, snail, frog, whale, owl, mouse, jelly, hen, crab, glider, dragon } };
 })(typeof window !== 'undefined' ? window : globalThis);

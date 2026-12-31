@@ -117,23 +117,32 @@ class Bot {
     this.act(this.near(t => t.type === 'hatch'), 'grab');
     if (g.stats.served + g.stats.wrong !== before + 1) throw new Error('hatch refused ' + recipe.id);
   }
-  /* put the kitchen back in order the way a player would */
-  recover() {
+  /* put out every fire */
+  douse() {
     const { g } = this;
-    run(g, 5);
     this.drop();
     for (let i = 0; i < 60 && g.tiles.some(t => t.fire > 0); i++) {
       const ext = this.near(t => t.item && t.item.kind === 'ext');
+      if (this.p.held && this.p.held.kind !== 'ext') this.drop(); /* it picked up something else on the way */
       if (!this.p.held && ext) this.act(ext, 'grab');
       const f = g.floor.find(q => q.item.kind === 'ext');
       if (!this.p.held && f) { this.p.held = f.item; g.floor.splice(g.floor.indexOf(f), 1); }
       const fire = this.near(t => t.fire > 0);
-      if (!fire) break;
-      face(g, this.i, fire);
+      if (fire) face(g, this.i, fire);
+      else { /* in a corner: spray it slantwise from the closest floor */
+        const c = g.tiles.find(t => t.fire > 0), d = t => Math.hypot(t.x - c.x, t.y - c.y), f = g.tiles.filter(t => Rules.WALKABLE.has(t.type)).sort((a, b) => d(a) - d(b))[0], l = d(f); if (l > 2) break;
+        Object.assign(this.p, { x: f.x + 0.5, y: f.y + 0.5, fx: (c.x - f.x) / l, fy: (c.y - f.y) / l, vx: 0, vy: 0, dead: 0, falling: 0, work: null });
+      }
       const inp = [{}, {}]; inp[this.i] = { use: true };
       run(g, 1.2, inp);
     }
     this.drop();
+  }
+  /* put the kitchen back in order the way a player would */
+  recover() {
+    const { g } = this;
+    run(g, 5);
+    this.douse();
     for (let i = 0; i < 150; i++) {
       /* loose food first: that is what frees up counters */
       const f = g.floor.find(q => q.item.kind === 'ing') || (this.near(t => t.item && t.item.kind === 'ing') ? null : g.floor[0]);
