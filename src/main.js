@@ -87,8 +87,8 @@
   /* ---------- screens ---------- */
   function title() {
     game = null; Input.playing = false; Audio.music('menu');
-    show('title', '<h1><span>Bakery</span><span>Rush</span></h1><p class="light">Eleven small spirits, one borrowed kitchen, and a very hungry night.</p><button class="big" autofocus data-a="play">Play</button><button data-a="online">Play online</button><div class="row"><button data-a="how">How to play</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button></div>');
-    on('[data-a]', b => ({ play: chefs, online: () => net.setup(), how: how, keys: () => keys(title), gfx: () => graphics(title), sound: () => sound(title) })[b.dataset.a]());
+    show('title', '<h1><span>Bakery</span><span>Rush</span></h1><p class="light">Eleven small spirits, one borrowed kitchen, and a very hungry night.</p><button class="big" autofocus data-a="play">Play</button><div class="row"><button data-a="online">Play online</button><button data-a="lan">Same network</button></div><div class="row"><button data-a="how">How to play</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button></div>');
+    on('[data-a]', b => ({ play: chefs, online: () => net.setup({}), lan: () => net.setup({ lan: true }), how: how, keys: () => keys(title), gfx: () => graphics(title), sound: () => sound(title) })[b.dataset.a]());
   }
   let picked = [0, 0]; /* when each player's chef was picked: that is when their move begins */
   function chefs() {

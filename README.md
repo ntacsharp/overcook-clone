@@ -6,7 +6,7 @@ characters, kitchens, art and music.
 
 ## Play
 Double-click `index.html` (Chrome or Edge work best). No install, no internet.
-Press F11 for full screen. Playing online needs the game on a web address, see below.
+Press F11 for full screen. Playing online needs the game on a web address, and playing in the same network a small server; see below.
 
 | | Player 1 | Player 2 | Gamepad |
 |---|---|---|---|
@@ -46,7 +46,23 @@ lobby until you go on. Everyone can change chef there; Room and link on the map 
   reloading it closes the room.
 - Players in a room connect directly, so they can see each other's IP address.
 
-### Put it on the internet for free
+## Play in the same network
+For computers on the same Wi-Fi or cable, without the internet. One of them needs [Node.js](https://nodejs.org) 18 or newer, the others only a browser:
+
+```sh
+node lan.js
+```
+
+It prints an address such as `http://192.168.1.20:8765`. Everyone opens it, the one who started it too. One presses **Same network**
+and makes a room; the others press the same button and type its five-letter code, or open the link. The rest is as online, except
+that all messages go through that computer, and players do not see each other's address.
+- If the page does not open for the others, let Node.js through the firewall of that computer (Windows asks the first time: allow
+  private networks). Guest Wi-Fi often keeps its devices apart.
+- With several network cards it may pick the wrong one: `node lan.js 192.168.1.20` takes that address, `node lan.js 192.168.1.20 8766` another port, too.
+- Everyone in the network can open the page, but a room needs its code. The traffic is not encrypted.
+- If the connection of the room's maker breaks, the room comes back under the same code; friends press Try again.
+
+## Put it on the internet for free
 The game is only files, so any static host will do, and the host needs no graphics card: each player's own computer draws.
 With GitHub Pages: push the game to a public repository, open Settings > Pages, choose "Deploy from a branch", then the
 branch and the folder `/ (root)`. After a minute or two the game is at `https://<name>.github.io/<repository>/`.

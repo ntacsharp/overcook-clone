@@ -161,5 +161,33 @@
       peer.on('open', () => { if (done) return; const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'raw' }); conn.on('open', () => { if (done) return; done = true; clearTimeout(late); const line = lineOf(conn), close = line.close; line.close = () => { close(); setTimeout(() => peer.destroy(), 400); }; ok(line); }); });
     });
   }
-  root.MSC.Net = { Room, Visit, openRoom, joinRoom, cleanName, key, VERSION, SEATS };
+  /* ---------- lines in one local network: through the server that sent this page, without the internet ----------
+     lan.js says what the two sides tell each other */
+  const LAN_CODE = /^[a-z0-9]{5}$/;
+  /* gives the socket and the first thing it hears. After that nothing is missed: the caller goes on before the next message */
+  const dial = query => new Promise((ok, no) => {
+    const u = new URL('lan?' + query, root.location.href); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; u.hash = '';
+    const ws = new root.WebSocket(u), fail = why => { clearTimeout(late); ws.onmessage = ws.onclose = null; ws.close(); no(new Error(why)); }, late = setTimeout(() => fail('lan'), 8000);
+    ws.onclose = () => fail('lan'); ws.onmessage = e => { if (e.data === 'no') return fail('nobody'); clearTimeout(late); ws.onmessage = ws.onclose = null; ok({ ws, first: e.data }); };
+  });
+  const say = (ws, t) => { if (ws.readyState === 1) ws.send(t); };
+  async function openLan(onLine) {
+    let ws = null, over = false, wait = 500; const lines = new Map();
+    const lineTo = (ws, id) => ({ slow: false, onMessage: null, onClose: null, send: t => say(ws, id + ' ' + t), close: () => { if (lines.delete(id)) say(ws, '-' + id); }, busy() { return this.slow || ws.bufferedAmount > 24000; } });
+    const drop = id => { const l = lines.get(id); if (lines.delete(id) && l.onClose) l.onClose(); };
+    const listen = d => {
+      ws = d.ws; wait = 500; if (over) return ws.close();
+      ws.onmessage = e => { const m = /^([+*=-]?)(\d+)(?: ([^]*))?$/.exec(e.data); if (!m) return; const id = m[2]; if (m[1] === '+') { const l = lineTo(ws, id); lines.set(id, l); onLine(l); } else if (m[1] === '-') drop(id); else { const l = lines.get(id); if (l && m[1]) l.slow = m[1] === '*'; else if (l && l.onMessage) l.onMessage(m[3] || ''); } };
+      ws.onclose = () => { [...lines.keys()].forEach(drop); again(); };
+    };
+    const first = await dial('make'), code = first.first;
+    /* the line to the server broke: ask for the same code, so the link still works */
+    const again = () => { if (!over) setTimeout(() => { if (!over) dial('make=' + code).then(listen, again); }, wait = Math.min(8000, wait * 2)); };
+    listen(first); return { code, close: () => { over = true; setTimeout(() => ws.close(), 400); } };
+  }
+  async function joinLan(code) {
+    const { ws } = await dial('code=' + code), line = { onMessage: null, onClose: null, send: t => say(ws, t), close: () => ws.close(), busy: () => ws.bufferedAmount > 24000 };
+    ws.onmessage = e => line.onMessage && line.onMessage(e.data); ws.onclose = () => line.onClose && line.onClose(); return line;
+  }
+  root.MSC.Net = { Room, Visit, openRoom, joinRoom, openLan, joinLan, LAN_CODE, cleanName, key, VERSION, SEATS };
 })(typeof window !== 'undefined' ? window : globalThis);
