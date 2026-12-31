@@ -67,8 +67,11 @@ test('every chef wears the same plain white puffy hat and a scarf in the colour 
   const g = M.mesh('caramel'); let low = 9, high = -9; for (let i = 0; i < g.pos.length; i += 3) { low = Math.min(low, g.pos[i + 1]); high = Math.max(high, g.pos[i + 1]); } assert.ok(low > 0.38 && high > 0.5, low + ' ' + high); /* no long strands */
 });
 test('the baguette cat has hands that hold things, and nobody pokes through what they carry', () => {
-  const top = b => { let h = -9; for (const [n, q] of b.batches) { if (!/^(body|ball|box|pill|glaze|caramel|catEar)/.test(n)) continue; const p = M.mesh(n).pos; for (let i = 0; i < q.n; i++) { const o = i * M.STRIDE, d = q.data; for (let v = 0; v < p.length; v += 3) { const at = k => d[o + k] * p[v] + d[o + k + 1] * p[v + 1] + d[o + k + 2] * p[v + 2] + d[o + k + 3]; if (Math.hypot(at(0), at(8) - 0.12) < 0.2) h = Math.max(h, at(4)); } } } return h; };
-  for (const id of M.SPIRITS) { const b = new M.Parts(); M.chef(b, id, { t: 1, scarf: '#ff7a6e', carry: true }); assert.ok(top(b) < 0.78, id + ' reaches up to ' + top(b).toFixed(2)); }
+  /* standing and walking, at the size they have in the kitchen: no point of any part above the underside of a dish, wherever a dish covers it */
+  for (const id of M.SPIRITS) for (const moving of [false, true]) for (let step = 0; step < 14; step++) {
+    const walk = step / 14 * Math.PI * 2, b = new M.Parts(), hold = M.HOLD[id] + (moving ? Math.abs(Math.sin(walk)) * 0.055 : 0); b.push(0, 0, 0, 0, 0, 0, M.BIG).call(M.chef, id, { t: step * 0.37, scarf: '#ff7a6e', carry: true, moving, walk }).pop();
+    for (const [n, q] of b.batches) { const p = M.mesh(n).pos; for (let i = 0; i < q.n; i++) { const o = i * M.STRIDE, d = q.data; for (let v = 0; v < p.length; v += 3) { const at = k => d[o + k] * p[v] + d[o + k + 1] * p[v + 1] + d[o + k + 2] * p[v + 2] + d[o + k + 3]; if (at(4) > hold + 0.004 && Math.hypot(at(0), at(8) - 0.08) < 0.4) assert.fail(id + ' ' + n + ' at ' + at(4).toFixed(3) + ' goes through a dish at ' + hold.toFixed(3)); } } }
+  }
   const hands = o => { const b = new M.Parts(), skin = M.vinyl('#f8ac10'), out = []; M.chef(b, 'miette', { t: 1, scarf: '#ff7a6e', ...o }); const q = b.batches.get('ball'); for (let i = 0; i < q.n; i++) if (skin.every((v, k) => q.data[i * M.STRIDE + 24 + k] === v)) out.push(q.data[i * M.STRIDE + 7]); return out; };
   assert.equal(hands({}).length, 2); for (const work of ['chop', 'roll', 'wash']) assert.equal(hands({ work }).length, 2, work); assert.ok(Math.min(...hands({ carry: true })) > Math.max(...hands({})) + 0.2, 'the hands go up to carry');
 });

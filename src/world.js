@@ -201,14 +201,14 @@
         const over = g.phase === 'over', party = over && g.stars() > 0, q = this.ease(p, this.k), want = party ? 0 : Math.atan2(p.fx, p.fy); me.dance = party ? (me.dance || 0) + dt : 0; if (me.yaw === undefined || me.gone) me.yaw = want;
         let d = ((want - me.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; me.yaw += d * (1 - Math.exp(-dt * 18)); if (p.moving) me.walk = (me.walk || 0) + dt * 13; me.cheer = Math.max(0, (me.cheer || 0) - dt);
         const jump = Math.hypot(q[0] - (me.x || 0), q[1] - (me.y || 0)) > 1.2; me.x = q[0]; me.y = q[1];
-        const f = p.falling > 0 ? 1 - p.falling / 0.6 : 0, yaw = me.yaw, s = 1.12 * (1 - f * 0.45), dash = p.dashT > 0 ? 1.12 : 1;
+        const f = p.falling > 0 ? 1 - p.falling / 0.6 : 0, yaw = me.yaw, s = M.BIG * (1 - f * 0.45), dash = p.dashT > 0 ? 1.12 : 1;
         const id = o.chefs[i], move = f || p.dead ? null : party ? Art.dance(id, me.dance, i) : p.held ? null : Art.hooray(me.cheer); if (party && move) move.x *= 0.6; /* the counters are close */
         if (party && dt && !f) this.party(id, q, me.dance, dt, i, g.stars());
         b.object('c' + i, jump || me.gone); me.gone = false;
         b.push(q[0], -f * f * 3.4, q[1], f * 2, yaw + f * 5, 0, s, s / dash, s * dash);
         M.chef(b, id, { move, walk: me.walk || 0, moving: p.moving && !party, carry: !!p.held && !party, work: p.work ? (g.workable(p.work) || 'chop') : '', t: t + i * 1.3, scarf: TEAM[i], cheer: me.cheer > 0 || p.heart > 0 || party }); b.pop();
         if (!f) b.object('r' + i, jump), b.add('ring', M.glow(TEAM[i], 0.95), q[0], 0.012, q[1], 0.44, 0.16, 0.44);
-        if (p.held && !party) { const it = p.held; b.object('h' + this.id(it) + M.itemState(it), jump); const hop = p.moving ? Math.abs(Math.sin(me.walk)) * 0.055 : 0; b.push(q[0] + Math.sin(me.yaw) * 0.12, 0.76 + hop, q[1] + Math.cos(me.yaw) * 0.12, 0, me.yaw).call(M.item, it, t).pop(); }
+        if (p.held && !party) { const it = p.held; b.object('h' + this.id(it) + M.itemState(it), jump); const hop = p.moving ? Math.abs(Math.sin(me.walk)) * 0.055 : 0; b.push(q[0] + Math.sin(me.yaw) * 0.08, M.HOLD[id] + hop, q[1] + Math.cos(me.yaw) * 0.08, 0, me.yaw).call(M.item, it, t).pop(); }
         if (p.spraying && dt) for (let k = 0; k < 3; k++) { const a = Math.atan2(p.fx, p.fy) + (Math.random() - 0.5) * 0.6; if (this.bits.length < 200) this.bits.push({ id: this.bitId++, x: p.x + p.fx * 0.35, y: 0.95, z: p.y + p.fy * 0.35, vx: Math.sin(a) * 5, vz: Math.cos(a) * 5, vy: -0.4, g: 0.6, r: 0.11 + Math.random() * 0.05, t: 0, life: 0.5, mat: M.paint('#ffffff', { rough: 1, soft: 1 }), shape: 'dot', a, grow: true }); }
       });
       for (const f of g.floor) { const q = this.ease(f, this.k); this.put(b, f.item, q[0], this.water ? 0 : 0.005, q[1], f.x * 5, 1.05); }

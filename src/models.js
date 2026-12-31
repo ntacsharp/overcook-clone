@@ -461,6 +461,8 @@
   const SKIN = { flan: ['#ffc94d', '#c06a24'], pip: ['#8fd873', '#4c9a55'], mochi: ['#ffb0ca', '#dd6a90'], nimbus: ['#a9ccff', '#6488d8'],
     bao: ['#fff1dc', '#e0ac74'], cinna: ['#e8ab66', '#a8622e'], ginger: ['#bd7036', '#7a3f1a'], dottie: ['#f0c07c', '#b9763a'], toasty: ['#c98440', '#8f5524'], minty: ['#ff9c8a', '#d65f5a'], miette: ['#f8ac10', '#c9701f'] };
   /* stick something on the body at a height and an angle, following the surface */
+  /* how much larger than its model a chef stands in the kitchen, and at what height each holds things, clear of the head */
+  const BIG = 1.12, HOLD = { flan: 0.845, pip: 0.885, mochi: 0.81, nimbus: 0.88, bao: 0.82, cinna: 0.855, ginger: 0.85, dottie: 0.88, toasty: 0.88, minty: 0.89, miette: 0.92 };
   const HAT = { flan: [0.565, -0.01, 1.1, -0.06], pip: [0.6, -0.01, 0.95, -0.05], mochi: [0.555, 0.03, 0.9, 0.04], nimbus: [0.59, -0.02, 1.1, -0.08],
     bao: [0.545, -0.01, 1.05, -0.06], cinna: [0.57, -0.01, 1.1, -0.06], ginger: [0.57, -0.01, 1.05, -0.06], dottie: [0.6, -0.01, 1, -0.05], toasty: [0.6, 0, 1.05, -0.04], minty: [0.61, -0.01, 1, -0.06], miette: [0.645, 0, 0.88, -0.02] }; /* how high, how far forward, how big, how tilted */
   function on(b, id, y, a, f, lift = 0) { if (id === 'toasty') { b.push(Math.sin(a) * 0.33, y, 0.178 + lift); f(b); b.pop(); return; } /* a slice of toast is flat */ const [r, s] = profileAt(id, y); b.push(Math.sin(a) * (r + lift), y, Math.cos(a) * (r + lift), 0, a).push(0, 0, 0, -s); f(b); b.pop().pop(); }
@@ -507,13 +509,13 @@
       b.add('caramel', paint('#b85a1c', { rough: 0.16, coat: 1, soft: 0.6 }));
     }
     if (id === 'pip') {
-      const s = Math.sin(t * 3) * 0.12 + step * 0.15; b.push(0, 0.585, 0, -mv * 0.15 - (o.carry ? 0.5 : 0), 0, s); /* the leaves stick out from under the hat */
-      for (const q of [-1, 1]) b.add('leaf', food(q > 0 ? '#58b35c' : '#7fd07f'), q * 0.09, 0.02, 0, 0.25, 0.3, 0.35, 0.15, q * 0.3, q * -1.22 + s); b.pop();
+      const s = Math.sin(t * 3) * 0.12 + step * 0.15; b.push(0, 0.585, 0, -mv * 0.15 - (o.carry ? 0.2 : 0), 0, o.carry ? s * 0.3 : s); /* the leaves stick out from under the hat */
+      for (const q of [-1, 1]) b.add('leaf', food(q > 0 ? '#58b35c' : '#7fd07f'), q * 0.09, 0.02, 0, 0.25, 0.3, 0.35, 0.15, q * 0.3, o.carry ? q * -1.75 : q * -1.22 + s); b.pop();
     }
-    if (id === 'mochi') for (const s of [-1, 1]) { b.push(s * 0.13, 0.5, -0.02, -mv * 0.35 - (o.carry ? 1 : 0) + Math.sin(t * 2 + s) * 0.05, 0, -s * (0.24 + Math.abs(step) * 0.18)); b.add('ball', body, 0, 0.19, 0, 0.082, 0.235, 0.06).add('ball', vinyl('#ff7ea6'), 0, 0.19, 0.03, 0.045, 0.165, 0.038).pop(); }
+    if (id === 'mochi') for (const s of [-1, 1]) { b.push(s * 0.13, 0.5, -0.02, -mv * 0.35 - (o.carry ? 1.75 : 0) + Math.sin(t * 2 + s) * 0.05, 0, -s * (0.24 + Math.abs(step) * 0.18)); b.add('ball', body, 0, 0.19, 0, 0.082, 0.235, 0.06).add('ball', vinyl('#ff7ea6'), 0, 0.19, 0.03, 0.045, 0.165, 0.038).pop(); }
     if (id === 'mochi') b.add('ball', vinyl('#ffd9e6'), 0, 0.12, -0.33, 0.085);
-    { const [y, z, k, lean] = HAT[id], back = o.carry ? 1 : 0; /* what they carry is held overhead, so the hat slips back */
-      b.push(0, y - back * 0.05, z - back * 0.17, lean - back * 0.75 - mv * 0.06, 0, Math.sin(t * 2.6) * 0.02 + step * 0.05, k).add('toque', paint('#ffffff', { rough: 0.55, coat: 0.35, soft: 0.6 })).pop(); }
+    { const [y, z, k, lean] = HAT[id], flat = o.carry ? 0.3 : 1; /* what they carry is held overhead and presses the hat flat */
+      b.push(0, y, z, o.carry ? -mv * 0.13 : lean - mv * 0.06, 0, o.carry ? 0 : Math.sin(t * 2.6) * 0.02 + step * 0.05, k, k * flat, k).add('toque', paint('#ffffff', { rough: 0.55, coat: 0.35, soft: 0.6 })).pop(); }
     /* face */
     const lift = id === 'nimbus' ? -0.018 : 0;
     if (cat) {
@@ -534,7 +536,7 @@
     else if (o.scarf) { const y = cat ? 0.395 : 0.135, r = profileAt(id, y)[0]; b.add('scarf', cloth(o.scarf), 0, y, 0, r - 0.005, cat ? 0.21 : 0.3, r - 0.005).add(box(0.1, 0.17, 0.035, 0.015), cloth(o.scarf), cat ? 0.1 : 0.17, y - 0.095, -r + 0.02, 1, 1, 1, 0.25 + mv * 0.5, -0.4, 0.15); }
     /* hands */
     const hand = vinyl(skin), k = 0.072;
-    if (o.carry) for (const s of [-1, 1]) b.add('ball', hand, s * 0.25, 0.6, 0.1, k);
+    if (o.carry) for (const s of [-1, 1]) b.add('ball', hand, s * 0.27, HOLD[id] / BIG - 0.175, 0.1, k);
     else if (o.work) {
       const c = Math.sin(t * 22) * (o.work === 'chop' ? 0.12 : 0.07);
       if (o.work === 'roll') for (const s of [-1, 1]) b.add('ball', hand, s * 0.27, 0.71, 0.46 + c, k); else if (o.work === 'chop') b.add('ball', hand, -0.2, 0.56, 0.42, k).add('ball', hand, 0.17, 0.84 + c, 0.36, k); else b.add('ball', hand, -0.15, 0.5, 0.4, k).add('ball', hand, 0.16, 0.6 + c, 0.36, k);
@@ -658,5 +660,5 @@
   }
 
   root.MSC = root.MSC || {};
-  root.MSC.Models = { rbox, sculpt, shape, coarse, clay, tube, spline, BLUSH, Parts, STRIDE, CH, mesh, box, paint, enamel, glow, metal, cloth, vinyl, INK, WHITE, item, itemState, ingredient, plate, chef, SPIRITS: Object.keys(SKIN), flame, kitchen, lanterns, platform, island, raw, baked, pancakes, chopped, knife, pin, LOOK, finish, grid, lathe, define: (name, m) => { m.name = name; m.own = true; cache.set(name, m); return m; }, face, food, matte, toadstool, puff, lin, mul, ident, trs, mix, seeded, LAYER };
+  root.MSC.Models = { rbox, sculpt, shape, coarse, clay, tube, spline, BLUSH, Parts, STRIDE, CH, mesh, box, paint, enamel, glow, metal, cloth, vinyl, INK, WHITE, item, itemState, ingredient, plate, chef, SPIRITS: Object.keys(SKIN), BIG, HOLD, flame, kitchen, lanterns, platform, island, raw, baked, pancakes, chopped, knife, pin, LOOK, finish, grid, lathe, define: (name, m) => { m.name = name; m.own = true; cache.set(name, m); return m; }, face, food, matte, toadstool, puff, lin, mul, ident, trs, mix, seeded, LAYER };
 })(typeof window !== 'undefined' ? window : globalThis);

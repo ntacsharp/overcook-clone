@@ -76,7 +76,7 @@ pitch and stretch, for both looks. It must begin and end at rest. `SPARKS` in `s
 plays when a chef is picked, and in turn on the title screen; it is for show.
 All wear the same hat (`toque`): plain white, a short band and a puff of round lobes. The player's colour is on the scarf.
 Miette, the baguette cat, is a tall loaf with a small face and cuts that follow the body (`cut`). The paint is of the kind
-`toasted`: the shaders darken what looks to the front (`TOAST`). Whatever is carried sits at 0.76, so no chef may be taller.
+`toasted`: the shaders darken what looks to the front (`TOAST`). Whatever is carried sits at the chef's own `HOLD`, above the head, and presses the hat flat.
 A served dish makes both chefs with empty hands jump and turn (`Art.hooray`). After a round with at least one star they repeat their
 own moves under confetti (`Art.dance`), and the bus hops as it is back on the map (`party` in `src/main.js`).
 A round always leads back to the bus at that kitchen's stop, or to the level list in the flat look.
