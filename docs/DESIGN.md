@@ -1,6 +1,6 @@
 # Midnight Snack Club - design
 
-An original couch co-op cooking game for two people on one PC. It uses the
+An original co-op cooking game for two people on one PC, or up to four over the internet. It uses the
 mechanics of the co-op cooking genre (orders, chop, cook, plate, wash, dash,
 throw, fire). Name, characters, world, levels, art and music are its own.
 
@@ -13,7 +13,7 @@ Spirits: **Flan** (wobbly custard), **Pip** (a seed with a sprout),
 **Mochi** (long-eared puff), **Nimbus** (tiny cloud).
 
 ## How it is made
-- Plain JavaScript and canvas 2D, zero dependencies, zero network.
+- Plain JavaScript and canvas 2D, zero dependencies. Zero network, except in an online room (PeerJS, kept in `src/vendor`, loaded only then).
   Double-click `index.html` and play. Classic scripts, since ES modules do not
   load from `file://`.
 - `src/data.js` ingredients, recipes, levels
@@ -53,6 +53,21 @@ runs by double-click and gives full control over cute faces.
 - 1 to 3 stars per level, saved in localStorage.
 - Cozy mode: longer orders, slower burning, more time.
 - Solo mode: one person swaps between both chefs.
+
+## Online rooms
+- The creator's browser runs the only real game. `Packer` (`src/sync.js`) sends the whole drawn state 20 times a second,
+  with the events since the last one. A friend's `Mirror` keeps a `Game` that never steps itself: it is overwritten in
+  place, and the same number stays the same object, since the drawing remembers things by object.
+- A friend's buttons go out as numbered rows, one for each step. The creator's `Queue` plays them in order and sends back the
+  last number used; `Mirror` replays the newer ones on top with `stepPlayer(..., dry)`, so the own chef moves at once.
+  Anything new that moves a chef must work in a dry step too, and its numbers must be in the state.
+- New things to draw in a kitchen need a place in `Packer.state` and `Mirror.apply`; `tests/sync.test.js` compares both.
+- `Room` and `Visit` (`src/net.js`) speak over a line of any kind; PeerJS is only at the bottom of that file. Change a
+  message, and raise `VERSION`.
+- Never trust a friend's message: `cleanInputs`, `cleanName`, known chefs only, a limit on size and number.
+- `book()` in `src/main.js` is whose stars count: a friend sees the creator's, and never saves them.
+- Chefs 3 and 4 start by rule (`spotBeside`); `RUSH` in `src/data.js` sets their order pace and star goals.
+- Checked on 2026-12-31: direct connections through PeerJS's public service work; its shared relay did not connect.
 
 ## Levels
 Nine stages (`STAGES`) of three levels. A stage is one place on the map with one land, light and

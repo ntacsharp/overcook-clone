@@ -4,11 +4,11 @@
   const { Art, Rules, Data } = root.MSC;
   const { INK, TAU, blob, box, path, stroke, star, heart, face } = Art;
   const LIFT = 0.3;                                   // counter height
-  const TEAM = ['#ff7a6e', '#2fc4b8'];
+  const TEAM = ['#ff7a6e', '#2fc4b8', '#ffc62e', '#a884ff'];
   const FONT = '"Arial Rounded MT Bold", ui-rounded, "Nunito", "Segoe UI", sans-serif';
 
   let bits = [], pops = [], shake = 0, clock = 0, cache = null;
-  const walk = [0, 0], cheer = [0, 0], danced = [0, 0];
+  const walk = [0, 0, 0, 0], cheer = [0, 0, 0, 0], danced = [0, 0, 0, 0];
 
   function text(c, s, x, y, size, fill, o = {}) {
     c.font = '800 ' + size + 'px ' + FONT; c.textAlign = o.align || 'center'; c.textBaseline = 'middle';
@@ -182,7 +182,7 @@
       case 'trash': puff(x, up, 5, ['#8d7bb5'], { up: 1 }); break;
       case 'heart': puff(x, y - 0.8, 4, ['#ff7a9c', '#ffb3c7'], { shape: 'heart', up: 1, r: 0.1, life: 1 }); break;
       case 'bigheart': puff(x, y - 0.8, 24, ['#ff5c86', '#ff9dbb', '#ffd1df'], { shape: 'heart', up: 1.6, r: 0.17, v: 2.2, life: 1.5 }); pop(x, y - 1.3, 'Together!', '#ffc1d5', 0.46, 1.5); break;
-      case 'served': cheer[0] = cheer[1] = 1.2; puff(x, up, 20, ['#fff3a8', '#ffc1d5', '#b9f5a4', '#bcd8ff'], { shape: 'star', v: 3, r: 0.12, life: 0.9 }); pop(x - 0.6, up - 0.4, '+' + e.score, '#fff3a8', 0.62, 1.6); pop(x - 0.6, up + 0.2, 'tip +' + e.tip + (e.combo > 1 ? '  x' + e.combo : ''), '#b9f5a4', 0.36, 1.6); break;
+      case 'served': cheer.fill(1.2); puff(x, up, 20, ['#fff3a8', '#ffc1d5', '#b9f5a4', '#bcd8ff'], { shape: 'star', v: 3, r: 0.12, life: 0.9 }); pop(x - 0.6, up - 0.4, '+' + e.score, '#fff3a8', 0.62, 1.6); pop(x - 0.6, up + 0.2, 'tip +' + e.tip + (e.combo > 1 ? '  x' + e.combo : ''), '#b9f5a4', 0.36, 1.6); break;
       case 'wrong': pop(x - 0.6, up - 0.4, 'Not on the list!', '#ff9d8f', 0.4, 1.5); break;
       case 'expired': shake = 0.2; if (e.fine) pop(g.w / 2, 1.2, '-' + e.fine, '#ff9d8f', 0.7, 1.4); break;
     }
@@ -267,6 +267,7 @@
     c.restore();
     if (p.fy >= -0.35) held();
     if (o.solo === i || (o.solo === undefined && g.phase === 'ready')) { const y = -1.2 + Math.sin(now * 5) * 0.05; path(c, q => { q.moveTo(-0.13, y); q.lineTo(0.13, y); q.lineTo(0, y + 0.16); q.closePath(); }, TEAM[i], 0.045); }
+    if (o.names && o.names[i]) { c.save(); c.translate(0, -1.42); c.scale(0.01, 0.01); text(c, o.names[i], 0, 0, 32, TEAM[i]); c.restore(); }
     if (p.heart > 0) { const q = Math.min(1, (1.4 - p.heart) * 6); heart(c, 0, -1.2, 0.2 * q * (1 + Math.sin(now * 10) * 0.08), '#ff5c86', 0.045); }
     c.restore();
   }
@@ -318,7 +319,7 @@
     text(c, String(g.score), 14 + hh * 1.1, y + hh / 2 + 1, hh * 0.52, INK, { align: 'left', line: false });
     if (g.combo > 1) { c.save(); c.translate(232, y + hh / 2); c.rotate(-0.08); const k = 1 + Math.sin(now * 6) * 0.05; c.scale(k, k); text(c, 'x' + g.combo, 0, 0, hh * 0.6, '#ffc1d5'); c.restore(); }
     /* star goals */
-    const goal = g.level.stars, gx = W / 2 - 130;
+    const goal = g.goals, gx = W / 2 - 130;
     box(c, gx, y + hh * 0.32, 260, hh * 0.36, hh * 0.18, 'rgba(255,248,234,.92)', 3);
     const f = Math.min(1, g.score / goal[2]); if (f > 0.03) box(c, gx + 4, y + hh * 0.32 + 4, 252 * f, hh * 0.36 - 8, (hh * 0.36 - 8) / 2, '#ffc14d');
     goal.forEach(s => star(c, gx + 4 + 252 * s / goal[2], y + hh / 2, hh * 0.27, g.score >= s ? '#ffd35c' : '#cfc3dd', 3));
@@ -329,7 +330,7 @@
     text(c, Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), -75 + hh * 1.0, 1, hh * 0.5, INK, { align: 'left', line: false }); c.restore();
     if (g.phase === 'ready') { const n = Math.ceil(g.countdown), q = g.countdown % 1; c.save(); c.translate(W / 2, H / 2); c.scale(1 + q * 0.4, 1 + q * 0.4); text(c, String(n), 0, 0, Math.min(W, H) * 0.24, '#ffd35c'); c.restore(); const z = Math.min(21, W / 56); c.font = '800 ' + z + 'px ' + FONT; const tw = c.measureText(g.level.tip).width + z * 2.4; box(c, W / 2 - tw / 2, H * 0.72 - z * 1.2, tw, z * 2.4, z * 1.2, '#fff8ea', 3); text(c, g.level.tip, W / 2, H * 0.72 + 1, z, INK, { line: false }); }
     else if (g.t < 3.8) text(c, 'Cook!', W / 2, v.y + v.s * 0.6, Math.min(W, H) * 0.12, '#b9f5a4');
-    g.players.forEach((p, i) => { if (p.dead > 0) { const s = v.at ? v.at(p.spawn.x, 0.4, p.spawn.y) : [v.x + p.spawn.x * v.s, v.y + p.spawn.y * v.s]; text(c, String(Math.ceil(p.dead)), s[0], s[1], v.s * 0.6, TEAM[i]); } });
+    g.players.forEach((p, i) => { if (p.dead > 0 && !p.away) { const s = v.at ? v.at(p.spawn.x, 0.4, p.spawn.y) : [v.x + p.spawn.x * v.s, v.y + p.spawn.y * v.s]; text(c, String(Math.ceil(p.dead)), s[0], s[1], v.s * 0.6, TEAM[i]); } });
   }
 
   function frame(c, g, W, H, ratio, dt, o) {
@@ -363,7 +364,7 @@
         if (p.dead || p.falling || g.phase !== 'play' || (o.solo !== undefined && o.solo !== i)) return;
         const t = !p.aiming && g.target(p);
         if (t) { /* slim corners round what the chef faces; round an oven they go up to its roof */
-          const both = i && !g.players[0].dead && !g.players[0].aiming && g.target(g.players[0]) === t, q = both ? 0.09 : 0.01, back = t.type === 'oven' ? 1.16 : 0.62;
+          const q = 0.01 + names.filter(n => n === t).length * 0.08, back = t.type === 'oven' ? 1.16 : 0.62;
           corners(c, [[q, back, q], [1 - q, back, q], [1 - q, 0.62, 1 - q], [q, 0.62, 1 - q]].map(([a, h, b]) => at(t.x + a, h, t.y + b)), Math.max(2, v.s * 0.04), TEAM[i]); names[i] = t;
         }
         if (p.aiming) for (let k = 1; k <= 8; k++) { const d = k / 8 * p.range, s = at(p.x + p.fx * d, Rules.arc(d, p.range) + 0.35 * (1 - k / 8) + 0.08, p.y + p.fy * d); blob(c, s[0], s[1], v.s * (k === 8 ? 0.18 : 0.07), v.s * (k === 8 ? 0.12 : 0.07), TEAM[i], 3); }
@@ -382,6 +383,7 @@
       }
       g.players.forEach((p, i) => {
         if (p.dead || p.falling) return;
+        if (o.names && o.names[i]) { const s = at(p.x, 1.75, p.y); text(c, o.names[i], s[0], s[1], Math.max(13, v.s * 0.24), TEAM[i]); }
         if (o.solo === i || (o.solo === undefined && g.phase === 'ready')) badge(at(p.x, 1.45 + Math.sin(now * 5) * 0.05, p.y), v.s, () => path(c, q => { q.moveTo(-0.13, 0); q.lineTo(0.13, 0); q.lineTo(0, 0.16); q.closePath(); }, TEAM[i], 0.045));
       });
       for (const t of new Set(names)) if (nameOf(t)) { const s = at(t.x + 0.5, 1.3, t.y + 0.5); text(c, nameOf(t), s[0], s[1], v.s * 0.34, '#fff8ea'); }
@@ -398,6 +400,6 @@
     c.translate((cv.width - w * s) / 2 - x0 * s, (cv.height - (h + 0.4) * s) / 2 + (0.4 - y0) * s); c.scale(s, s); floorTiles(c, g, level.theme);
     const keep = [bits, pops]; g.players = []; scene(c, g, { chefs: [] }, 1, 0); [bits, pops] = keep;
   }
-  function reset() { bits = []; pops = []; shake = 0; cheer[0] = cheer[1] = danced[0] = danced[1] = 0; }
+  function reset() { bits = []; pops = []; shake = 0; cheer.fill(0); danced.fill(0); }
   root.MSC.Render = { frame, overlay, setIcons, view, thumb, onEvent, reset, backdrop, TEAM, text };
 })(window);

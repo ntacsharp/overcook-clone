@@ -76,3 +76,20 @@ label { white-space: nowrap; }
 .screen[data-name="drive"] small { opacity: .6; }
 .sign strong { font-size: 24px; }
 .sign .where { opacity: .75; font-size: 16px; }
+
+/* playing online */
+.p3 { border-top-color: #ffc62e !important; } .p4 { border-top-color: #a884ff !important; }
+input[type=text] { font: inherit; color: var(--ink); background: #fff; border: 4px solid var(--ink); border-radius: 16px; padding: 8px 16px; min-width: 0; }
+input[type=text]:focus-visible { outline: 5px solid var(--teal); outline-offset: 2px; }
+.join { max-width: 620px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.join .me { width: 150px; height: 150px; }
+#ui .join .faces .on { background: var(--coral); }
+.room { max-width: 860px; display: flex; flex-direction: column; gap: 18px; }
+.room .link { display: flex; gap: 12px; } .room .link input { flex: 1; }
+.seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.seat { border: 4px solid var(--ink); border-top-width: 14px; border-radius: 22px; background: #fff; padding: 8px 6px 12px; text-align: center; min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow-wrap: anywhere; }
+.seat canvas { width: min(130px, 100%); height: auto; }
+.seat.empty { background: #ece2f5; border-style: dashed; color: #7a6388; font-size: 15px; }
+@media (max-width: 700px) { .seats { grid-template-columns: 1fr 1fr; } .room .link { flex-direction: column; } }
+.level.near { outline: 6px solid var(--butter); outline-offset: 2px; }
+.level[data-open]:disabled { background: var(--cream); cursor: default; } .level[data-open]:disabled canvas { filter: none; }

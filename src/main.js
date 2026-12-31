@@ -4,7 +4,7 @@
   const { Data, Game, Art, Render, Audio, Input, World, Drive: { Drive, STOPS, MARKS } } = root.MSC;
   const STEP = 1 / 60, KEY = 'midnight-snack-club.v1';
   const stage = document.getElementById('stage'), ui = document.getElementById('ui'), ctx = stage.getContext('2d');
-  const save = { best: {}, all: false,  chefs: ['flan', 'mochi'], cozy: false, solo: false, music: 0.5, sfx: 0.7, input: null, look: 'auto', blur: false, sharp: 1, camera: !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
+  const save = { best: {}, all: false, name: '', chefs: ['flan', 'mochi'], cozy: false, solo: false, music: 0.5, sfx: 0.7, input: null, look: 'auto', blur: false, sharp: 1, camera: !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
   try {
     const s = JSON.parse(localStorage.getItem(KEY)) || {};
     if (!s.sharp) delete s.blur; /* saved while motion blur was on by default */
@@ -39,7 +39,7 @@
   }
   let game = null, paused = false, active = 0, W = 0, H = 0, ratio = 1, last = 0, acc = 0, t = 0, onFrame = null, back = null, finished = 0, lock = 0;
   let trip = null, fresh = false, tapped = false, noDrive = false, card = ''; /* the bus on the night route; fresh: Grab was let go since arriving */
-  const App = root.MSC.App = { get game() { return game; }, get world() { return world; }, get trip() { return trip; }, get solid() { return solid(); }, save, get screen() { return ui.firstElementChild && ui.firstElementChild.dataset.name; } };
+  const App = root.MSC.App = { get net() { return net; }, get game() { return game; }, get world() { return world; }, get trip() { return trip; }, get solid() { return solid(); }, save, get screen() { return ui.firstElementChild && ui.firstElementChild.dataset.name; } };
 
   function el(html) { const d = document.createElement('template'); d.innerHTML = html.trim(); return d.content.firstElementChild; }
   function show(name, html, o = {}) {
@@ -47,18 +47,40 @@
     ui.classList.toggle('dim', !!o.dim);
     ui.replaceChildren(el('<section class="screen" data-name="' + name + '">' + html + '</section>'));
     ui.scrollTop = 0;
-    const first = !trip && (ui.querySelector('[autofocus]') || ui.querySelector('button'));
+    const first = !trip && (ui.querySelector('[autofocus]') || ui.querySelector('button:not([data-mouse])'));
     if (first) first.focus({ preventScroll: true });
     return ui.firstElementChild;
   }
   const on = (s, f) => ui.querySelectorAll(s).forEach(b => b.addEventListener('click', () => { Audio.unlock(); Audio.play('click'); f(b); }));
   const starsHtml = n => [0, 1, 2].map(i => i < n ? '<b>★</b>' : '★').join('');
 
+  /* ---------- playing online ---------- */
+  /* one picture of a chef on a square canvas */
+  function portrait(cv, id) { const c = cv.getContext('2d'), w = cv.width, v = icons(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, w); if (v) c.drawImage(v['chef ' + id], 0, 0, w, w); else { c.translate(w / 2, w * 0.91); c.scale(w * 0.85, w * 0.85); Art.chef(c, id, { fx: 0, fy: 0.6, t: 1 }); } }
+  const icons = () => solid() === 'on' && world.icons;
+  const net = root.MSC.Online({
+    show, on: (s, f) => on(s, f), save, store, icons, portrait, title: () => title(), levels: () => levels(), playing: () => !!game,
+    clear() { game = null; paused = false; Input.playing = false; Audio.music('menu'); },
+    map(m) { game = null; paused = false; guide = m; if (m.list || !byBus()) list(); else drive(); },
+    progress(cheer) { if (cheer) party = 6; if (App.screen === 'levels') list(); card = ''; },
+    round(i, g) { begin(i, g); }
+  });
+  let guide = null; /* where the creator of the room has put us on the map */
+  /* whose stars and open kitchens count: a friend sees the ones of whoever made the room */
+  const book = () => net.guest ? net.live.progress : save;
+  const crew = () => net.live ? net.chefs : save.chefs;
+  const alone = () => net.live ? net.host && net.live.room.alone : save.solo;
+  /* online there is one chef for each computer, and all its keys and gamepads move it */
+  function mine() { const [a, b] = Input.readAll(), m = { x: a.x || b.x, y: a.y || b.y }; for (const k of ['grab', 'use', 'dash', 'heart']) m[k] = a[k] || b[k]; return m; }
+  /* only for the mouse: a friend still mashing Grab, or pushing the bus, must not walk out of the room by accident */
+  const leaveButton = '<button tabindex="-1" data-mouse data-leave>Leave the room</button>';
+  const home = () => net.live ? net.lobby() : chefs();
+
   /* ---------- screens ---------- */
   function title() {
     game = null; Input.playing = false; Audio.music('menu');
-    show('title', '<h1><span>Midnight</span><span>Snack Club</span></h1><p class="light">Eleven small spirits, one borrowed kitchen, and a very hungry night.</p><button class="big" autofocus data-a="play">Play</button><div class="row"><button data-a="how">How to play</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button></div>');
-    on('[data-a]', b => ({ play: chefs, how: how, keys: () => keys(title), gfx: () => graphics(title), sound: () => sound(title) })[b.dataset.a]());
+    show('title', '<h1><span>Midnight</span><span>Snack Club</span></h1><p class="light">Eleven small spirits, one borrowed kitchen, and a very hungry night.</p><button class="big" autofocus data-a="play">Play</button><button data-a="online">Play online</button><div class="row"><button data-a="how">How to play</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button></div>');
+    on('[data-a]', b => ({ play: chefs, online: () => net.setup(), how: how, keys: () => keys(title), gfx: () => graphics(title), sound: () => sound(title) })[b.dataset.a]());
   }
   let picked = [0, 0]; /* when each player's chef was picked: that is when their move begins */
   function chefs() {
@@ -92,58 +114,62 @@
   const L = Data.LEVELS, stageLevels = s => L.filter(l => l.stageNo === s);
   /* a stage opens when the first kitchen of the one before it is done; its kitchens open one after another.
      Older saves knew one kitchen per stage, by the stage's name: those stages stay open */
-  const been = s => !!save.best[Data.STAGES[s].id] || stageLevels(s).some(l => save.best[l.id]);
-  const stageOpen = s => save.all || s === 0 || been(s) || been(s - 1);
-  const open = i => save.all || stageOpen(L[i].stageNo) && (L[i].part === 0 || !!save.best[L[i].id] || !!save.best[L[i - 1].id]);
-  const next = () => Math.max(0, L.findIndex((l, i) => open(i) && !save.best[l.id]));
+  const been = s => !!book().best[Data.STAGES[s].id] || stageLevels(s).some(l => book().best[l.id]);
+  const stageOpen = s => book().all || s === 0 || been(s) || been(s - 1);
+  const open = i => book().all || stageOpen(L[i].stageNo) && (L[i].part === 0 || !!book().best[L[i].id] || !!book().best[L[i - 1].id]);
+  const next = () => Math.max(0, L.findIndex((l, i) => open(i) && !book().best[l.id]));
   /* what a stop on the map looks like: closed, new, done */
-  const state = i => !open(i) ? 0 : save.best[L[i].id] ? 2 : 1;
+  const state = i => !open(i) ? 0 : book().best[L[i].id] ? 2 : 1;
   const before = i => L[i].part ? L[i - 1].name : Data.STAGES[L[i].stageNo - 1].name;
   const byBus = () => !noDrive && solid() !== 'off';
   /* for looking round: every kitchen open at once. Stars and scores stay as they are, and it can be turned off again */
   const allButton = () => '<button tabindex="-1" data-all aria-pressed="' + save.all + '"' + (save.all ? ' class="on"' : '') + '>' + (save.all ? 'All levels unlocked' : 'Unlock all levels') + '</button>';
-  const unlock = again => on('[data-all]', () => { save.all = !save.all; store(); Audio.play(save.all ? 'bigheart' : 'ding'); again(); });
+  const unlock = again => on('[data-all]', () => { save.all = !save.all; store(); if (net.host) net.live.room.progress({ all: save.all }); Audio.play(save.all ? 'bigheart' : 'ding'); again(); });
   let party = 0; /* seconds the bus still cheers about the round just played */
   function levels() { if (byBus()) drive(); else list(); }
-  function leave(stars) { levels(); if (trip && stars) { party = 6; Audio.play('bigheart'); } }
+  function leave(stars) { levels(); if (trip && stars) { party = 6; Audio.play('bigheart'); if (net.host) net.live.room.progress({ party: true }); } }
   /* the night route: drive the bus to a kitchen and press Grab or Use there */
   function drive() {
-    const from = game ? game.index : -1; game = null; party = 0; Audio.music('menu'); fresh = tapped = false; card = ''; acc = 0;
+    const from = net.guest ? -1 : game ? game.index : -1, at = net.guest ? guide.at : from < 0 ? next() : from, parked = net.guest ? guide.parked : from >= 0, guest = net.guest; game = null; party = 0; Audio.music('menu'); fresh = tapped = false; card = ''; acc = 0;
     if (document.activeElement) document.activeElement.blur();
-    show('drive', '<div class="row"><button tabindex="-1" data-back>Back <small>Esc</small></button><button tabindex="-1" data-list>Level list <small>Tab</small></button>' + allButton() + '</div><div class="panel sign" aria-live="polite"></div>', { back: chefs, trip: new Drive(from < 0 ? next() : from, from >= 0) });
-    on('[data-back]', chefs); on('[data-list]', list); unlock(() => { card = ''; const b = ui.querySelector('[data-all]'); b.textContent = save.all ? 'All levels unlocked' : 'Unlock all levels'; b.classList.toggle('on', save.all); b.setAttribute('aria-pressed', save.all); }); ui.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault())); /* Enter and Space stay with the bus */
+    show('drive', '<div class="row">' + (guest ? leaveButton : '<button tabindex="-1" data-back>' + (net.host ? 'Room and link' : 'Back') + ' <small>Esc</small></button><button tabindex="-1" data-list>Level list <small>Tab</small></button>' + allButton()) + '</div><div class="panel sign" aria-live="polite"></div>', { back: guest ? null : home, trip: new Drive(at, parked) });
+    if (net.host) net.live.room.map({ at, parked, best: save.best, all: save.all });
+    on('[data-leave]', net.leave); on('[data-back]', home); on('[data-list]', list); unlock(() => { card = ''; const b = ui.querySelector('[data-all]'); b.textContent = save.all ? 'All levels unlocked' : 'Unlock all levels'; b.classList.toggle('on', save.all); b.setAttribute('aria-pressed', save.all); }); ui.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault())); /* Enter and Space stay with the bus */
   }
   function road(dt) {
-    acc += dt; party = Math.max(0, party - dt); const raw = Input.readAll(), wheel = Drive.wheel(raw), press = tapped || raw.some(p => p.grab || p.use); tapped = false;
-    while (acc >= STEP) { acc -= STEP; trip.step(STEP, wheel); }
+    acc += dt; party = Math.max(0, party - dt); const raw = net.live ? [mine()] : Input.readAll(), press = !net.guest && (tapped || raw.some(p => p.grab || p.use)); tapped = false;
+    while (acc >= STEP) { acc -= STEP; if (net.guest) { net.drive(trip, raw[0]); continue; } const wheel = Drive.wheel(net.host ? [...raw, ...net.live.room.inputs()] : raw); trip.step(STEP, wheel); if (net.host) net.live.room.bus(trip, wheel); }
     for (const e of trip.events) Audio.play(e.type); const heard = trip.events.length;
     const i = trip.stop; if (!press) fresh = true; else if (fresh) { fresh = false; if (i >= 0 && open(i)) return start(i); if (i >= 0) Audio.play('wrong'); }
-    try { world.drive(trip, W, H, ratio, dt, { chefs: save.chefs, k: acc / STEP, state, stars: i => save.best[L[i].id] ? save.best[L[i].id].stars : 0, party, wide: raw.some(p => p.heart) }); } catch (e) { console.warn('The night route is off:', e.message); noDrive = true; return list(); }
+    try { world.drive(trip, W, H, ratio, dt, { chefs: crew(), k: acc / STEP, state, stars: i => book().best[L[i].id] ? book().best[L[i].id].stars : 0, party, wide: raw.some(p => p.heart) }); } catch (e) { console.warn('The night route is off:', e.message); noDrive = true; return list(); }
     for (const e of trip.events.slice(heard)) Audio.play(e.type); trip.events.length = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, stage.width, stage.height); ctx.scale(ratio, ratio);
     const at = (x, y, z, big) => { const p = world.spot(x, y, z); return p && [...p, Math.max(big ? 17 : 14, Math.min(big ? 30 : 24, H * (big ? 0.62 : 0.5) / p[2]))]; };
     MARKS.forEach((m, k) => { const p = at(m.x, 4.4, m.z, true); if (p) Render.text(ctx, (k + 1) + '. ' + Data.STAGES[k].name, p[0], p[1], p[3], stageOpen(k) ? '#fff0d8' : '#cfc6e2'); });
-    STOPS.forEach((s, k) => { const p = k !== i && at(s.x, 0.1, s.z + 1.5), b = save.best[L[k].id]; if (p) Render.text(ctx, L[k].code + (b ? ' ' + '★'.repeat(b.stars) : ''), p[0], p[1], p[3], !open(k) ? '#cfc6e2' : b ? '#ffd35c' : '#ffffff'); });
+    STOPS.forEach((s, k) => { const p = k !== i && at(s.x, 0.1, s.z + 1.5), b = book().best[L[k].id]; if (p) Render.text(ctx, L[k].code + (b ? ' ' + '★'.repeat(b.stars) : ''), p[0], p[1], p[3], !open(k) ? '#cfc6e2' : b ? '#ffd35c' : '#ffffff'); });
     const key = i + ' ' + (i < 0 ? '' : state(i)); if (key === card) return; card = key;
-    const kbd = a => '<kbd>' + Input.keysFor(0, a) + '</kbd> or <kbd>' + Input.keysFor(1, a) + '</kbd>', l = L[i], b = l && save.best[l.id];
-    ui.querySelector('.sign').innerHTML = i < 0 ? 'Drive onto a glowing pie. ' + kbd('dash') + ' to dash, hold ' + kbd('heart') + ' to see the whole map.' : '<strong>' + l.code + ' ' + l.name + '</strong><div class="where">' + l.place + '</div>' + (open(i) ? stars(b) + '<div>' + (b ? 'Best ' + b.score + '. ' : '') + 'Press ' + kbd('grab') + ' to cook here.</div>' : '<div>Closed for now. Cook in ' + before(i) + ' first.</div>');
+    const kbd = a => '<kbd>' + Input.keysFor(0, a) + '</kbd> or <kbd>' + Input.keysFor(1, a) + '</kbd>', l = L[i], b = l && book().best[l.id];
+    ui.querySelector('.sign').innerHTML = i < 0 ? 'Drive onto a glowing pie. ' + kbd('dash') + ' to dash, hold ' + kbd('heart') + ' to see the whole map.' : '<strong>' + l.code + ' ' + l.name + '</strong><div class="where">' + l.place + '</div>' + (open(i) ? stars(b) + '<div>' + (b ? 'Best ' + b.score + '. ' : '') + (net.guest ? '<span data-owner></span> can start this kitchen.' : 'Press ' + kbd('grab') + ' to cook here.') + '</div>' : '<div>Closed for now. Cook in ' + before(i) + ' first.</div>');
+    const who = ui.querySelector('[data-owner]'); if (who) who.textContent = net.owner;
     if (i >= 0 && i !== rung) Audio.play(open(i) ? 'ding' : 'warn'); rung = i;
   }
   const stars = b => '<span class="stars" aria-label="' + (b ? b.stars : 0) + ' of 3 stars">' + starsHtml(b ? b.stars : 0) + '</span>';
   function list() {
-    game = null; Audio.music('menu');
+    const guest = net.guest; game = null; Audio.music('menu'); if (net.host) net.live.room.map({ at: next(), list: true, best: save.best, all: save.all });
     const first = next();
     const s = show('levels', '<h2>Tonight’s kitchens</h2><div class="levels">' + L.map((l, i) => {
-      const b = save.best[l.id];
-      return (l.part ? '' : '<h3>' + (l.stageNo + 1) + '. ' + l.place + '</h3>') + '<button class="level" data-l="' + i + '"' + (open(i) ? '' : ' disabled') + (i === first ? ' autofocus' : '') + '><canvas width="400" height="240"></canvas><span>' + l.code + ' ' + l.name + '</span>' + stars(b) + '<small>' + (open(i) ? (b ? 'Best ' + b.score : 'New!') : 'Finish ' + before(i) + ' first') + '</small></button>';
-    }).join('') + '</div>' + (noDrive ? '<p class="light">The driving map did not start. Refresh the page (F5) to bring it back.</p>' : '') + '<div class="row"><button data-back>Back</button>' + (noDrive || solid() === 'off' ? '' : '<button data-drive>Drive there</button>') + allButton().replace(' tabindex="-1"', '') + '</div>', { back: chefs });
+      const b = book().best[l.id];
+      return (l.part ? '' : '<h3>' + (l.stageNo + 1) + '. ' + l.place + '</h3>') + '<button class="level" data-l="' + i + '"' + (open(i) && !guest ? '' : ' disabled') + (guest && open(i) ? ' data-open' : '') + (i === first ? ' autofocus' : '') + '><canvas width="400" height="240"></canvas><span>' + l.code + ' ' + l.name + '</span>' + stars(b) + '<small>' + (open(i) ? (b ? 'Best ' + b.score : 'New!') : 'Finish ' + before(i) + ' first') + '</small></button>';
+    }).join('') + '</div>' + (noDrive ? '<p class="light">The driving map did not start. Refresh the page (F5) to bring it back.</p>' : '') + (guest ? '<p class="light" data-owner></p><div class="row">' + leaveButton + '</div>' : '<div class="row"><button data-back>' + (net.host ? 'Room and link' : 'Back') + '</button>' + (noDrive || solid() === 'off' ? '' : '<button data-drive>Drive there</button>') + allButton().replace(' tabindex="-1"', '') + '</div>'), { back: guest ? null : home });
+    if (guest) s.querySelector('[data-owner]').textContent = net.owner + ' chooses the kitchen.'; on('[data-leave]', net.leave); let near = -1;
     const pics = [...s.querySelectorAll('canvas')]; pics.forEach((cv, i) => { if (photos[i] && solid() === 'on') cv.getContext('2d').drawImage(photos[i], 0, 0); else Render.thumb(cv, L[i]); });
     const at = s.querySelector('[data-l="' + first + '"]'); if (at) at.scrollIntoView({ block: 'center' });
     onFrame = () => { /* one 3D picture per frame, kept for next time */
+      if (guest && net.live && net.live.near !== near) { near = net.live.near; s.querySelectorAll('.level').forEach((e, i) => e.classList.toggle('near', i === near)); } /* where the bus is */
       const i = L.findIndex((_, k) => { if (photos[k]) return false; const r = pics[k].getBoundingClientRect(); return r.bottom > -100 && r.top < H + 100; }); if /* only those in sight */ (i < 0 || solid() !== 'on') return;
       try { photos[i] = world.thumb(Data.LEVELS[i], 400, 240); } catch (e) { fail(e); return; }
       const c = pics[i].getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(photos[i], 0, 0);
     };
-    on('[data-l]', b => start(+b.dataset.l)); on('[data-back]', chefs); on('[data-drive]', drive); unlock(() => { list(); const b = ui.querySelector('[data-all]'); b.focus(); b.scrollIntoView({ block: 'nearest' }); });
+    on('[data-l]', b => start(+b.dataset.l)); on('[data-back]', home); on('[data-drive]', drive); unlock(() => { list(); const b = ui.querySelector('[data-all]'); b.focus(); b.scrollIntoView({ block: 'nearest' }); });
   }
   function how() {
     const k = a => '<kbd>' + Input.keysFor(0, a) + '</kbd> or <kbd>' + Input.keysFor(1, a) + '</kbd>';
@@ -190,7 +216,10 @@
 
   /* ---------- playing ---------- */
   function start(i) {
-    game = new Game(Data.LEVELS[i], { cozy: save.cozy }); game.index = i;
+    const ids = net.host && net.live.room.begin(i, { best: save.best, all: save.all }); begin(i, new Game(Data.LEVELS[i], ids ? { cozy: net.live.room.cozy, chefs: ids.length } : { cozy: save.cozy })); if (ids) net.live.room.play(game);
+  }
+  function begin(i, g) {
+    game = g; game.index = i;
     if (world && world.engine.scale < 1) { world.engine.scale = Math.min(1, world.engine.scale / 0.86); repace(); } /* a new round gets another chance at sharper */
     hearts[0] = true; /* Heart may still be held from the map: it swaps chefs only after being let go */
     paused = false; active = 0; acc = 0; finished = 0; Render.reset(); ui.replaceChildren(); ui.classList.remove('dim');
@@ -199,17 +228,24 @@
   }
   function pause() {
     if (!game || game.phase === 'over') return;
-    paused = true; Input.playing = false;
+    if (net.guest) return menu();
+    paused = true; Input.playing = false; if (net.host) net.live.room.pause('menu');
     show('pause', '<h2>Paused</h2><button class="big" autofocus data-a="go">Keep cooking</button><div class="row"><button data-a="again">Start over</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button><button data-a="quit">Leave kitchen</button></div>', { dim: true, back: resume });
     on('[data-a]', b => ({ go: resume, again: () => start(game.index), keys: () => keys(pause), gfx: () => graphics(pause), sound: () => sound(pause), quit: levels })[b.dataset.a]());
   }
-  function resume() { paused = false; game.settleInput(); ui.replaceChildren(); ui.classList.remove('dim'); back = null; onFrame = null; Input.playing = true; Input.down.clear(); if (document.activeElement) document.activeElement.blur(); }
+  /* a friend's own menu: the round goes on without them */
+  function menu() {
+    show('pause', '<h2>Your chef waits</h2><p class="light">The others go on cooking.</p><button class="big" autofocus data-a="go">Keep cooking</button><div class="row"><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button><button data-a="quit">Leave the room</button></div>', { dim: true, back: resume });
+    on('[data-a]', b => ({ go: resume, keys: () => keys(menu), gfx: () => graphics(menu), sound: () => sound(menu), quit: net.leave })[b.dataset.a]());
+  }
+  function resume() { paused = false; if (net.host) net.live.room.pause(null); if (!net.guest) game.settleInput(); ui.replaceChildren(); ui.classList.remove('dim'); back = null; onFrame = null; Input.playing = true; Input.down.clear(); if (document.activeElement) document.activeElement.blur(); }
   function results() {
-    const g = game, l = g.level, n = g.stars(), old = save.best[l.id], record = !old || g.score > old.score;
-    save.best[l.id] = { score: Math.max(g.score, old ? old.score : 0), stars: Math.max(n, old ? old.stars : 0) }; store();
+    const g = game, l = g.level, n = g.stars(), best = book().best, old = best[l.id], record = !old || g.score > old.score;
+    best[l.id] = { score: Math.max(g.score, old ? old.score : 0), stars: Math.max(n, old ? old.stars : 0) }; if (!net.guest) store(); /* a friend's own saved game stays as it is */
     Input.playing = false; Audio.music('menu');
-    const k = g.index + 1, fresh = L[k] && open(k) && !save.best[L[k].id], out = () => leave(n);
-    show('results', '<h2>' + ['A messy night!', 'Tummies filled!', 'Delicious work!', 'Legends of the night!'][n] + '</h2><div class="stars huge" aria-label="' + n + ' of 3 stars">' + starsHtml(n) + '</div><div class="panel" style="max-width:480px;text-align:center"><div class="score">' + g.score + '</div>' + (record && g.score ? '<div style="color:#d8483b">New best!</div>' : '<div class="muted">Best ' + save.best[l.id].score + '</div>') + '<table style="margin-top:10px"><tr><td>Dishes served</td><td>' + g.stats.served + '</td></tr><tr><td>Tips</td><td>' + g.stats.tips + '</td></tr><tr><td>Best combo</td><td>x' + g.stats.best + '</td></tr><tr><td>Customers who left</td><td>' + g.stats.expired + '</td></tr></table>' + (n < 3 ? '<p class="muted" style="margin-top:10px">Next star at ' + l.stars[n] + '</p>' : '') + (fresh ? '<p style="margin-top:10px">Next stop: ' + L[k].code + ' ' + L[k].name + '</p>' : '') + '</div><div class="row"><button data-a="again">Cook again</button><button class="big" autofocus data-a="out">' + (byBus() ? 'Back to the bus' : 'All kitchens') + '</button></div>', { dim: true, back: () => { if (t > lock) out(); } });
+    const k = g.index + 1, fresh = L[k] && open(k) && !best[L[k].id], out = () => leave(n);
+    show('results', '<h2>' + ['A messy night!', 'Tummies filled!', 'Delicious work!', 'Legends of the night!'][n] + '</h2><div class="stars huge" aria-label="' + n + ' of 3 stars">' + starsHtml(n) + '</div><div class="panel" style="max-width:480px;text-align:center"><div class="score">' + g.score + '</div>' + (record && g.score ? '<div style="color:#d8483b">New best!</div>' : '<div class="muted">Best ' + best[l.id].score + '</div>') + '<table style="margin-top:10px"><tr><td>Dishes served</td><td>' + g.stats.served + '</td></tr><tr><td>Tips</td><td>' + g.stats.tips + '</td></tr><tr><td>Best combo</td><td>x' + g.stats.best + '</td></tr><tr><td>Customers who left</td><td>' + g.stats.expired + '</td></tr></table>' + (n < 3 ? '<p class="muted" style="margin-top:10px">Next star at ' + g.goals[n] + '</p>' : '') + (fresh ? '<p style="margin-top:10px">Next stop: ' + L[k].code + ' ' + L[k].name + '</p>' : '') + '</div>' + (net.guest ? '<p class="light" data-owner></p><div class="row">' + leaveButton + '</div>' : '<div class="row"><button data-a="again">Cook again</button><button class="big" autofocus data-a="out">' + (byBus() ? 'Back to the bus' : 'All kitchens') + '</button></div>'), { dim: true, back: () => { if (t > lock && !net.guest) out(); } });
+    if (net.guest) ui.querySelector('[data-owner]').textContent = net.owner + ' chooses what comes next.'; on('[data-leave]', net.leave);
     lock = t + 0.9; /* someone is still mashing buttons */
     for (let i = 0; i < n; i++) setTimeout(() => Audio.play('star'), 200 + i * 350);
     on('[data-a]', b => t > lock && ({ again: () => start(g.index), out })[b.dataset.a]());
@@ -217,7 +253,7 @@
 
   /* menus with arrows or a gamepad */
   function move(dx, dy) {
-    const list = [...ui.querySelectorAll('button:not(:disabled), input')], cur = document.activeElement;
+    const list = [...ui.querySelectorAll('button:not(:disabled):not([data-mouse]), input:not([readonly])')], cur = document.activeElement;
     if (!list.length) return;
     if (!list.includes(cur)) { list[0].focus(); return; }
     if (cur.type === 'range' && dx) { cur.value = +cur.value + dx * 0.1; cur.dispatchEvent(new Event('input')); return; }
@@ -239,7 +275,7 @@
       now.ok = now.ok || b(0); now.back = now.back || b(1); now.start = now.start || b(9); now.select = now.select || b(8);
     }
     const hit = k => now[k] && !padHeld[k];
-    if (trip) { if (hit('start')) back(); else if (hit('select')) list(); } /* the pad drives the bus here */
+    if (trip) { if (net.guest) { /* only drives */ } else if (hit('start')) back(); else if (hit('select')) list(); } /* the pad drives the bus here */
     else if (ui.firstElementChild) {
       if (hit('up')) move(0, -1); if (hit('down')) move(0, 1); if (hit('left')) move(-1, 0); if (hit('right')) move(1, 0);
       if (hit('ok') && document.activeElement && ui.contains(document.activeElement)) document.activeElement.click();
@@ -251,12 +287,17 @@
     Audio.unlock();
     if (e.code === 'Escape' && !e.repeat) { if (ui.firstElementChild) { if (back) back(); } else pause(); return; }
     if (!ui.firstElementChild) return;
-    if (trip) { if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) list(); } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && !ui.contains(document.activeElement)) tapped = true; return; }
+    if (trip) { if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && !net.guest) list(); } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && !ui.contains(document.activeElement)) tapped = true; return; }
     const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code];
-    if (d) { e.preventDefault(); move(...d); }
+    if (d && !(d[0] && e.target && e.target.type === 'text')) { e.preventDefault(); move(...d); }
   });
   window.addEventListener('pointerdown', () => Audio.unlock());
-  window.addEventListener('blur', () => { if (game && !paused && !ui.firstElementChild) pause(); });
+  window.addEventListener('blur', () => { if (game && !paused && !ui.firstElementChild && !net.live) pause(); });
+  /* a hidden tab does not draw, and the creator's tab is where the game runs: everyone waits. Other windows may have the focus */
+  document.addEventListener('visibilitychange', () => {
+    if (!net.host) return; const room = net.live.room;
+    if (document.hidden) { if (game && !paused && !ui.firstElementChild) pause(); room.pause('away'); } else room.pause(paused ? 'menu' : null);
+  });
 
   function size() {
     ratio = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight;
@@ -275,31 +316,40 @@
   let hearts = [false, false];
   function inputs() {
     const raw = Input.readAll();
-    if (!save.solo) return raw;
+    if (!alone()) { active = 0; return net.live ? [mine()] : raw; }
     /* one person: either set of keys drives the active chef, Heart swaps */
     const m = { x: raw[0].x || raw[1].x, y: raw[0].y || raw[1].y }; for (const k of ['grab', 'use', 'dash']) m[k] = raw[0][k] || raw[1][k];
     const h = raw[0].heart || raw[1].heart; if (h && !hearts[0]) { active = 1 - active; game.settleInput(); Audio.play('click'); } hearts[0] = h;
     return active ? [{}, m] : [m, {}];
   }
+  /* a line over the kitchen while a room waits for something */
+  function news() {
+    if (net.host) { const w = net.live.room.waiting; return w.length ? 'Waiting for ' + w.map(m => m.name).join(', ') + '…' : ''; }
+    const { paused: why, mirror } = net.live; if (why) return why === 'away' ? net.owner + ' is away for a moment' : net.owner + ' paused the game';
+    return !mirror.heard ? 'Waiting for the others…' : mirror.me < 0 && game.phase !== 'over' ? 'You cook from the next kitchen on' : '';
+  }
   function loop(ms) {
     const dt = Math.min(0.1, (ms - last) / 1000 || 0); last = ms; t += dt; requestAnimationFrame(loop); /* first, so one bad frame cannot stop the game */
+    if (net.guest && App.screen === 'levels') for (acc += dt; acc >= STEP; acc -= STEP) net.nudge(mine()); /* no 3D map here, but this friend pushes the bus too */
     padMenu(); const real = Math.min(1, dt), mode = solid(); document.body.classList.toggle('solid', mode === 'on');
     if (onFrame) onFrame(); /* before drawing: level pictures borrow the 3D canvas */
     if (game) {
       if (!paused && mode !== 'wait') {
-        acc += dt;
-        while (acc >= STEP) { acc -= STEP; if (mode === 'on') world.snapshot(game); game.step(STEP, inputs()); }
+        if (net.guest && finished === 0) net.ready();
+        const wait = net.guest ? net.live.paused : net.host && net.live.room.waiting.length; if (!wait) acc += dt;
+        while (acc >= STEP) { acc -= STEP; if (mode === 'on') world.snapshot(game); if (net.guest) net.step(ui.firstElementChild ? {} : mine()); else if (net.host) net.live.room.step(STEP, inputs()); else game.step(STEP, inputs()); }
         for (const e of game.events) { Audio.play(e.type); Render.onEvent(e, game); if (mode === 'on') world.event(e, game); }
         game.events.length = 0; Audio.hurry(game.timeLeft < 30 && game.phase === 'play');
-        if (game.phase === 'over' && (finished += dt) > 1.6 && !ui.firstElementChild) results();
+        if (game.phase === 'over' && (finished += dt) > 1.6 && (!ui.firstElementChild || (net.guest && App.screen !== 'results'))) results();
       }
-      const o = { chefs: save.chefs, solo: save.solo ? active : undefined, k: acc / STEP, results: App.screen === 'results' };
+      const o = { chefs: crew(), names: net.live ? net.names : undefined, solo: alone() ? active : undefined, k: acc / STEP, results: App.screen === 'results' };
       if (mode === 'on') {
         try { world.play(game, W, H, ratio, paused ? 0 : dt, o); } catch (e) { fail(e); return; }
         ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, stage.width, stage.height); ctx.scale(ratio, ratio);
         Render.overlay(ctx, game, W, H, paused ? 0 : dt, { ...o, markers: world.steady, hud: game.phase === 'ready' ? 1 : world.hud }, (x, y, z) => world.project(x, y, z)); pace(real);
       } else if (mode === 'wait') { menuScene(dt); Render.text(ctx, 'Warming up the kitchen…', W / 2, H * 0.45, Math.min(46, W / 22), '#ffd35c'); }
       else Render.frame(ctx, game, W, H, ratio, paused ? 0 : dt, o);
+      if (net.live && mode !== 'wait') { const s = news(), aside = net.guest && !net.live.paused && net.live.mirror.heard; /* aside: it stays for the whole round, so keep it off the chefs */ if (s) Render.text(ctx, s, W / 2, H * (aside ? 0.87 : 0.4), Math.min(aside ? 22 : 40, W / 24), '#ffd35c'); }
       if (game.phase === 'over' && !ui.firstElementChild) Render.text(ctx, 'Time’s up!', W / 2, H / 2, Math.min(W, H) * 0.17, '#ffd35c');
     } else if (trip && mode === 'off') list();
     else if (trip && mode === 'on') road(dt);
@@ -310,5 +360,6 @@
     } else { menuScene(dt); if (trip) Render.text(ctx, 'Warming up the bus…', W / 2, H * 0.45, Math.min(46, W / 22), '#ffd35c'); }
   }
   App.start = start;
-  window.addEventListener('resize', size); size(); setLook(); title(); requestAnimationFrame(loop);
+  window.addEventListener('resize', size); size(); setLook(); title(); if (net.linkCode()) net.setup(net.linkCode()); requestAnimationFrame(loop);
+  window.addEventListener('hashchange', () => { if (net.linkCode() && !net.live) { game = null; paused = false; net.setup(net.linkCode()); } });
 })(window);
