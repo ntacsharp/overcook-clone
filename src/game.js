@@ -1,11 +1,11 @@
 /* Midnight Snack Club - the rules. No DOM here: Node can run it. */
 (function (root) {
   'use strict';
-  const { INGREDIENTS, MIXES, MIX_TIME, BAKES, BAKE_TIME, RECIPES, CRATES } = root.MSC.Data;
+  const { INGREDIENTS, MIXES, MIX_TIME, BAKES, BAKE_TIME, RECIPES, CRATES, RUSH } = root.MSC.Data;
 
   const R = 0.31, SPEED = 4.3, DASH_SPEED = 10.5, DASH_TIME = 0.17, DASH_COOLDOWN = 0.55;
   const CHOP_TIME = 1.8, WASH_TIME = 1.8, BURN_TIME = 9, THROW_NEAR = 1.2, THROW_FAR = 7, THROW_GROW = 5.2, THROW_SPEED = 9.5;
-  const RESPAWN = 3, RETURN_DELAY = 5, BELT_SPEED = 0.75, EMBER_FLY = 2.6, BELT_OUT = 1, MAX_ORDERS = 5;
+  const RESPAWN = 3, AWAY = 1e9, RETURN_DELAY = 5, BELT_SPEED = 0.75, EMBER_FLY = 2.6, BELT_OUT = 1, MAX_ORDERS = 5;
   const HOLDS = new Set(['counter', 'board', 'belt']);          // take any item
   const FLAMMABLE = new Set(['counter', 'board', 'belt', 'oven']);
   const DIRS = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
@@ -50,18 +50,18 @@
       this.mixes = Object.keys(MIXES).filter(m => [...this.menuParts].some(p => BAKES[p] && BAKES[p].from === m)).map(out => ({ out, need: MIXES[out] }));
       this.tiles = []; this.players = []; this.floor = []; this.flying = [];
       this.embers = []; this.nextEmber = level.lava ? level.lava.first : Infinity; /* lava on its way to a counter */
-      this.limbo = []; this.returns = []; this.leaving = []; this.orders = []; this.events = [];
+      this.limbo = []; this.returns = []; this.leaving = []; this.orders = []; this.events = []; this.bumped = new Set();
       this.phase = 'ready'; this.countdown = 3; this.t = 0;
       this.timeLeft = level.time + (this.cozy ? 60 : 0);
       this.score = 0; this.combo = 0; this.nextOrder = level.gap; this.orderId = 0;
       this.stats = { served: 0, expired: 0, wrong: 0, tips: 0, best: 0 };
-      this.build();
+      this.build(Math.max(2, Math.min(4, opts.chefs || 2))); this.rush = RUSH[this.players.length];
       this.platforms = (level.platforms || []).map(p => ({ ...p, bx: p.x, by: p.y }));
       this.movePlatforms(0);
       this.addOrder(); this.addOrder();
     }
 
-    build() {
+    build(chefs) {
       const spawns = [];
       for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
         const ch = this.level.map[y][x];
@@ -81,8 +81,31 @@
       }
       this.portals = this.tiles.filter(t => t.type === 'portal');
       this.layBelt();
-      this.players = spawns.map((s, i) => ({ i, x: s.x, y: s.y, spawn: s, vx: 0, vy: 0, fx: 0, fy: 1, held: null, work: null, aiming: false, range: THROW_NEAR, spraying: false, dashT: 0, dashCd: 0, falling: 0, dead: 0, moving: false, heart: 0, portalLock: false, prev: {} }));
+      while (spawns.length < chefs) spawns.push(this.spotBeside(spawns));
+      this.players = spawns.map((s, i) => ({ i, x: s.x, y: s.y, spawn: s, vx: 0, vy: 0, fx: 0, fy: 1, held: null, work: null, aiming: false, range: THROW_NEAR, spraying: false, dashT: 0, dashCd: 0, falling: 0, dead: 0, moving: false, heart: 0, portalLock: false, away: false, prev: {} }));
     }
+    /* where chef 3 or 4 starts: the nearest free floor on foot from chef 1 or 2, so each half of a kitchen gets one */
+    spotBeside(taken) {
+      const from = taken[taken.length % 2], todo = [this.tile(from.x, from.y)], seen = new Set(todo);
+      for (const t of todo) {
+        if (t.type !== 'portal' && !taken.some(s => this.tile(s.x, s.y) === t)) return { x: t.x + 0.5, y: t.y + 0.5 };
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = this.tile(t.x + 0.5 + dx, t.y + 0.5 + dy); if (n && WALKABLE.has(n.type) && !seen.has(n)) { seen.add(n); todo.push(n); } }
+      }
+      throw new Error('No room for another chef in ' + this.level.id);
+    }
+    /* star goals and the pace of orders grow with the number of chefs */
+    get goals() { return this.rush === 1 ? this.level.stars : this.level.stars.map(s => Math.round(s * this.rush / 10) * 10); }
+    /* a player is gone: their chef puts everything down safely and waits outside until comeback() */
+    leave(i) {
+      const p = this.players[i]; if (p.away) return;
+      if (p.held) { this.lose(p.held); p.held = null; }
+      Object.assign(p, { away: true, dead: AWAY, falling: 0, vx: 0, vy: 0, dashT: 0, heart: 0, work: null, aiming: false, spraying: false, moving: false, prev: {} });
+      this.rush = Math.min(this.rush, RUSH[Math.max(2, this.players.filter(q => !q.away).length)]);
+      /* halves with a wall between them need a chef each: if one half is empty, chef 3 goes there */
+      const [, b, c, d] = this.players;
+      if (this.level.split && b.away && c && !c.away && (!d || d.away)) { if (c.held) { this.lose(c.held); c.held = null; } Object.assign(c, { spawn: b.spawn, falling: 0, work: null, aiming: false, dashT: 0 }); this.respawn(c); }
+    }
+    comeback(i) { const p = this.players[i]; if (!p.away) return; p.away = false; this.respawn(p); p.prev = { grab: true, use: true, dash: true, heart: true }; }
 
     /* the serving belt: every hatch tile runs straight out over the edge of the kitchen it stands on, and BELT_OUT
        tiles past it. `rail`: which of its long sides are the edge of the belt, not another lane */
@@ -131,7 +154,7 @@
       if (this.timeLeft <= 10 && Math.ceil(this.timeLeft) !== before && this.timeLeft > 0) this.emit('tick');
       if (this.timeLeft <= 0) { this.timeLeft = 0; this.phase = 'over'; this.emit('over'); }
     }
-    stars() { return this.level.stars.filter(s => this.score >= s).length; }
+    stars() { return this.goals.filter(s => this.score >= s).length; }
 
     /* after a pause or a chef swap: drop the aim, and ignore buttons until they are let go */
     settleInput() { for (const p of this.players) { p.aiming = false; p.prev = { grab: true, use: true, dash: true, heart: true }; } }
@@ -154,7 +177,10 @@
     }
 
     /* ---------- chefs ---------- */
-    stepPlayer(p, inp, dt) {
+    /* dry: only walk, dash and aim, and leave the kitchen alone. A friend's computer moves its own chef this way ahead
+       of the real game, which runs elsewhere */
+    stepPlayer(p, inp, dt, dry) {
+      if (p.away || (dry && (p.dead > 0 || p.falling > 0))) return;
       const hit = k => inp[k] && !p.prev[k], up = k => !inp[k] && p.prev[k];
       p.heart = Math.max(0, p.heart - dt);
       p.spraying = false;
@@ -177,20 +203,20 @@
       p.moving = len > 0.25 && !p.aiming;
 
       p.dashCd = Math.max(0, p.dashCd - dt);
-      if (hit('dash') && p.dashCd <= 0 && !p.aiming) { p.dashT = DASH_TIME; p.dashCd = DASH_COOLDOWN; this.emit('dash', p.x, p.y, { fx: p.fx, fy: p.fy }); }
-      if (hit('heart')) this.doHeart(p);
-      if (hit('grab')) { p.aiming = false; this.grab(p); }
+      if (hit('dash') && p.dashCd <= 0 && !p.aiming) { p.dashT = DASH_TIME; p.dashCd = DASH_COOLDOWN; this.emit('dash', p.x, p.y, { fx: p.fx, fy: p.fy, by: p.i }); }
+      if (hit('heart') && !dry) this.doHeart(p);
+      if (hit('grab')) { p.aiming = false; if (!dry) this.grab(p); }
 
       /* Use: loose food -> aim and throw; extinguisher -> spray; empty hands -> work */
       const holdsFood = p.held && p.held.kind === 'ing';
       if (hit('use')) {
         if (holdsFood) { p.aiming = true; p.range = THROW_NEAR; }
-        else if (!p.held) this.startWork(p);
+        else if (!p.held && !dry) this.startWork(p);
       }
       if (p.aiming && !holdsFood) p.aiming = false;
-      if (p.aiming && up('use')) this.throwItem(p);
+      if (p.aiming && up('use')) { if (dry) p.aiming = false; else this.throwItem(p); }
       else if (p.aiming && !hit('use')) p.range = Math.min(THROW_FAR, p.range + THROW_GROW * dt); /* the longer the hold, the farther */
-      if (p.held && p.held.kind === 'ext' && inp.use) this.spray(p, dt);
+      if (p.held && p.held.kind === 'ext' && inp.use && !dry) this.spray(p, dt);
 
       /* movement */
       const here = this.tile(p.x, p.y), icy = here && here.type === 'ice';
@@ -209,13 +235,12 @@
         if (at < 0) p.portalLock = false;
         else if (!p.portalLock) {
           const to = this.portals[1 - at];
-          this.emit('portal', p.x, p.y);
+          this.emit('portal', p.x, p.y, { by: p.i });
           p.x = to.x + 0.5; p.y = to.y + 0.5; p.portalLock = true;
-          this.emit('portal', p.x, p.y);
+          this.emit('portal', p.x, p.y, { by: p.i });
         }
       }
-      if (!this.standable(p.x, p.y)) this.fall(p);
-      else this.stepWork(p, dt);
+      if (!dry) { if (!this.standable(p.x, p.y)) this.fall(p); else this.stepWork(p, dt); }
       p.prev = { ...inp };
     }
     collide(p) {
@@ -234,16 +259,16 @@
             }
           }
     }
-    separate() {
-      const [a, b] = this.players;
-      if (!a || !b || a.dead || b.dead || a.falling || b.falling) return;
+    separate() { for (let i = 0; i < this.players.length; i++) for (let j = i + 1; j < this.players.length; j++) this.part(this.players[i], this.players[j]); }
+    part(a, b) {
+      if (a.dead || b.dead || a.falling || b.falling) return;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.001;
       if (d >= R * 2) return;
-      const push = (R * 2 - d) / 2, ux = dx / d, uy = dy / d;
+      const push = (R * 2 - d) / 2, ux = dx / d, uy = dy / d, pair = a.i * 4 + b.i, hard = a.dashT > 0 || b.dashT > 0;
       a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push;
       this.collide(a); this.collide(b);
-      if ((a.dashT > 0 || b.dashT > 0) && !this.bumped) this.emit('bump', (a.x + b.x) / 2, (a.y + b.y) / 2);
-      this.bumped = a.dashT > 0 || b.dashT > 0;
+      if (hard && !this.bumped.has(pair)) this.emit('bump', (a.x + b.x) / 2, (a.y + b.y) / 2);
+      if (hard) this.bumped.add(pair); else this.bumped.delete(pair);
     }
     fall(p) {
       p.falling = 0.6; p.vx = p.vy = 0; p.dashT = 0; p.aiming = false; p.work = null; p.moving = false;
@@ -256,9 +281,8 @@
     }
     doHeart(p) {
       p.heart = 1.4;
-      const o = this.players[1 - p.i];
-      const both = o && o.heart > 0 && !o.dead && Math.hypot(o.x - p.x, o.y - p.y) < 2;
-      this.emit(both ? 'bigheart' : 'heart', both ? (o.x + p.x) / 2 : p.x, both ? (o.y + p.y) / 2 : p.y);
+      const o = this.players.find(q => q !== p && q.heart > 0 && !q.dead && Math.hypot(q.x - p.x, q.y - p.y) < 2);
+      this.emit(o ? 'bigheart' : 'heart', o ? (o.x + p.x) / 2 : p.x, o ? (o.y + p.y) / 2 : p.y);
     }
 
     /* ---------- what is the chef facing ---------- */
@@ -605,7 +629,7 @@
         return false;
       });
       this.nextOrder -= dt;
-      if (this.nextOrder <= 0 || !this.orders.length) { this.addOrder(); this.nextOrder = this.level.gap; }
+      if (this.nextOrder <= 0 || !this.orders.length) { this.addOrder(); this.nextOrder = this.level.gap / this.rush; }
     }
     deliver(plate, t) {
       this.returns.push({ t: RETURN_DELAY, n: 1 });

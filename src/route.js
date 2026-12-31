@@ -280,7 +280,7 @@ M.define('route:sea', sea()); b.add('route:sea', paint('#2f86c4', { rough: 0.08,
     for (let i = 0; i < 6; i++) b.add(box(0.42, 0.03, 0.29, 0.012), i % 2 ? cream : pink, 0.84, 1.33, -0.73 + i * 0.29, 1, 1, 1, 0, 0, -0.35); /* striped awning on the serving side */
     for (const x of [-0.66, 0.66]) for (let i = 0; i < 6; i++) b.add('ball', glow(['#ff8a6a', '#ffd35c', '#7cf0dc'][i % 3], 2 + Math.sin(t * 3 + i) * 0.6 > 2 ? 2.4 : 1.6), x, 1.4 - Math.abs(Math.sin(i * 1.3)) * 0.03, -1 + i * 0.4, 0.05);
     b.push(0, 1.86, 0.9, 0, 0, 0.4).add('post', metal('#6d5a94'), 0, -0.38, 0, 0.03, 0.2, 0.03).add('crescent', glow('#ffcf5c', 2.3), 0, 0, 0, 0.2).pop();
-    o.chefs.forEach((id, i) => { const x = i ? -0.34 : 0.34; b.add('ring', plum, x, 1.53, -0.2, 0.31, 0.4, 0.31).push(x, 1.42 + (o.dash ? 0.05 : 0), -0.2, 0, 0, 0, 0.92).call(M.chef, id, { t: t + i * 1.3, scarf: o.team[i], cheer: o.dash > 0 || o.cheer }).pop(); });
+    o.chefs.forEach((id, i) => { const x = i % 2 ? -0.34 : 0.34, z = o.chefs.length < 3 ? -0.2 : i < 2 ? 0.2 : -0.62; b.add('ring', plum, x, 1.53, z, 0.31, 0.4, 0.31).push(x, 1.42 + (o.dash ? 0.05 : 0), z, 0, 0, 0, 0.92).call(M.chef, id, { t: t + i * 1.3, scarf: o.team[i], cheer: o.dash > 0 || o.cheer }).pop(); });
     b.pop();
   }
   /* ---------- the stops: a big pie to park on, in the shape and colours of its land, and a cake stall beside it ----------

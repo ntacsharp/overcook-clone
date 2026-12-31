@@ -451,6 +451,9 @@
   /* all levels in a row. stage: the id of its place, part: 0, 1 or 2 */
   const LEVELS = STAGES.flatMap((s, n) => s.levels.map((l, k) => ({ ...l, id: s.id + '-' + (k + 1), stage: s.id, stageNo: n, part: k, code: (n + 1) + '-' + (k + 1), place: s.name, name: l.title, split: !!s.split, theme: s.theme })));
 
+  /* by number of chefs: how much faster orders come, and how much higher the star goals are */
+  const RUSH = { 2: 1, 3: 1.2, 4: 1.4 };
+
   root.MSC = root.MSC || {};
-  root.MSC.Data = { INGREDIENTS, MIXES, MIX_TIME, BAKES, BAKE_TIME, RECIPES, CRATES, STAGES, LEVELS };
+  root.MSC.Data = { INGREDIENTS, MIXES, MIX_TIME, BAKES, BAKE_TIME, RECIPES, CRATES, STAGES, LEVELS, RUSH };
 })(typeof window !== 'undefined' ? window : globalThis);

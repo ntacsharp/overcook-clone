@@ -41,7 +41,7 @@
   class World {
     constructor(canvas) {
       this.canvas = canvas; this.engine = new E.Engine(canvas); this.parts = new M.Parts(); this.wild = new M.Parts(); this.iconParts = new M.Parts(); this.skies = {}; this.ids = new WeakMap(); this.nextId = 1; this.last = new WeakMap();
-      this.bits = []; this.bitId = 1; this.time = 0; this.key = null; this.static = null; this.blur = true; this.cinematic = true; this.shake = 0; this.people = [{}, {}]; this.icons = null; this.cut = true; this.overT = 0; this.mode = '';
+      this.bits = []; this.bitId = 1; this.time = 0; this.key = null; this.static = null; this.blur = true; this.cinematic = true; this.shake = 0; this.people = TEAM.map(() => ({})); this.icons = null; this.cut = true; this.overT = 0; this.mode = '';
     }
     /* High draws every frame whole, so its camera may move. The others keep the camera still and reuse what never moves */
     get held() { return this.engine.quality === 'medium' || this.engine.quality === 'low'; }
@@ -239,7 +239,7 @@
     play(g, W, H, dpr, dt, o) {
       this.W = W; this.H = H; this.time += dt; this.k = o.k;
       this.load(g.level.id, () => { const a = new M.Parts(), f = new M.Parts(); M.kitchen(a, g); const place = V.build(f, g); Route.park(f, place); return { place, near: [this.engine.freeze(a)], far: [this.engine.freezeWide(f)] }; });
-      if (this.round !== g) { this.round = g; this.bits = []; this.people = [{}, {}]; this.mid = this.first = this.shot = null; this.overT = 0; this.shake = 0; this.cut = true; }
+      if (this.round !== g) { this.round = g; this.bits = []; this.people = TEAM.map(() => ({})); this.mid = this.first = this.shot = null; this.overT = 0; this.shake = 0; this.cut = true; }
       const b = this.parts, lights = this.lamps(g), extra = []; b.clear(); this.furnish(g, b, extra); this.actors(g, b, dt, o); this.wild.clear(); V.life(this.wild, this.static.place, this.time); extra.sort((p, q) => q[3] - p[3]);
       this.engine.render({ w: W, h: H, dpr, near: this.static.near, far: this.static.far, wild: this.wild, scene: this.static.place.look, parts: b, cam: this.gameCamera(g, W, H, dt, o), mood: MOODS[g.level.stage], sky: this.sky(g.level.stage), ...this.volume(g), lights: [...lights, ...extra], fixed: lights.length, hold: this.held, soon: this.soon, time: this.time, dt, blur: this.blur, dof: this.blur ? this.dof : null, cut: this.cut, vignette: 0.28 });
       this.cut = false;

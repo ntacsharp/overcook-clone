@@ -1,12 +1,12 @@
 # Midnight Snack Club
 
-A cute two-player couch co-op cooking game. Eleven little snack spirits sneak into
+A cute co-op cooking game for two on one couch, or up to four over the internet. Eleven little snack spirits sneak into
 odd kitchens at night and bake for whoever is hungry. An original game: its own
 characters, kitchens, art and music.
 
 ## Play
 Double-click `index.html` (Chrome or Edge work best). No install, no internet.
-Press F11 for full screen.
+Press F11 for full screen. Playing online needs the game on a web address, see below.
 
 | | Player 1 | Player 2 | Gamepad |
 |---|---|---|---|
@@ -34,6 +34,27 @@ Press F11 for full screen.
   tester. Many keyboards cannot send that many keys at once; a gamepad fixes it.
 - Num keys need Num Lock on.
 - Cozy mode (on the chef screen) gives more time and removes penalties.
+
+## Play online
+Press Play online, pick a name and a chef, and send the link to up to three friends. They open it, and everybody waits in the
+lobby until you go on. Everyone can change chef there; Room and link on the map brings the whole room back to it. Each person has one chef on their own computer and may use either set of keys or a gamepad.
+- The room plays with the stars and open kitchens of whoever made it. Only their game is saved.
+- Everyone pushes the bus; only the room's maker starts a kitchen, pauses it or goes on after it.
+- With three or four chefs orders come faster and the star goals are higher.
+- If someone drops out, the others go on. The same link brings them back to their chef. Someone new joins at the next kitchen.
+- The room lives in its maker's browser tab. Keep that tab in sight: while it is hidden everyone waits, and closing or
+  reloading it closes the room.
+- Players in a room connect directly, so they can see each other's IP address.
+
+### Put it on the internet for free
+The game is only files, so any static host will do, and the host needs no graphics card: each player's own computer draws.
+With GitHub Pages: push the game to a public repository, open Settings > Pages, choose "Deploy from a branch", then the
+branch and the folder `/ (root)`. After a minute or two the game is at `https://<name>.github.io/<repository>/`.
+To try it on one computer first: `python -m http.server 8765`, then open `http://localhost:8765` in two windows.
+
+Browsers find each other through the free public service of [PeerJS](https://peerjs.com). Some office, school and mobile
+networks block direct connections; the game then says "No way through". A relay (a TURN server) solves that: put its address
+in `ICE` in `src/net.js`.
 
 ## Chefs
 Flan, Pip, Mochi, Nimbus, Bao, Cinna, Ginger, Dottie, Toasty, Minty and Miette, the baguette cat. Pick one on the chef
