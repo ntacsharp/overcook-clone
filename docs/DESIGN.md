@@ -54,6 +54,14 @@ runs by double-click and gives full control over cute faces.
 - Cozy mode: longer orders, slower burning, more time.
 - Solo mode: one person swaps between both chefs.
 
+## Recipe pages
+- `src/guide.js` draws one page for each dish. `steps` derives them from `MIXES`, `BAKES` and the recipe, so a new dish needs no
+  drawing of its own; `layout` is pure numbers (tested), `draw` uses pictures of the real furniture, or the flat drawings.
+  There is room for one chopped topping (from the left) and one loose one (from the right).
+- `teach` in `src/main.js` shows the pages of dishes that are not in `save.known`, before the count. Saves from before this know the
+  dishes of every kitchen already finished. Online each friend reads their own new pages: a friend reports ready only after the last one,
+  and the round waits for that as long as for a slow computer (`WAIT`).
+
 ## Online rooms
 - The creator's browser runs the only real game. `Packer` (`src/sync.js`) sends the whole drawn state 20 times a second,
   with the events since the last one. A friend's `Mirror` keeps a `Game` that never steps itself: it is overwritten in

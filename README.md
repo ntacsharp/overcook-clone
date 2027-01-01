@@ -16,6 +16,8 @@ Press F11 for full screen. Playing online needs the game on a web address, and p
 | Dash | H | ; or Num 3 | B |
 | Heart | T | O or Num 0 | Y |
 
+- The first time a dish is on the menu, one drawn page shows how to make it, step by step with arrows. Grab or Use turns
+  the page. Pause and choose Recipes to read it again.
 - Pick a kitchen on a board-game map: both players drive the snack bus with their move
   keys, and it goes the way you push. Dash works too, and holding Heart shows the whole
   map. The map is an island: nine lands of different sizes, joined by roads that fork,

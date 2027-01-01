@@ -1,16 +1,18 @@
 /* Bakery Rush - screens, saving and the main loop. */
 (function (root) {
   'use strict';
-  const { Data, Game, Art, Render, Audio, Input, World, Drive: { Drive, STOPS, MARKS } } = root.MSC;
+  const { Data, Game, Art, Render, Guide, Audio, Input, World, Drive: { Drive, STOPS, MARKS } } = root.MSC;
   const STEP = 1 / 60, KEY = 'bakery-rush.v1';
   const stage = document.getElementById('stage'), ui = document.getElementById('ui'), ctx = stage.getContext('2d');
-  const save = { best: {}, all: false, name: '', chefs: ['flan', 'mochi'], cozy: false, solo: false, music: 0.5, sfx: 0.7, input: null, look: 'auto', blur: false, sharp: 1, camera: !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
+  const save = { best: {}, all: false, name: '', chefs: ['flan', 'mochi'], cozy: false, solo: false, music: 0.5, sfx: 0.7, input: null, known: null, look: 'auto', blur: false, sharp: 1, camera: !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('midnight-snack-club.v1')) || {}; /* saved under the game's first name */
     if (!s.sharp) delete s.blur; /* saved while motion blur was on by default */
     for (const k of Object.keys(save)) if (s[k] !== undefined && s[k] !== null) save[k] = s[k];
     if (!Array.isArray(save.chefs) || !save.chefs.every(c => Art.CHEFS.some(d => d.id === c))) save.chefs = ['flan', 'mochi'];
+    if (!Array.isArray(save.known) && save.best) save.known = Data.LEVELS.filter(l => save.best[l.id]).flatMap(l => l.menu); /* saved before there were recipe pages */
   } catch (e) { /* damaged or blocked storage: start fresh */ }
+  if (!Array.isArray(save.known)) save.known = [];
   Input.load(save.input); Audio.setVolume('music', save.music); Audio.setVolume('sfx', save.sfx);
   function store() { save.input = Input.save(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* playing still works */ } }
 
@@ -223,6 +225,7 @@
   /* ---------- playing ---------- */
   function start(i) {
     const ids = net.host && net.live.room.begin(i, { best: save.best, all: save.all }); begin(i, new Game(Data.LEVELS[i], ids ? { cozy: net.live.room.cozy, chefs: ids.length } : { cozy: save.cozy })); if (ids) net.live.room.play(game);
+    teach();
   }
   function begin(i, g) {
     game = g; game.index = i;
@@ -230,19 +233,41 @@
     hearts[0] = true; /* Heart may still be held from the map: it swaps chefs only after being let go */
     paused = false; active = 0; acc = 0; finished = 0; Render.reset(); ui.replaceChildren(); ui.classList.remove('dim');
     back = null; onFrame = null; trip = null; Input.playing = true; Input.down.clear(); Audio.music('play');
-    if (document.activeElement) document.activeElement.blur();
+    if (document.activeElement) document.activeElement.blur(); if (net.guest) teach();
   }
+  /* before the count: a page for every dish on tonight's menu that was never cooked before. Online, friends read their own
+     pages, and the round waits for them as it waits for a slow computer */
+  function teach() {
+    const ids = game.level.menu.filter(id => !save.known.includes(id)); if (!ids.length) return;
+    if (!net.guest) { paused = true; if (net.host) net.live.room.pause('recipe'); }
+    Input.playing = false; recipe(ids, 0, resume, true);
+  }
+  /* one dish on one page, and a button to the next. done: what comes after the last */
+  function recipe(ids, i, done, fresh) {
+    const r = Data.RECIPES[ids[i]], last = i === ids.length - 1, use = Input.label(Input.binds[0].use[0]) + (Input.binds[1].use[0] === Input.binds[0].use[0] ? '' : ' or ' + Input.label(Input.binds[1].use[0]));
+    if (!save.known.includes(ids[i])) { save.known.push(ids[i]); store(); }
+    const turn = k => recipe(ids, k, done, fresh), go = () => { if (t > lock) { if (last) done(); else turn(i + 1); } }; let drawn;
+    const s = show('recipe', '<h2>' + (fresh ? 'New recipe!' : 'Recipes') + '</h2><canvas class="page" role="img"></canvas><div class="row">' + (i ? '<button data-prev>Back</button>' : '') + (ids.length > 1 ? '<span class="light">' + (i + 1) + ' of ' + ids.length + '</span>' : '') + '<button class="big" autofocus data-next>' + (!last ? 'Next recipe' : fresh ? 'Let’s bake!' : 'Got it') + '</button></div>', { dim: true, back: done, frame: () => {
+      if (net.guest && game && game.phase !== 'ready' && fresh) return done(); /* the others could not wait any longer */
+      const cv = s.querySelector('.page'), w = Math.round(cv.clientWidth * ratio), v = icons() ? world : null, key = w + ' ' + !!v; if (!w || key === drawn) return; drawn = key;
+      cv.width = w; cv.height = Math.round(w * Guide.height(r) / Guide.WIDE); const c = cv.getContext('2d'); c.scale(w / Guide.WIDE, w / Guide.WIDE); c.imageSmoothingQuality = 'high'; Guide.draw(c, r, { game, world: v, use });
+    } });
+    const cv = s.querySelector('.page'); cv.style.setProperty('--shape', Guide.WIDE / Guide.height(r)); cv.setAttribute('aria-label', Guide.words(r, use));
+    lock = t + 0.5; /* Grab may still be down from the map */
+    on('[data-next]', go); on('[data-prev]', () => turn(i - 1));
+  }
+  const recipes = from => recipe(game.level.menu, 0, from, false);
   function pause() {
     if (!game || game.phase === 'over') return;
     if (net.guest) return menu();
     paused = true; Input.playing = false; if (net.host) net.live.room.pause('menu');
-    show('pause', '<h2>Paused</h2><button class="big" autofocus data-a="go">Keep cooking</button><div class="row"><button data-a="again">Start over</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button><button data-a="quit">Leave kitchen</button></div>', { dim: true, back: resume });
-    on('[data-a]', b => ({ go: resume, again: () => start(game.index), keys: () => keys(pause), gfx: () => graphics(pause), sound: () => sound(pause), quit: levels })[b.dataset.a]());
+    show('pause', '<h2>Paused</h2><button class="big" autofocus data-a="go">Keep cooking</button><div class="row"><button data-a="recipes">Recipes</button><button data-a="again">Start over</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button><button data-a="quit">Leave kitchen</button></div>', { dim: true, back: resume });
+    on('[data-a]', b => ({ go: resume, recipes: () => recipes(pause), again: () => start(game.index), keys: () => keys(pause), gfx: () => graphics(pause), sound: () => sound(pause), quit: levels })[b.dataset.a]());
   }
   /* a friend's own menu: the round goes on without them */
   function menu() {
-    show('pause', '<h2>Your chef waits</h2><p class="light">The others go on cooking.</p><button class="big" autofocus data-a="go">Keep cooking</button><div class="row"><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button><button data-a="quit">Leave the room</button></div>', { dim: true, back: resume });
-    on('[data-a]', b => ({ go: resume, keys: () => keys(menu), gfx: () => graphics(menu), sound: () => sound(menu), quit: net.leave })[b.dataset.a]());
+    show('pause', '<h2>Your chef waits</h2><p class="light">The others go on cooking.</p><button class="big" autofocus data-a="go">Keep cooking</button><div class="row"><button data-a="recipes">Recipes</button><button data-a="keys">Controls</button><button data-a="gfx">Graphics</button><button data-a="sound">Sound</button><button data-a="quit">Leave the room</button></div>', { dim: true, back: resume });
+    on('[data-a]', b => ({ go: resume, recipes: () => recipes(menu), keys: () => keys(menu), gfx: () => graphics(menu), sound: () => sound(menu), quit: net.leave })[b.dataset.a]());
   }
   function resume() { paused = false; if (net.host) net.live.room.pause(null); if (!net.guest) game.settleInput(); ui.replaceChildren(); ui.classList.remove('dim'); back = null; onFrame = null; Input.playing = true; Input.down.clear(); if (document.activeElement) document.activeElement.blur(); }
   function results() {
@@ -294,6 +319,8 @@
     if (e.code === 'Escape' && !e.repeat) { if (ui.firstElementChild) { if (back) back(); } else pause(); return; }
     if (!ui.firstElementChild) return;
     if (trip) { if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && !net.guest) list(); } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && !ui.contains(document.activeElement)) tapped = true; return; }
+    /* on a recipe page the players' own Grab and Use turn it, as they do everything else */
+    if (App.screen === 'recipe') { if (e.repeat) { e.preventDefault(); return; } if (Input.binds.some(b => b.grab.includes(e.code) || b.use.includes(e.code))) { ui.querySelector('[data-next]').click(); return; } }
     const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code];
     if (d && !(d[0] && e.target && e.target.type === 'text')) { e.preventDefault(); move(...d); }
   });
@@ -302,7 +329,7 @@
   /* a hidden tab does not draw, and the creator's tab is where the game runs: everyone waits. Other windows may have the focus */
   document.addEventListener('visibilitychange', () => {
     if (!net.host) return; const room = net.live.room;
-    if (document.hidden) { if (game && !paused && !ui.firstElementChild) pause(); room.pause('away'); } else room.pause(paused ? 'menu' : null);
+    if (document.hidden) { if (game && !paused && !ui.firstElementChild) pause(); room.pause('away'); } else room.pause(!paused ? null : App.screen === 'recipe' ? 'recipe' : 'menu');
   });
 
   function size() {
@@ -331,7 +358,7 @@
   /* a line over the kitchen while a room waits for something */
   function news() {
     if (net.host) { const w = net.live.room.waiting; return w.length ? 'Waiting for ' + w.map(m => m.name).join(', ') + '…' : ''; }
-    const { paused: why, mirror } = net.live; if (why) return why === 'away' ? net.owner + ' is away for a moment' : net.owner + ' paused the game';
+    const { paused: why, mirror } = net.live; if (why) return why === 'recipe' ? net.owner + ' is reading a recipe' : why === 'away' ? net.owner + ' is away for a moment' : net.owner + ' paused the game';
     return !mirror.heard ? 'Waiting for the others…' : mirror.me < 0 && game.phase !== 'over' ? 'You cook from the next kitchen on' : '';
   }
   function loop(ms) {
@@ -341,7 +368,7 @@
     if (onFrame) onFrame(); /* before drawing: level pictures borrow the 3D canvas */
     if (game) {
       if (!paused && mode !== 'wait') {
-        if (net.guest && finished === 0) net.ready();
+        if (net.guest && finished === 0 && App.screen !== 'recipe') net.ready();
         const wait = net.guest ? net.live.paused : net.host && net.live.room.waiting.length; if (!wait) acc += dt;
         while (acc >= STEP) { acc -= STEP; if (mode === 'on') world.snapshot(game); if (net.guest) net.step(ui.firstElementChild ? {} : mine()); else if (net.host) net.live.room.step(STEP, inputs()); else game.step(STEP, inputs()); }
         for (const e of game.events) { Audio.play(e.type); Render.onEvent(e, game); if (mode === 'on') world.event(e, game); }
