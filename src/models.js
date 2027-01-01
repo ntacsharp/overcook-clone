@@ -1,4 +1,4 @@
-/* Midnight Snack Club - geometry and every 3D model. No GL here, so Node can test it.
+/* Bakery Rush - geometry and every 3D model. No GL here, so Node can test it.
    World: x right, y up, z towards the viewer. One unit is one tile. */
 (function (root) {
   'use strict';

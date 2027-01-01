@@ -1,4 +1,4 @@
-/* Midnight Snack Club - a round over the internet. The room creator's computer runs the only real game. It sends
+/* Bakery Rush - a round over the internet. The room creator's computer runs the only real game. It sends
    the whole state about 20 times a second (Packer); a friend's computer keeps a copy to draw (Mirror) and moves its own
    chef at once, ahead of the answer. No DOM here: Node can run it. */
 (function (root) {

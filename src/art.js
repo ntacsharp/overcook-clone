@@ -1,4 +1,4 @@
-/* Midnight Snack Club - all drawings. Units: 1 = one tile. Everything is vector, nothing is loaded. */
+/* Bakery Rush - all drawings. Units: 1 = one tile. Everything is vector, nothing is loaded. */
 (function (root) {
   'use strict';
   const INK = '#3b2747';

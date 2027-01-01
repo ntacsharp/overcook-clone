@@ -1,4 +1,4 @@
-/* Midnight Snack Club - WebGL2 renderer: passes, targets, instancing. Knows nothing about the game. */
+/* Bakery Rush - WebGL2 renderer: passes, targets, instancing. Knows nothing about the game. */
 (function (root) {
   'use strict';
   const S = root.MSC.Shaders, { STRIDE, mesh } = root.MSC.Models;

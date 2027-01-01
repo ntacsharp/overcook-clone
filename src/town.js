@@ -1,4 +1,4 @@
-/* Midnight Snack Club - the town on the roofs: houses made like things to eat and drink. Drawn on the map and round the last
+/* Bakery Rush - the town on the roofs: houses made like things to eat and drink. Drawn on the map and round the last
    kitchen. Each stands on y 0 with its middle at the origin and looks towards +z. (`cup` and `dollop` are shapes of critters.js) */
 (function (root) {
   'use strict';
