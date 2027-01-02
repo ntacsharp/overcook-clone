@@ -401,5 +401,7 @@
     const keep = [bits, pops]; g.players = []; scene(c, g, { chefs: [] }, 1, 0); [bits, pops] = keep;
   }
   function reset() { bits = []; pops = []; shake = 0; cheer.fill(0); danced.fill(0); }
-  root.MSC.Render = { frame, overlay, setIcons, view, thumb, onEvent, reset, backdrop, TEAM, text };
+  /* one piece of furniture with what stands on it, for the recipe pages */
+  function station(c, g, t) { furniture(c, g, t, g.level.theme, 0); onTop(c, g, t, 0); }
+  root.MSC.Render = { station, frame, overlay, setIcons, view, thumb, onEvent, reset, backdrop, TEAM, text };
 })(window);

@@ -22,12 +22,39 @@
     M.define('rock' + s, lumpy(14, 8, d => 0.72 + 0.52 * n3(d, 1.25, 3 + s * 13)));
   }
   M.define('trunk', M.lathe([[0, 0], [1.7, 0], [1.15, 0.07], [0.86, 0.2], [0.72, 0.55], [0.55, 1], [0, 1]], { n: 2, seg: 11 }));
-  /* one layer of a fir: a skirt with a soft, wavy hem. A mountain with a crater, and what runs down it from its rim, in long drips */
+  /* one layer of a fir: a skirt with a soft, wavy hem. */
   const ring = (P, seg, f) => M.finish(...M.grid(P.length, seg, (i, j) => { const a = j / seg * TAU, [r, y] = f(P[i], a); return [r * Math.sin(a), y, r * Math.cos(a)]; }, true));
   M.define('skirt', ring(M.spline([[0, 0.12], [0.8, 0.0], [1, 0.05], [0.93, 0.17], [0.52, 0.56], [0.13, 0.95], [0, 1]], 2), 30, ([r, y], a) => [r * (1 + 0.05 * Math.cos(a * 5) * Math.min(1, r * 1.5)), y - 0.045 * Math.cos(a * 5) * smooth((0.4 - y) * 3) * Math.min(1, r * 2)]));
-  const SLOPE = [[1.0, 0], [0.8, 0.16], [0.6, 0.38], [0.44, 0.64], [0.34, 0.9], [0.31, 0.99]], slope = y => { for (let i = 1; i < SLOPE.length; i++) if (y <= SLOPE[i][1]) { const [a, b] = [SLOPE[i - 1], SLOPE[i]]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); } return 0.31; }, ridge = a => 1 + 0.05 * Math.cos(a * 7) + 0.03 * Math.cos(a * 4 + 1);
-  M.define('volcano', ring(M.spline([...SLOPE, [0.27, 1.0], [0.22, 0.92], [0, 0.88]], 2), 32, ([r, y], a) => [r * (1 + (ridge(a) - 1) * smooth((1 - y) * 3)), y]));
-  M.define('lavacap', ring([0, 0.12, 0.3, 0.5, 0.7, 0.88, 1, 1.1, 1.3], 48, (k, a) => { const low = 0.84 - (0.36 + 0.14 * Math.sin(a * 3 + 1)) * Math.pow(0.5 + 0.5 * Math.cos(a * 9 + Math.sin(a * 2) * 0.7), 1.6), y = low + (1.0 - low) * Math.min(1, k); return k > 1 ? [k > 1.2 ? 0 : 0.24, 0.97] : [slope(y) * (1 + (ridge(a) - 1) * smooth((1 - y) * 3)) + (k ? 0.03 : -0.02), y + (k > 0.9 ? 0.015 : 0)]; }));
+  /* A volcano, one high and one in radius: soft ridges, a thick rim and a deep bowl. Lava stands in the bowl (POOL), leaves it through
+     notches in the rim and winds down in streams, each in a bed of its own. 'volcano' is the mountain, 'crater' the burnt inside of
+     the bowl, 'lavacap' the pool and the streams */
+  const POOL = 0.84, HILL = M.spline([[1.0, 0], [0.83, 0.1], [0.66, 0.27], [0.53, 0.5], [0.45, 0.72], [0.425, 0.86], [0.4, 0.94], [0.355, 0.975], [0.31, 0.95], [0.28, 0.87], [0.25, 0.79], [0.2, 0.76], [0, 0.75]], 3);
+  const TOP = HILL.reduce((n, q, i) => q[1] > HILL[n][1] ? i : n, 0), STREAMS = [[0.35, 0.03, 0.078], [1.75, 0.4, 0.058], [2.9, 0.16, 0.07], [4.15, 0.46, 0.055], [5.3, 0.1, 0.072]]; /* which way, how far down, half as wide */
+  const bed = (q, y) => q[0] + Math.sin(y * 7.5 + q[0] * 3) * 0.16 * smooth((0.9 - y) * 2.5), away = (a, c) => Math.atan2(Math.sin(a - c), Math.cos(a - c));
+  const hill = ([r, y], a, i) => {
+    let cut = 0; for (const q of STREAMS) cut = Math.max(cut, smooth(y > POOL ? 1.5 - Math.abs(away(a, bed(q, y))) * r / q[2] * 0.55 : 1.9 - Math.abs(away(a, bed(q, y))) * r / q[2]) * (i < TOP ? smooth((y - q[1] + 0.06) * 12) : 1));
+    const rim = smooth((y - POOL) * 9), low = smooth((1 - y) * 1.6) * (i < TOP ? 1 : 0), R = r * (1 + low * (0.055 * Math.cos(a * 6 + Math.sin(a * 2)) + 0.03 * Math.cos(a * 11 + 2))) - (i < TOP ? cut * 0.022 : 0);
+    return [R, y + rim * (0.022 * Math.cos(a * 4 + 0.6) + 0.014 * Math.cos(a * 7)) * (1 - cut) - Math.max(0, y - POOL + 0.012) * cut];
+  };
+  const around = (a, r, y) => [r * Math.sin(a), y, r * Math.cos(a)];
+  M.define('volcano', M.finish(...M.grid(HILL.length, 72, (i, j) => { const a = j / 72 * TAU; return around(a, ...hill(HILL[i], a, i)); }, true)));
+  M.define('crater', M.finish(...M.grid(HILL.length - TOP + 1, 72, (i, j) => { const a = j / 72 * TAU, n = TOP - 1 + i, [r, y] = hill(HILL[n], a, n); return around(a, r - (i ? 0.004 : 0.01), y + (i ? 0.007 : -0.012)); }, true)));
+  M.define('lavacap', (() => {
+    const pos = [], idx = [], add = ([P, I]) => { const n = pos.length / 3; for (const v of P) pos.push(v); for (const v of I) idx.push(v + n); };
+    add(M.grid(4, 40, (i, j) => around(j / 40 * TAU, [0.3, 0.2, 0.1, 0][i], POOL - 0.002 + i * 0.003), true)); let first = HILL.length - 1; while (HILL[first][1] < POOL - 0.01) first--;
+    for (const q of STREAMS) { let last = 0; while (HILL[last + 1][1] < q[1]) last++; const n = (first - last) * 2;
+      add(M.grid(n + 1, 9, (i, j) => { const k = last + i / 2, f = Math.floor(k), e = Math.min(HILL.length - 1, f + 1), P = HILL[f].map((v, m) => v + (HILL[e][m] - v) * (k - f)), side = j / 4 - 1, u = i / n, w = q[2] * (0.72 + 0.5 * smooth(1 - u * 4) + 0.2 * smooth(u * 4 - 3)) * Math.sqrt(Math.min(1, i * 0.34 + 0.02)), a = bed(q, P[1]) + side * w / P[0], [r, y] = hill(P, a, k), up = 0.024 * (1 - side * side * 1.5) * Math.min(1, 0.3 + i * 0.35); return around(a, r + up * (k > TOP ? 0 : 1), Math.max(y, k > TOP ? POOL - 0.012 : 0) + up * 0.7); }, false)); }
+    return M.finish(pos, idx);
+  })());
+
+  /* A pool in the ground, 1 in radius, in three outlines, none of them round, and two ragged ones for lava: 'bank' is its edge, a low lip that rises out of the land
+     and drops to what stands in it, 'pool' */
+  const shore = (a, s) => s > 2 ? 0.98 + 0.13 * Math.cos(a * 2 + s) + 0.07 * Math.cos(a * 3 + s * 2.3) + 0.055 * Math.cos(a * 7 + s * 3 + Math.sin(a * 2)) + 0.03 * Math.cos(a * 12 + s) : 1 + 0.065 * Math.cos(a * 2 + s * 2.1 + 0.5) + 0.045 * Math.cos(a * 3 + s * 1.3) + 0.022 * Math.cos(a * 5 + s * 4);
+  for (let s = 0; s < 5; s++) {
+    const LIP = M.spline(s > 2 ? [[1.12, -0.08], [1.02, 0.02], [0.94, 0.1], [0.88, 0.16], [0.84, 0.13], [0.81, -0.06]] : [[1.16, -0.08], [1.06, 0.03], [0.96, 0.15], [0.89, 0.19], [0.83, 0.13], [0.79, -0.06]], 3);
+    M.define('bank' + s, M.finish(...M.grid(LIP.length + 1, 64, (i, j) => { const a = j / 64 * TAU, [r, y] = LIP[i % LIP.length], n = noise(Math.sin(a) * 4 + s * 7, Math.cos(a) * 4), top = smooth(y * 7), R = r * shore(a, s) * (1 + (r > 0.9 ? (s > 2 ? 0.2 : 0.07) : 0.03) * (n - 0.5) * 2); return [Math.sin(a) * R, y * (1 + top * (n - 0.5) * 0.9), Math.cos(a) * R]; }, true)));
+    M.define('pool' + s, M.finish(...M.grid(4, 64, (i, j) => { const a = j / 64 * TAU, r = [0, 0.87, 0.87, 0][i] * shore(a, s); return [Math.sin(a) * r, i < 2 ? 1 : 0, Math.cos(a) * r]; }, true)));
+  }
 
   /* one tuft: nine bent blades. Heights run 0 to 1; the graphics card sways them */
   M.define('tuft', (() => {
@@ -50,18 +77,18 @@
   const PLACES = {
     forest: { ground: ['#6fae55', 'moss'], second: '#a3a050', cliff: '#7d7068', cap: ['#5f9448', 0.7], wind: [0.55, -0.6, 0.2, 0], gust: 1, weather: ['leaf', 230], grass: [5600, ['#7ccc52', '#a2dc5c', '#5fb85a'], 0.85], water: -4.75 },
     farm: { ground: ['#8a5f3e', 'soil'], second: '#7c7a3a', cliff: '#8a6f5f', cap: ['#9a8a4a', 0.35], wind: [1.5, -0.5, 0.35, 0], gust: 1.5, weather: ['leaf', 260], grass: [5200, ['#c9a24a', '#b08a3c', '#93a04a'], 0.62] },
-    pond: { ground: ['#4d8f55', 'moss'], second: '#8a7c50', cliff: '#77766f', cap: ['#5a9a55', 0.6], wind: [-0.8, -9.5, 0.2, 0], gust: 1.1, weather: ['rain', 620], rain: 0.8, grass: [4200, ['#58b06a', '#7fc864', '#3f9568'], 0.6], water: -0.38 },
+    pond: { ground: ['#4d8f55', 'moss'], second: '#8a7c50', cliff: '#77766f', cap: ['#5a9a55', 0.6], wind: [-1.3, -10.5, 0.3, 0.55], gust: 1.3, weather: ['rain', 1500], rain: 1, grass: [4200, ['#58b06a', '#7fc864', '#3f9568'], 0.6], water: -0.38 },
     toys: { ground: ['#8f6fc0', 'cloth'], second: '#c986a8', cliff: '#8f6fc0', cap: null, wind: [0.1, -0.08, 0.05, 0], gust: 0, weather: ['dust', 170] },
     clouds: { ground: ['#6fa06a', 'moss'], second: '#8a9a60', cliff: '#8a7a86', cap: ['#8cc070', 0.6], wind: [1.1, -0.28, 0.25, 0], gust: 1.4, weather: ['petal', 240], grass: [1700, ['#8ad07a', '#a6dd80', '#6cc090'], 0.4] },
     mushrooms: { ground: ['#3f6f78', 'moss'], second: '#5a4f86', cliff: '#5d5a7c', cap: ['#4f9088', 0.6], wind: [0.14, 0.3, 0.06, 0], gust: 0.5, weather: ['spore', 260], grass: [4200, ['#3f9a98', '#5a7fc0', '#54b08a'], 0.55], water: -1.95 },
-    snow: { ground: ['#dfeafa', 'snow'], second: '#c3d6f2', cliff: '#7f8aa6', cap: ['#f2f7ff', 1], wind: [0.55, -1.15, 0.25, 0.4], gust: 0.7, weather: ['snow', 820], grass: [900, ['#b7c8a8', '#d8dcc0', '#9fb8b0'], 0.4] },
+    snow: { ground: ['#dfeafa', 'snow'], second: '#c3d6f2', cliff: '#7f8aa6', cap: ['#f2f7ff', 1], wind: [0.8, -1.45, 0.3, 0.6], gust: 0.9, weather: ['snow', 1700], grass: [900, ['#b7c8a8', '#d8dcc0', '#9fb8b0'], 0.4] },
     rooftops: { ground: ['#4a4270', 'stone'], second: '#3a3560', cliff: '#5a5080', cap: null, wind: [0.35, -0.25, 0.1, 0], gust: 0.9, weather: ['spark', 170], grass: [700, ['#6fae72', '#8cc47c', '#5a9a80'], 0.42] },
     lava: { ground: ['#6b4c52', 'stone'], second: '#7d4e48', cliff: '#50383f', cap: null, wind: [0.3, 0.6, 0.12, 0], gust: 0.8, weather: ['cinder', 210], water: -1.9 },
     title: { ground: ['#5fae62', 'moss'], second: '#6d9a4c', cliff: '#7a5560', cap: ['#69b060', 0.5], wind: [0.9, -0.3, 0.3, 1], gust: 1.3, weather: ['petal', 90], grass: [1500, ['#6cc060', '#8ad46c', '#52ac62'], 0.34] }
   };
   const FLAKES = { /* shape of one weather piece: colours, size, material */
-    leaf: [['#e8983a', '#d9643a', '#c9b04a', '#8fae4a'], [0.1, 0.012, 0.065], { rough: 0.8, soft: 1 }], petal: [['#ffb7cf', '#ffd6e2', '#fff0f4'], [0.075, 0.012, 0.05], { rough: 0.7, soft: 1 }], snow: [['#ffffff', '#eaf3ff'], [0.06, 0.06, 0.06], { rough: 0.9, soft: 1, glow: 0.25 }],
-    rain: [['#bfe4f2'], [0.007, 0.3, 0.007], { rough: 0.2, soft: 1, glow: 0.35 }], dust: [['#ffe9c0', '#ffd9f0'], [0.02, 0.02, 0.02], { rough: 1, glow: 1.3 }], spore: [['#8ff0d8', '#d8a8ff', '#fff0a8'], [0.03, 0.03, 0.03], { rough: 1, glow: 2.2 }], cinder: [['#ff8a3a', '#ffd35c', '#ff5a2a'], [0.028, 0.028, 0.028], { rough: 1, glow: 3 }], spark: [['#ffe9a8', '#c8d4ff'], [0.024, 0.024, 0.024], { rough: 1, glow: 2 }]
+    leaf: [['#e8983a', '#d9643a', '#c9b04a', '#8fae4a'], [0.1, 0.012, 0.065], { rough: 0.8, soft: 1 }], petal: [['#ffb7cf', '#ffd6e2', '#fff0f4'], [0.075, 0.012, 0.05], { rough: 0.7, soft: 1 }], snow: [['#ffffff', '#eaf3ff'], [0.07, 0.07, 0.07], { rough: 0.9, soft: 1, glow: 0.25 }],
+    rain: [['#bfe4f2'], [0.009, 0.38, 0.009], { rough: 0.2, soft: 1, glow: 0.35 }], dust: [['#ffe9c0', '#ffd9f0'], [0.02, 0.02, 0.02], { rough: 1, glow: 1.3 }], spore: [['#8ff0d8', '#d8a8ff', '#fff0a8'], [0.03, 0.03, 0.03], { rough: 1, glow: 2.2 }], cinder: [['#ff8a3a', '#ffd35c', '#ff5a2a'], [0.028, 0.028, 0.028], { rough: 1, glow: 3 }], spark: [['#ffe9a8', '#c8d4ff'], [0.024, 0.024, 0.024], { rough: 1, glow: 2 }]
   };
   const SPAN = { forest: [40, 13, 32], pond: [38, 12, 30], rooftops: [40, 14, 32], clouds: [40, 14, 32], title: [24, 11, 18] };
   /* numbers the renderer needs for a place */
@@ -226,8 +253,8 @@
       const ix = L.w + 3.6, iz = -2.4, iy = L.at(ix, iz); b.push(ix, iy - 0.1, iz, 0, -0.5).add('ball', paint('#dbe9fb', { rough: 0.7, coat: 0.4, layer: 'brick', scale: 0.9, soft: 0.6 }), 0, 0, 0, 1.25, 1.15, 1.25).add('post', paint('#dbe9fb', { rough: 0.7, layer: 'brick', scale: 0.9 }), 0, 0.12, 0.9, 0.5, 0.75, 0.5, Math.PI / 2).add('disc', glow('#ffb35c', 1.6), 0, 0.12, 1.62, 0.36, 0.05, 0.36, Math.PI / 2).pop();
     },
     lava(b, L) { /* the lava itself flows, so life() draws it */
-      const cake = paint('#74493c', { rough: 0.85, layer: 'stone', scale: 0.5 }), hot = paint('#ff7a24', { kind: 'lava' });
-      L.crater = []; for (const [x, z, r, h] of [[L.w - 1.4, -3.5, 1.9, 2.1], [L.cx + 3.5, -9.5, 5.2, 4.6], [L.cx - 9, -11.5, 4.2, 3.4], [L.w + 7.5, 1.5, 2.6, 2.2], [-6.4, L.h * 0.45, 2.2, 1.7]]) { b.add('volcano', cake, x, -2.3, z, r, h, r).add('lavacap', hot, x, -2.3, z, r, h, r); L.crater.push([x, -2.3 + h * 0.97, z, r * 0.3]); }
+      const cake = paint('#6b4136', { rough: 0.9, layer: 'soil', scale: 0.5 }), burnt = paint('#3a2326', { rough: 0.85, layer: 'soil', scale: 0.8 }), hot = paint('#ff7a24', { kind: 'lava' });
+      L.crater = []; for (const [x, z, r, h] of [[L.w - 1.4, -3.5, 1.9, 2.1], [L.cx + 3.5, -9.5, 5.2, 4.6], [L.cx - 9, -11.5, 4.2, 3.4], [L.w + 7.5, 1.5, 2.6, 2.2], [-6.4, L.h * 0.45, 2.2, 1.7]]) { b.add('volcano', cake, x, -2.3, z, r, h, r).add('crater', burnt, x, -2.3, z, r, h, r).add('lavacap', hot, x, -2.3, z, r, h, r); L.crater.push([x, -2.3 + h * 0.84, z, r * 0.3]); }
       /* the dragon's own rock, beside the kitchen where nothing hides it */
       { const x = L.w + 2.3, z = 0.2, y = Math.max(-1.95, L.at(x, z)); L.nest = [x, y + 0.42, z]; b.add('rock0', boulder('#6e545c'), x, y, z, 1.5, 0.5, 1.3); }
       const clear = (x, z, r) => Math.hypot(L.nest[0] - x, L.nest[2] - z) > 2 + r && L.crater.every(c => Math.hypot(c[0] - x, c[2] - z) > c[3] / 0.3 + r);
@@ -267,7 +294,7 @@
   }
 
   /* ---------- creatures: the animals are in critters.js. All face +z ---------- */
-  const { bird, moth, hopper, duck, sparrow, penguin, snail, frog, whale, owl, mouse, jelly, hen, crab, glider, dragon } = root.MSC.Critters.animals, { walk: gait, wander, perch, now } = root.MSC.Critters;
+  const { bird, moth, hopper, duck, sparrow, penguin, snail, frog, whale, owl, mouse, jelly, hen, crab, glider, dragon } = root.MSC.Critters.animals, { walk: gait, wander, perch, now, day, whaleNow } = root.MSC.Critters;
   function wings(b, y, z, s, flap, mat, width = 0.9) { for (const q of [-1, 1]) b.push(0, y, z, 0, 0, q * flap).add('leaf', mat, q * 0.02, 0, 0, s * width, s, s * 0.7, Math.PI / 2, 0, -q * Math.PI / 2).pop(); }
   function balloon(b, c, t) { b.push(0, Math.sin(t * 0.7) * 0.15, 0, 0, t * 0.1); for (let i = 0; i < 8; i++) b.push(0, 0, 0, 0, i / 8 * TAU).add('ball', paint(i % 2 ? c : '#fff3dc', { rough: 0.6, soft: 0.6, layer: 'cloth', scale: 0.8 }), 0, 0, 0.2, 0.36, 0.78, 0.5).pop(); b.add(box(0.36, 0.28, 0.36, 0.05), paint('#a8784a', { rough: 0.9, layer: 'cloth' }), 0, -1.25, 0).add('drop', glow('#ffb347', 3), 0, -0.98, 0, 0.06, 0.09, 0.06); for (const q of [-1, 1]) for (const e of [-1, 1]) b.add('post', bark('#7a5a44'), q * 0.15, -1.12, e * 0.15, 0.012, 0.5, 0.012); b.pop(); }
   const TRAIN = ['#ff7a6e', '#ffd35c', '#2fc4b8', '#7db8ff'];
@@ -283,7 +310,7 @@
     if (u < 1.2) { const q = u / 1.2, r = 0.34 * smooth(q) * (1 + Math.sin(u * 22) * 0.04 * q); b.add('ball', MOLTEN, 0, 0, 0, r, r * (0.55 + q * 0.4), r).add('dot', BRIGHT, r * 0.35, r * 0.62, r * 0.3, r * 0.26); }
     else if (u < 2.3) {
       const q = u - 1.2; for (let i = 0; i < 9; i++) { const a = i * 2.4 + k, v = 0.35 + seeded(i + k) * 0.6, up = 2.1 + seeded(i * 3 + k) * 1.5, h = up * q - 3.4 * q * q; if (h < -0.05) continue; const r = (0.05 + seeded(i + k + 4) * 0.075) * (1 - q * 0.3), vy = up - 6.8 * q; b.add('drop', i % 3 ? MOLTEN : BRIGHT, Math.sin(a) * v * q, h, Math.cos(a) * v * q, r, r * (1.2 + Math.abs(vy) * 0.28), r, vy < 0 ? Math.PI : 0); }
-      const w = Math.min(1, q * 1.3); b.add('ring', BRIGHT, 0, 0.02, 0, 0.2 + w * 0.5, 0.12 * (1 - w), 0.2 + w * 0.5); if (q < 0.4) { const c = Math.sin(q / 0.4 * Math.PI); b.add('cone', MOLTEN, 0, -0.05, 0, 0.17 * c, 0.75 * c, 0.17 * c); }
+      const w = Math.min(1, q * 1.3); b.add('ball', MOLTEN, 0, 0, 0, 0.16 + w * 0.16, 0.07 * (1 - w), 0.16 + w * 0.16); if (q < 0.4) { const c = Math.sin(q / 0.4 * Math.PI); b.add('cone', MOLTEN, 0, -0.05, 0, 0.17 * c, 0.75 * c, 0.17 * c); }
     }
     b.pop();
   }
@@ -336,8 +363,8 @@
       { const x = -2.9, z = L.h * 0.25; on(x, -1.5, z, t * 9, 1.2, o => o.push(0, 0, 0, 0.12).add('cone', enamel('#2fc4b8'), 0, 0.5, 0, 0.42, 0.5, 0.42, Math.PI).add('disc', enamel('#ffd35c'), 0, 0.5, 0, 0.43, 0.1, 0.43).add('post', enamel('#ff7a6e'), 0, 0.6, 0, 0.05, 0.25, 0.05).add('star', enamel('#fff8ea'), 0.2, 0.61, 0, 0.12, 0.12, 0.05, -Math.PI / 2).pop()); }
       for (let i = 0; i < 2; i++) roam('mouse', 0.3 + i * 0.45, 1.3 + i * 0.1, 1, p => mouse(b, i, t, p));
     } else if (env === 'clouds') {
-      { const u = (t * 0.018) % 1; b.object('w' + id++, u < 0.004); b.push(L.cx - 19 + u * 38, -3.8 + Math.sin(t * 0.5) * 0.4, -3.6 + Math.sin(u * 5), Math.sin(t * 0.5) * 0.06, Math.PI / 2, 0, 1.25); whale(b, t); b.pop(); }
-      { const u = (t * 0.013 + 0.5) % 1; b.object('w' + id++, u < 0.004); b.push(L.cx + 19 - u * 38, -5.6 + Math.sin(t * 0.6) * 0.3, L.h * 0.52, 0, -Math.PI / 2, 0, 0.75); whale(b, t + 2); b.pop(); }
+      { const u = (t * 0.018) % 1; b.object('w' + id++, u < 0.004); b.push(L.cx - 19 + u * 38, -3.8 + Math.sin(t * 0.5) * 0.4, -3.6 + Math.sin(u * 5), Math.sin(t * 0.5) * 0.06, Math.PI / 2, 0, 1.25); const p = whaleNow(1, t); if (scene.bus) p.e *= smooth((Math.abs(L.cx - 19 + u * 38 - scene.bus.x) - 2.8) / 2); /* small tricks only beside the parked bus */ whale(b, t, p); b.pop(); }
+      { const u = (t * 0.013 + 0.5) % 1; b.object('w' + id++, u < 0.004); b.push(L.cx + 19 - u * 38, -5.6 + Math.sin(t * 0.6) * 0.3, L.h * 0.52, 0, -Math.PI / 2, 0, 0.75); whale(b, t + 2, whaleNow(5, t, ['spout', 'roll', 'wave', 'sing'])); b.pop(); /* it swims under the kitchen, so no leaps */ }
       on(-5.4, -0.4, -3.6, 0, 1.2, balloon, '#ff7a6e', t); on(L.w + 5.6, -1.2, 0.5, 0, 1.15, balloon, '#7db8ff', t + 2); on(L.cx + 1, -3.6, -7.5, 0, 1.3, balloon, '#ffd35c', t + 4);
       for (let i = 0; i < 5; i++) { const s = i % 2 ? 1 : -1, k = Math.ceil(i / 2), a = t * 0.02 * TAU, x = L.cx + Math.sin(a) * 9.5, z = L.cz + Math.cos(a) * 6.5, r = Math.atan2(Math.cos(a) * 9.5, -Math.sin(a) * 6.5); on(x - Math.sin(r) * k * 0.6 + Math.cos(r) * s * k * 0.5, -0.9, z - Math.cos(r) * k * 0.6 - Math.sin(r) * s * k * 0.5, r, 1.15, bird, '#ffffff', t * 0.6 + k, false); }
     } else if (env === 'mushrooms') {
@@ -346,13 +373,15 @@
       for (let i = 0; i < 3; i++) { const [x, z] = lap(0.2 + i * 0.31, 3 + i); on(x, L.at(x, z) + 1.5 + Math.sin(t * 0.8 + i) * 0.35, z, t * 0.2 + i, 0.9, jelly, i, t); }
       blink(14, '#8ff0d8', -1, 0.8, 0.9);
     } else if (env === 'snow') {
-      for (let i = 0; i < 5; i++) { const slide = i % 3 === 2; roam('penguin', i / 5 + 0.04, 1.35 + (i % 2) * 0.35, 1.1, p => penguin(b, t + i, p, slide ? p.go : 0), slide ? { pace: 0.8, r: 0.95 } : null); }
+      for (let i = 0; i < 5; i++) { const slide = i % 3 === 2; roam('penguin', i / 5 + 0.04, 1.35 + (i % 2) * 0.35, 1.1, p => penguin(b, t + i, p, slide ? p.go : 0, root.MSC.Critters.CUPS[i]), slide ? { pace: 0.8, r: 0.95 } : null); }
       for (let i = 0; i < 3; i++) roam('hopper', 0.2 + i / 3, 2.8 + i * 0.6, 1.1, p => hopper(b, '#f8f6ff', t + i * 3, p));
       for (let i = 0; i < 2; i++) fly(i / 2 + t * 0.02, 4.5, 0.9, 1.05, bird, ['#ff8a7a', '#8fc1ff'][i], t + i);
     } else if (env === 'lava') {
       b.object('lava'); b.add('disc', paint('#ff7a24', { kind: 'lava' }), L.cx, -1.95, L.cz, 60, 0.05, 60);
       L.vents.forEach(([x, z], i) => { b.object('w' + id++); splash(b, x, -1.9, z, 1 + seeded(i + 2) * 0.5, t, i); }); L.crater.forEach(([x, y, z, r], i) => { b.object('w' + id++); if (i < 3) erupt(b, x, y, z, [0.55, 1.5, 1.2][i], t + i * 3.4); else smoke(b, x, y, z, 0.45, t + i); });
-      b.object('dragon'); b.push(...L.nest, 0, -0.38 + Math.sin(t * 0.3) * 0.08, 0, 3.1); dragon(b, 0, t, { ...now(1, t, 8, 3, ['fire', 'flap', 'fire', 'yawn']), go: 0 }); b.pop();
+      /* the dragon on its rock. Now and then it flies a round behind the kitchen, where it hides nothing */
+      const w = day(t + 4, { s: 3.1, yaw: -0.35, A: L.nest, B: L.nest, air: f => { const u = 0.9 - f * (TAU - 0.2); return [L.w * 0.5 + 1.2 + Math.sin(u) * (L.w * 0.5 + 1.8), 1.7 + Math.sin(f * 14) * 0.3, -6.6 + Math.cos(u) * 2.5]; }, plan: [['look', 3], ['fire', 3.4], ['look', 3], ['stretch', 2.6], ['spin', 4.5], ['lie', 3], ['sleep', 11], ['lie', 2.2], ['shake', 1.7], ['look', 1.5], ['yawn', 2.2], ['fire', 3], ['flap', 1.4], ['fly', 20]] });
+      b.object('dragon'); b.push(w.at[0], w.at[1] + over(...w.at) * w.fly, w.at[2], 0, w.yaw, 0, 3.1).push(0, 0.25, 0, -w.pitch, 0, w.roll).push(0, -0.25, 0); dragon(b, 0, t, w.p, w.fly); b.pop().pop().pop();
     } else if (env === 'rooftops') {
       [[-0.78, '#ff8fae', 0], [L.w + 0.78, '#7fc4f0', 2]].forEach(([x, c, k]) => { const w = wander(k + 1, t, gait('sparrow', 1.5, { line: L.h - 2 })); on(x, 0, 1 + w.z, w.yaw, 1.5, sparrow, c, t + k, w.p); });
       for (let i = 0; i < 12; i++) { const u = (t * 0.03 * (1 + i % 3 * 0.2) + seeded(i)) % 1, s = i % 2 ? 1 : -1, x = L.cx + (Math.floor(i / 2) - 2.5) * 4.6 + 0.2 + s * 0.35, z = L.cz + (u - 0.5) * 44 * s; b.object('w' + id++, u < 0.01); b.push(x, -10.85, z, 0, s > 0 ? 0 : Math.PI).add(box(0.42, 0.3, 0.85, 0.1), enamel(TRAIN[i % 4])); for (const e of [-1, 1]) b.add('dot', glow('#fff0c0', 5), e * 0.14, 0, 0.44, 0.07).add('dot', glow('#ff4a3a', 3), e * 0.14, 0, -0.44, 0.06); b.pop(); }
@@ -362,7 +391,7 @@
     }
   }
   function titleLife(b, t) {
-    b.object('t0'); const u = (t * 0.02) % 1; b.push(-17 + u * 34, 4.6 + Math.sin(t * 0.5) * 0.3, -11, Math.sin(t * 0.5) * 0.05, 1.45, 0, 1.15); whale(b, t); b.pop();
+    b.object('t0'); const u = (t * 0.02) % 1; b.push(-17 + u * 34, 4.6 + Math.sin(t * 0.5) * 0.3, -11, Math.sin(t * 0.5) * 0.05, 1.45, 0, 1.15); whale(b, t, whaleNow(2, t)); b.pop();
     for (let i = 0; i < 4; i++) { b.object('t' + (i + 1)); const a = t * 0.5 + i * 1.7; b.push(Math.sin(a) * (2 + i) + (i % 2 ? 2 : -2), 0.9 + Math.sin(t * 1.3 + i) * 0.25, Math.cos(a * 1.3) * 1.2 + 0.3, 0, a + 1.6, 0, 1.2); moth(b, ['#ffd35c', '#9fd0ff', '#ffb0ca', '#ffffff'][i], t + i); b.pop(); }
     for (let i = 0; i < 3; i++) { const u = (t * 0.5 + i * 0.7) % 30; b.object('t' + (i + 6), u < 0.05); b.push(15 - u, 5 + i * 0.35 + Math.sin(t + i) * 0.1, -6 - i * 0.4, 0, -Math.PI / 2, 0, 1.2); bird(b, '#ffe9f2', t * 0.7 + i); b.pop(); }
   }

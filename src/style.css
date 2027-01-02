@@ -96,3 +96,7 @@ input[type=text]:focus-visible { outline: 5px solid var(--teal); outline-offset:
 @media (max-width: 700px) { .seats { grid-template-columns: 1fr 1fr; } .link { flex-direction: column; } }
 .level.near { outline: 6px solid var(--butter); outline-offset: 2px; }
 .level[data-open]:disabled { background: var(--cream); cursor: default; } .level[data-open]:disabled canvas { filter: none; }
+
+/* how to make a dish: one drawn page, as large as the window allows */
+.screen[data-name="recipe"] { width: 100%; }
+.page { width: min(100%, 1400px, calc((100vh - 128px) * 1.509)); filter: drop-shadow(0 8px 0 rgba(43, 28, 66, .5)); }

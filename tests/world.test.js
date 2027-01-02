@@ -266,10 +266,10 @@ test('a frame of the map leaves the graphics card as it found it', () => {
   assert.ok(drawn > 5); for (const k of ['BLEND', 'SCISSOR_TEST', 'CULL_FACE', 'DEPTH_TEST']) assert.ok(!on.has(k), k + ' is left on'); assert.equal(face, 'BACK'); assert.deepEqual(mask, { colorMask: true, depthMask: true });
 });
 /* every animal, drawn at time t in pose p, and what it can do */
-const ZOO = { bird: ['#88aaff', 0], moth: ['#88aaff', 0, true], hopper: ['#ddccbb', 0, 'p'], duck: ['#ffee88', 1, 0, 'p'], sparrow: ['#aa8866', 0, 'p'], penguin: [0, 'p'], snail: ['#ffaacc', 0, 'p'], frog: [0, 'p'], whale: [0], owl: [0], mouse: [0, 0, 'p'], jelly: [1, 0], hen: [1, 0, 'p'], crab: [1, 0, 'p'], glider: [1, 0], dragon: [0, 0, 'p'] };
+const ZOO = { bird: ['#88aaff', 0], moth: ['#88aaff', 0, true], hopper: ['#ddccbb', 0, 'p'], duck: ['#ffee88', 1, 0, 'p'], sparrow: ['#aa8866', 0, 'p'], penguin: [0, 'p'], snail: ['#ffaacc', 0, 'p'], frog: [0, 'p'], whale: [0, 'p'], owl: [0], mouse: [0, 0, 'p'], jelly: [1, 0], hen: [1, 0, 'p'], crab: [1, 0, 'p'], glider: [1, 0], dragon: [0, 0, 'p'] };
 const TIME = { bird: 1, moth: 1, hopper: 1, duck: 2, sparrow: 1, penguin: 0, snail: 1, frog: 0, whale: 0, owl: 0, mouse: 1, jelly: 1, hen: 1, crab: 1, glider: 1, dragon: 1 };
 const paintAnimal = (b, k, t, p) => globalThis.MSC.Critters.animals[k](b, ...ZOO[k].map((a, i) => a === 'p' ? p : i === TIME[k] ? t : a));
-const actsOf = k => k === 'duck' ? ['dabble', 'flap', 'wag'] : [...new Set((globalThis.MSC.Critters.WALK[k] || { acts: [] }).acts)].filter(Boolean);
+const actsOf = k => k === 'duck' ? ['dabble', 'flap', 'wag'] : k === 'whale' ? ['spout', 'breach', 'roll', 'slap', 'wave', 'peek', 'sing', 'dive'] : [...new Set((globalThis.MSC.Critters.WALK[k] || { acts: [] }).acts)].filter(Boolean);
 const spotsOf = b => { const o = []; for (const [n, q] of b.batches) for (let i = 0; i < q.n; i++) o.push([n + i, [3, 7, 11].map(j => q.data[i * M.STRIDE + j] + (n === 'twig' ? q.data[i * M.STRIDE + j - 2] : 0))]); return new Map(o); }; /* of a crab's leg, its tip */
 test('every animal is smooth, sound and light enough to have many of, whatever it does', () => {
   const C = globalThis.MSC.Critters; assert.deepEqual(Object.keys(ZOO).sort(), Object.keys(C.animals).sort()); assert.ok(!C.animals.cat, 'the cat is a chef now');
@@ -294,7 +294,7 @@ test('a walk has no jumps, keeps to its patch, and a foot on the ground stays wh
       const w = C.wander(seed, t, { ...o }), b = new M.Parts(); assert.ok(Math.hypot(w.x, w.z) <= 0.9, k + ' leaves its patch'); b.push(w.x, 0, w.z, 0, w.yaw); paintAnimal(b, k, t, w.p); b.pop(); const at = spotsOf(b);
       if (was) {
         assert.ok(Math.hypot(w.x - was.w.x, w.z - was.w.z) <= top * dt * 1.35 + 1e-6, k + ' jumps at ' + t.toFixed(2)); const turn = w.yaw - was.w.yaw; assert.ok(Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < 0.15, k + ' snaps round');
-        for (const n of ['henBody0', 'brioche0', 'icecap0', 'henHead0', 'bunHead0', 'tart0', 'choux0', 'mouseBody0', 'mouseHead0', 'shell0', 'snailHead0', 'bun0', 'croissant0']) if (at.has(n)) assert.ok(Math.hypot(...at.get(n).map((v, i) => v - was.at.get(n)[i])) < 0.12, k + ': ' + n + ' jumps at ' + t.toFixed(2));
+        for (const n of ['henBody0', 'brioche0', 'icecap0', 'henHead0', 'bunHead0', 'tart0', 'penBody0', 'penHead0', 'mouseBody0', 'mouseHead0', 'shell0', 'snailHead0', 'bun0', 'croissant0']) if (at.has(n)) assert.ok(Math.hypot(...at.get(n).map((v, i) => v - was.at.get(n)[i])) < 0.12, k + ': ' + n + ' jumps at ' + t.toFixed(2));
         if (FOOT[k] && w.p.go > 0.98 && was.w.p.go > 0.98 && !w.p.turn) for (const [n, v] of at) if (n.startsWith(FOOT[k]) && v[1] < (k === 'crab' ? 0.01 : 0.06) && Math.abs(v[1] - was.at.get(n)[1]) < 1e-5) { planted++; assert.ok(Math.hypot(v[0] - was.at.get(n)[0], v[2] - was.at.get(n)[2]) < 1e-3, k + ' slips'); }
       } was = { w, at };
     } assert.ok(!FOOT[k] || planted > 100, k + ' never stands on a foot');
@@ -306,6 +306,14 @@ test('animals get out of the way of the bus, without a jump', () => {
     const see = (x, z) => { const b = new M.Parts(); R.life(b, 20 + (x - h.x) / 8.5, h.x, h.z, 0, 1.8, [x, z, Math.PI / 2]); const q = b.batches.get('henBody'), out = []; for (let i = 0; i < q.n; i++) out.push([3, 7, 11].map(j => q.data[i * M.STRIDE + j])); return out; }; let was = null;
     for (let x = h.x - 7; x < h.x + 7; x += 8.5 / 60) { const at = see(x, h.z + off); if (was) at.forEach((v, i) => assert.ok(Math.hypot(...v.map((u, j) => u - was[i][j])) < 0.6, 'a hen jumps by ' + Math.hypot(...v.map((u, j) => u - was[i][j])).toFixed(2))); for (const v of at) if (Math.abs(v[0] - x) < 1.2 && v[1] - D.ground(v[0], v[2]) < 2) closest = Math.min(closest, Math.abs(v[2] - h.z - off)); was = at; }
   } assert.ok(closest > 0.9, 'a hen is inside the bus: ' + closest.toFixed(2));
+});
+test('the dragon walks, flies, sleeps and breathes fire, and the whale does its tricks, all without a jump', () => {
+  const C = globalThis.MSC.Critters, R = globalThis.MSC.Route, V = globalThis.MSC.Scenery, D = globalThis.MSC.Drive, dt = 1 / 30, get = (b, n) => { const q = b.batches.get(n); return q && Array.from(q.data.subarray(0, 12)); };
+  const follow = (name, mesh, T, draw, far, turn) => { let was = null; for (let t = 0; t < T; t += dt) { const b = new M.Parts(); draw(b, t); const m = get(b, mesh); assert.ok(m && m.every(Number.isFinite), name + ' is gone at ' + t.toFixed(2)); if (was) { const l = Math.hypot(m[2], m[6], m[10]), d = Math.hypot(m[3] - was[3], m[7] - was[7], m[11] - was[11]), a = Math.hypot(m[2] - was[2], m[6] - was[6], m[10] - was[10]) / l; assert.ok(d < far, name + ' jumps by ' + d.toFixed(2) + ' at ' + t.toFixed(2)); assert.ok(a < turn, name + ' snaps round by ' + a.toFixed(2) + ' at ' + t.toFixed(2)); } was = m; } };
+  const v = D.MARKS[D.SITES.findIndex(s => s.land === 'lava')]; follow('the dragon on the map', 'drBody', 84, (b, t) => R.life(b, t, v.x, v.z, 0), 0.2, 0.2);
+  const place = V.build(new M.Parts(), start('ember-1')); follow('the dragon by the kitchen', 'drBody', 66, (b, t) => V.life(b, place, t), 0.3, 0.2);
+  const all = []; for (let t = 0; t < 200; t += 0.25) all.push(C.whaleNow(1, t).act); assert.ok(new Set(all.filter(Boolean)).size >= 6, 'the whale knows too few tricks');
+  follow('the whale', 'tail1', 120, (b, t) => C.animals.whale(b, t, C.whaleNow(1, t)), 0.25, 0.2);
 });
 test('in every kitchen each walker has a dry patch of its own', () => {
   const V = globalThis.MSC.Scenery; let n = 0; for (const l of Data.LEVELS) { const place = V.build(new M.Parts(), start(l.id)); V.life(new M.Parts(), place, 1); const H = [...place.homes.values()], wet = V.PLACES[place.env].water; n += H.length; H.forEach((h, i) => { if (wet !== undefined) assert.ok(place.L.at(h.x, h.z) > wet, l.id + ': a patch in the water'); for (const q of H.slice(i + 1)) assert.ok(Math.hypot(h.x - q.x, h.z - q.z) > h.r + q.r, l.id + ': two patches overlap'); }); } assert.ok(n > 15);

@@ -19,7 +19,7 @@ Spirits: **Flan** (wobbly custard), **Pip** (a seed with a sprout),
 - `src/data.js` ingredients, recipes, levels
 - `src/game.js` pure simulation: `new Game(level, opts)`, `step(dt, inputs)`,
   emits events; no DOM, so Node can test it
-- `src/art.js`, `src/render.js` drawing; `src/audio.js` synthesised sound
+- `src/art.js`, `src/render.js` drawing; `src/audio.js` synthesised sound; `src/music.js` the songs, notes only
 - `src/drive.js` the map and the bus as plain numbers (also testable in Node);
   `src/route.js` what they look like
 - `src/input.js` keyboard and gamepads; `src/main.js` screens and loop
@@ -53,6 +53,23 @@ runs by double-click and gives full control over cute faces.
 - 1 to 3 stars per level, saved in localStorage.
 - Cozy mode: longer orders, slower burning, more time.
 - Solo mode: one person swaps between both chefs.
+
+## Recipe pages
+- `src/guide.js` draws one page for each dish. `steps` derives them from `MIXES`, `BAKES` and the recipe, so a new dish needs no
+  drawing of its own; `layout` is pure numbers (tested). It is a treasure map:
+  a winding trail of dashes with arrowheads, and an X at the serving belt. `draw` uses the flat drawings in both looks, then `age` goes over
+  every pixel once: trembling lines, uneven washes of colour, brown ink, old paper. Handwriting is whatever font the system has (`HAND`).
+  There is room for one chopped topping (from the left) and one loose one (from the right).
+- `teach` in `src/main.js` shows the pages of dishes that are not in `save.known`, before the count. Saves from before this know the
+  dishes of every kitchen already finished. Online each friend reads their own new pages: a friend reports ready only after the last one,
+  and the round waits for that as long as for a slow computer (`WAIT`).
+
+## Music
+- Each region has its own tune, mood, instruments and drums (`SONGS` in `src/music.js`), written as short strings: one word a bar.
+- On the map the tune of the land under the bus plays, slowly and without drums. It changes at the end of a bar, and only well inside
+  a region. The kitchen plays the full version, the results the slow one again.
+- `rush` makes it hurry during the last minute: steadily faster (up to 1.46 times), and at 60, 30 and 10 seconds more joins in: a ticking
+  clock, a running bass in a higher key, then a gallop with the tune doubled.
 
 ## Online rooms
 - The creator's browser runs the only real game. `Packer` (`src/sync.js`) sends the whole drawn state 20 times a second,
@@ -233,11 +250,22 @@ The rules (`game.js`) know nothing about drawing.
   the leaves are thin here, so light comes out on the shaded side, in a warmer, stronger colour of the
   leaf. Leaves (texture `foliage`) get the most; skin, petals and other things with `soft` a little.
 
+### Pools on the map
+- Never a plain disc: `bank0`-`bank2` are uneven lips of earth, `pool0`-`pool2` what stands in them (water or lava), with the same outline (`shore`); 3 and 4 are
+  more ragged, for lava.
+- Flying animals have no round shadow on the ground; it looked like a hole.
+
+### Volcanoes
+- Three shapes made from one profile (`HILL` in `src/scenery.js`): the mountain, the dark inside of its bowl, and the lava. The pool lies below the
+  rim; `STREAMS` says where it spills over, and each stream lies in a bed cut into the slope.
+
 ### Animals
 - All in `src/critters.js`. Each is also a baked good, and that must show at map size: crab = croissant (its
-  claws too), hen = cream puff, whale = layer cake, bunny = fruit tart, duck = doughnut, penguin = eclair, snail = cinnamon
+  claws too), hen = cream puff, whale = layer cake, bunny = fruit tart, duck = doughnut, penguin = chocolate cupcake in a paper cup, with a swirl of frosting on its head, snail = cinnamon
   roll, frog = melon bread, owl = chocolate chip muffin, mouse = pizza slice, jellyfish = berry pie, bird = brioche with
-  cookie wings, moth = palmier, dragon = spicy nachos: a red chilli with jalapeno horns, tortilla chip wings and melted cheese (full grown, on four legs; neck and tail are curves of short sticks, `bend`; a single big one: it circles the volcano on the map and sits on its own rock, `L.nest`, by a kitchen). `bird` flies, `sparrow` is the same bird on the ground (`brioche` draws both). The baguette cat is a chef. The food is the body itself, in its own shape, not a pattern on an animal. No fruit or sweets alone.
+  cookie wings, moth = palmier, dragon = spicy nachos: a red chilli with jalapeno horns, tortilla chip wings and melted cheese (full grown, on four legs; neck and tail are curves of short sticks, `bend`; a single big one: it lives by the volcano on the map and on its own rock, `L.nest`, by a kitchen; `day` plays its whole day in a loop: walk, breathe fire, stretch, turn round, lie, sleep curled up, shake, yawn, fly with glides and a roll; it takes off when the bus comes at it). `bird` flies, `sparrow` is the same bird on the ground (`brioche` draws both). The baguette cat is a chef. The food is the body itself, in its own shape, not a pattern on an animal. No fruit or sweets alone.
+- The whale does what whales do (`whaleNow`): spout, breach head over heels, roll, slap its tail, wave a fin, stand up to look round, sing, dive. The one that
+  swims under the kitchen only does what needs no room above it.
 - Oven colours are shared: `CRUMB`, `DOUGH`, `GOLD`, `BROWN`, `DARK`. Shapes from the oven stand together (`lid2` is choux,
   `frill` whipped cream, `caketop` icing that runs down, `lattice`, `crimp`, `palmier`, `fan` a tail of three feathers...).
 - A wing is one closed outline (`slab`): round front edge, five feathers behind. Built from separate ridges it looked like an arm with a hand.
