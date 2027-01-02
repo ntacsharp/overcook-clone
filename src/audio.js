@@ -1,7 +1,7 @@
 /* Bakery Rush - all sound is synthesised here. Original tunes, no files. */
 (function (root) {
   'use strict';
-  let ctx = null, master, musicBus, sfxBus, timer = null, step = 0, nextAt = 0, song = null, hurry = false;
+  let ctx = null, master, musicBus, sfxBus, timer = null, step = 0, nextAt = 0, song = null;
   const vol = { music: 0.5, sfx: 0.7 };
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -90,33 +90,46 @@
     last[name] = t; FX[name](t + 0.004);
   }
 
-  /* Music: two short original loops. Each bar is a chord; the melody is made by
-     walking a seeded path through the scale, so it is a composition, not a copy. */
-  const SONGS = {
-    menu: { bpm: 84, root: 62, chords: [[0, 4, 7, 11], [9, 12, 16, 19], [5, 9, 12, 16], [7, 11, 14, 17]], tune: [11, null, 12, 7, null, 4, null, null, 9, null, 7, 4, null, 2, null, null, 12, null, 9, 16, null, 14, 12, null, 11, null, 7, null, 14, null, null, null] },
-    play: { bpm: 116, root: 60, chords: [[0, 4, 7], [2, 5, 9], [4, 7, 11], [5, 9, 12], [0, 4, 7], [9, 12, 16], [2, 5, 9], [7, 11, 14]], tune: [7, null, 9, 12, null, 9, null, 4, 5, null, 9, null, 14, null, 12, null, 11, null, 7, 4, null, 7, 11, null, 12, null, 9, null, 5, null, null, 4, 7, null, 4, 7, null, 12, null, 14, 16, null, null, 12, null, 9, null, null, 14, null, 9, 5, null, 9, 14, null, 11, null, 14, null, 7, null, null, null] }
+  /* The instruments of music.js. Each gets where to play, the frequency, when, how long and how loud */
+  const VOICES = {
+    bass: (b, f, t, len, g) => note(b, 'triangle', f, f, t, len, g),
+    flute: (b, f, t, len, g) => { note(b, 'sine', f, f, t, len * 1.1, 0.19 * g); note(b, 'triangle', f * 2, f * 2, t, len * 0.35, 0.035 * g); },
+    soft: (b, f, t, len, g) => note(b, 'sine', f, f, t, len, 0.07 * g),
+    pad: (b, f, t, len, g) => { note(b, 'sine', f, f, t, len, 0.085 * g); note(b, 'triangle', f * 1.004, f * 1.004, t, len, 0.03 * g); },
+    pluck: (b, f, t, len, g) => note(b, 'triangle', f, f, t, len * 0.7, 0.075 * g),
+    banjo: (b, f, t, len, g) => { note(b, 'triangle', f, f, t, len * 0.6, 0.2 * g); note(b, 'square', f * 2, f * 2, t, 0.07, 0.03 * g); },
+    drop: (b, f, t, len, g) => { note(b, 'sine', f * 0.8, f, t, len * 0.3, 0.1 * g); note(b, 'sine', f, f, t + 0.03, len * 0.9, 0.17 * g); },
+    box: (b, f, t, len, g) => { note(b, 'sine', f, f, t, len * 1.2, 0.13 * g); note(b, 'sine', f * 4, f * 4, t, 0.12, 0.03 * g); },
+    bell: (b, f, t, len, g) => { note(b, 'sine', f, f, t, len * 1.4, 0.15 * g); note(b, 'sine', f * 2.76, f * 2.76, t, len * 0.4, 0.03 * g); },
+    mallet: (b, f, t, len, g) => { note(b, 'sine', f, f, t, len * 0.6, 0.14 * g); note(b, 'sine', f * 4, f * 4, t, 0.05, 0.05 * g); },
+    synth: (b, f, t, len, g) => { note(b, 'square', f, f, t, len * 0.6, 0.024 * g); note(b, 'sine', f, f, t, len * 0.8, 0.055 * g); },
+    horn: (b, f, t, len, g) => { note(b, 'sawtooth', f / 2, f / 2, t, len * 0.9, 0.05 * g); note(b, 'triangle', f / 2, f / 2, t, len, 0.16 * g); },
+    k: (b, f, t, len, g) => note(b, 'sine', 130, 45, t, 0.13, 0.32 * g),
+    s: (b, f, t, len, g) => hiss(b, t, 0.08, 0.14 * g, 1700),
+    h: (b, f, t, len, g) => hiss(b, t, 0.03, 0.06 * g, 7500, 'highpass'),
+    w: (b, f, t, len, g) => note(b, 'sine', 950, 800, t, 0.045, 0.08 * g),
+    j: (b, f, t, len, g) => hiss(b, t, 0.07, 0.06 * g, 9000, 'highpass'),
+    t: (b, f, t, len, g) => note(b, 'sine', 100, 62, t, 0.2, 0.26 * g)
   };
-  function music(name) {
-    if (song === SONGS[name]) return;
-    song = SONGS[name] || null; step = 0; hurry = false;
-    if (ctx) nextAt = ctx.currentTime + 0.08;
-    if (!timer) timer = setInterval(pump, 40);
+  /* name: a region or 'menu'. calm: the slow version without drums, for driving there. A tune that is playing ends its bar first */
+  const { SONGS, rush, beat } = root.MSC.Music;
+  let calm = false, next = null, heat = 0, want = 1, speed = 1;
+  function music(name, quiet = false) {
+    const s = SONGS[name] || null, now = next || { song, calm }; if (now.song === s && now.calm === quiet) return;
+    if (song && s && quiet) next = { song: s, calm: quiet }; else { next = null; song = s; calm = quiet; step = 0; if (ctx) nextAt = ctx.currentTime + 0.08; }
+    clock(Infinity); if (!timer) timer = setInterval(pump, 40);
   }
+  /* how many seconds are left: near the end the music hurries */
+  function clock(left) { const r = rush(left); heat = r.heat; want = r.speed; }
   function pump() {
     if (!ctx || !song || ctx.state !== 'running') return;
     if (nextAt < ctx.currentTime - 0.3) nextAt = ctx.currentTime + 0.05;
     while (nextAt < ctx.currentTime + 0.16) {
-      const eighth = 30 / (song.bpm * (hurry ? 1.28 : 1));
-      const n = song.tune.length, i = step % n, chord = song.chords[Math.floor(i / 8) % song.chords.length], k = i % 8;
-      if (k === 0 || k === 4 || (song === SONGS.play && k === 6)) note(musicBus, 'triangle', hz(song.root - 24 + chord[k === 4 ? 2 : 0]), hz(song.root - 24 + chord[k === 4 ? 2 : 0]), nextAt, eighth * 1.7, 0.42);
-      if (k % 2 === 1) for (const c of chord.slice(0, 3)) note(musicBus, 'sine', hz(song.root + c), hz(song.root + c), nextAt, eighth * 1.2, 0.07);
-      if (song.tune[i] !== null) {
-        const f = hz(song.root + 12 + song.tune[i]);
-        note(musicBus, 'sine', f, f, nextAt, eighth * 2.2, 0.19); note(musicBus, 'triangle', f * 2, f * 2, nextAt, eighth * 0.7, 0.035);
-      }
-      if (song === SONGS.play) { if (k % 2 === 0) hiss(musicBus, nextAt, 0.035, 0.09, 7500, 'highpass'); if (k === 2 || k === 6) hiss(musicBus, nextAt, 0.07, 0.13, 1700); }
+      if (next && step % song.beat === 0) { ({ song, calm } = next); next = null; step = 0; }
+      speed += (want - speed) * 0.3; const eighth = 30 / (song.bpm * (calm ? 0.84 : speed));
+      for (const [voice, n, at, len, loud] of beat(song, step, heat, calm)) VOICES[voice](musicBus, n && hz(n), nextAt + at * eighth, len * eighth, loud);
       nextAt += eighth; step++;
     }
   }
-  root.MSC.Audio = { unlock, play, music, setVolume, vol, hurry: v => { hurry = v; }, stop: () => { song = null; } };
+  root.MSC.Audio = { unlock, play, music, clock, setVolume, vol, VOICES, stop: () => { song = next = null; } };
 })(window);

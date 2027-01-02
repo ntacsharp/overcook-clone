@@ -19,14 +19,16 @@ test('following a page step by step makes exactly that dish', () => {
     assert.equal(list[list.length - 1].at, 'hatch'); assert.equal(held.kind, 'plate');
   }
 });
-test('everything on a page is inside it and apart from the rest, and the numbers run from 1', () => {
+test('on a page nothing lies on anything else, trails included, and the trail winds', () => {
   for (const r of all) {
-    const { stations, things, arrows, list } = Guide.layout(r), H = Guide.height(r), spots = [...stations.map(s => [s.x, s.y, s.size * 0.33, s.s.title]), ...things.map(t => [t.x, t.y, t.size / 2 - 8, JSON.stringify(t.q)])];
-    for (const [x, y, k, n] of spots) assert.ok(x - k > 20 && x + k < Guide.WIDE - 20 && y - k > 110 && y + k < H - 20, r.name + ': ' + n + ' is off the page');
-    spots.forEach((a, i) => spots.slice(i + 1).forEach(b => assert.ok(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > a[2] + b[2] - 12, r.name + ': ' + a[3] + ' lies on ' + b[3])));
+    const { stations, things, trails, start, list } = Guide.layout(r), boxes = [[start.x - start.r, start.y - start.r, start.x + start.r, start.y + start.r, 'start']];
+    for (const s of stations) { const w = s.s.at === 'hatch' ? 125 : 84; boxes.push([s.x - w, s.y - 90, s.x + w, s.y + 90, s.s.title], [s.x - 105, s.y - (s.s.at === 'oven' ? 168 : 150), s.x + 105, s.y - 100, s.s.title + ' title'], [s.x - (s.s.at === 'plate' ? 108 : 140), s.y + 106, s.x + (s.s.at === 'plate' ? 108 : 140), s.y + 172, s.s.title + ' hint']); }
+    for (const t of things) if (Math.hypot(t.x - start.x, t.y - start.y) > start.r) { const k = t.size * 0.38; boxes.push([t.x - k, t.y - k, t.x + k, t.y + (t.name ? 88 : k), JSON.stringify(t.q)]); }
+    for (const b of boxes) assert.ok(b[0] > 30 && b[1] > (b[0] > 760 ? 30 : 175) && b[2] < Guide.WIDE - 30 && b[3] < Guide.HIGH - 30, r.name + ': ' + b[4] + ' is off the page');
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], r.name + ': ' + a[4] + ' lies on ' + b[4])));
+    for (const t of trails) { const ways = []; for (let i = 0; i <= 40; i++) { const [x, y, dx, dy] = Guide.along(t, i / 40); ways.push(Math.atan2(dy, dx)); const hit = boxes.find(b => x > b[0] && x < b[2] && y > b[1] && y < b[3]); assert.ok(!hit, r.name + ': a trail crosses ' + (hit && hit[4])); } assert.ok(Math.max(...ways) - Math.min(...ways) > 0.4, r.name + ': a straight trail'); }
     assert.deepEqual(stations.map(s => s.no).sort((a, b) => a - b), list.map((_, i) => i + 1), r.name);
-    for (const a of arrows) assert.ok(a.bend || a.p[1][0] - a.p[0][0] > 40, r.name + ': an arrow is too short');
-    assert.equal(r.parts.filter(p => p.endsWith(':chop')).length < 2 && r.parts.filter(p => !Data.BAKES[p] && !p.includes(':')).length < 2, true, r.name + ' needs a third row');
+    assert.ok(r.parts.filter(p => p.endsWith(':chop')).length < 2 && r.parts.filter(p => !Data.BAKES[p] && !p.includes(':')).length < 2, r.name + ' needs room for another topping');
   }
 });
 test('a page can be read aloud: it names every ingredient and the key', () => {

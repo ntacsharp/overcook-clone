@@ -99,4 +99,4 @@ input[type=text]:focus-visible { outline: 5px solid var(--teal); outline-offset:
 
 /* how to make a dish: one drawn page, as large as the window allows */
 .screen[data-name="recipe"] { width: 100%; }
-.page { width: min(100%, 1400px, calc((100vh - 210px) * var(--shape, 1.8))); filter: drop-shadow(0 8px 0 rgba(43, 28, 66, .5)); }
+.page { width: min(100%, 1400px, calc((100vh - 128px) * 1.509)); filter: drop-shadow(0 8px 0 rgba(43, 28, 66, .5)); }

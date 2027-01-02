@@ -1,7 +1,7 @@
 /* Bakery Rush - screens, saving and the main loop. */
 (function (root) {
   'use strict';
-  const { Data, Game, Art, Render, Guide, Audio, Input, World, Drive: { Drive, STOPS, MARKS } } = root.MSC;
+  const { Data, Game, Art, Render, Guide, Audio, Input, World, Drive: { Drive, STOPS, MARKS, SITES, region } } = root.MSC;
   const STEP = 1 / 60, KEY = 'bakery-rush.v1';
   const stage = document.getElementById('stage'), ui = document.getElementById('ui'), ctx = stage.getContext('2d');
   const save = { best: {}, all: false, name: '', chefs: ['flan', 'mochi'], cozy: false, solo: false, music: 0.5, sfx: 0.7, input: null, known: null, look: 'auto', blur: false, sharp: 1, camera: !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
@@ -138,15 +138,18 @@
   function leave(stars) { levels(); if (trip && stars) { party = 6; Audio.play('bigheart'); if (net.host) net.live.room.progress({ party: true }); } }
   /* the night route: drive the bus to a kitchen and press Grab or Use there */
   function drive() {
-    const from = net.guest ? -1 : game ? game.index : -1, at = net.guest ? guide.at : from < 0 ? next() : from, parked = net.guest ? guide.parked : from >= 0, guest = net.guest; game = null; party = 0; Audio.music('menu'); fresh = tapped = false; card = ''; acc = 0;
+    const from = net.guest ? -1 : game ? game.index : -1, at = net.guest ? guide.at : from < 0 ? next() : from, parked = net.guest ? guide.parked : from >= 0, guest = net.guest; game = null; party = 0; land = -1; fresh = tapped = false; card = ''; acc = 0;
     if (document.activeElement) document.activeElement.blur();
     show('drive', '<div class="row">' + (guest ? leaveButton : '<button tabindex="-1" data-back>' + (net.host ? 'Room and link' : 'Back') + ' <small>Esc</small></button><button tabindex="-1" data-list>Level list <small>Tab</small></button>' + allButton()) + '</div><div class="panel sign" aria-live="polite"></div>', { back: guest ? null : home, trip: new Drive(at, parked) });
     if (net.host) net.live.room.map({ at, parked, best: save.best, all: save.all });
     on('[data-leave]', net.leave); on('[data-back]', home); on('[data-list]', list); unlock(() => { card = ''; const b = ui.querySelector('[data-all]'); b.textContent = save.all ? 'All levels unlocked' : 'Unlock all levels'; b.classList.toggle('on', save.all); b.setAttribute('aria-pressed', save.all); }); ui.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault())); /* Enter and Space stay with the bus */
   }
+  let land = -1; /* which region's tune plays on the map */
   function road(dt) {
     acc += dt; party = Math.max(0, party - dt); const raw = net.live ? [mine()] : Input.readAll(), press = !net.guest && (tapped || raw.some(p => p.grab || p.use)); tapped = false;
     while (acc >= STEP) { acc -= STEP; if (net.guest) { net.drive(trip, raw[0]); continue; } const wheel = Drive.wheel(net.host ? [...raw, ...net.live.room.inputs()] : raw); trip.step(STEP, wheel); if (net.host) net.live.room.bus(trip, wheel); }
+    /* every region has its own tune. Near a border nothing changes, so that it cannot flicker */
+    const here = region(trip.x, trip.z); if (here.a !== land && (land < 0 || here.k > 0.6)) { land = here.a; Audio.music(SITES[land].id, true); }
     for (const e of trip.events) Audio.play(e.type); const heard = trip.events.length;
     const i = trip.stop; if (!press) fresh = true; else if (fresh) { fresh = false; if (i >= 0 && open(i)) return start(i); if (i >= 0) Audio.play('wrong'); }
     try { world.drive(trip, W, H, ratio, dt, { chefs: crew(), k: acc / STEP, state, stars: i => book().best[L[i].id] ? book().best[L[i].id].stars : 0, party, wide: raw.some(p => p.heart) }); } catch (e) { console.warn('The night route is off:', e.message); noDrive = true; return list(); }
@@ -232,7 +235,7 @@
     if (world && world.engine.scale < 1) { world.engine.scale = Math.min(1, world.engine.scale / 0.86); repace(); } /* a new round gets another chance at sharper */
     hearts[0] = true; /* Heart may still be held from the map: it swaps chefs only after being let go */
     paused = false; active = 0; acc = 0; finished = 0; Render.reset(); ui.replaceChildren(); ui.classList.remove('dim');
-    back = null; onFrame = null; trip = null; Input.playing = true; Input.down.clear(); Audio.music('play');
+    back = null; onFrame = null; trip = null; Input.playing = true; Input.down.clear(); Audio.stop(); Audio.music(g.level.stage);
     if (document.activeElement) document.activeElement.blur(); if (net.guest) teach();
   }
   /* before the count: a page for every dish on tonight's menu that was never cooked before. Online, friends read their own
@@ -247,12 +250,12 @@
     const r = Data.RECIPES[ids[i]], last = i === ids.length - 1, use = Input.label(Input.binds[0].use[0]) + (Input.binds[1].use[0] === Input.binds[0].use[0] ? '' : ' or ' + Input.label(Input.binds[1].use[0]));
     if (!save.known.includes(ids[i])) { save.known.push(ids[i]); store(); }
     const turn = k => recipe(ids, k, done, fresh), go = () => { if (t > lock) { if (last) done(); else turn(i + 1); } }; let drawn;
-    const s = show('recipe', '<h2>' + (fresh ? 'New recipe!' : 'Recipes') + '</h2><canvas class="page" role="img"></canvas><div class="row">' + (i ? '<button data-prev>Back</button>' : '') + (ids.length > 1 ? '<span class="light">' + (i + 1) + ' of ' + ids.length + '</span>' : '') + '<button class="big" autofocus data-next>' + (!last ? 'Next recipe' : fresh ? 'Let’s bake!' : 'Got it') + '</button></div>', { dim: true, back: done, frame: () => {
+    const s = show('recipe', '<canvas class="page" role="img"></canvas><div class="row">' + (i ? '<button data-prev>Back</button>' : '') + (ids.length > 1 ? '<span class="light">' + (i + 1) + ' of ' + ids.length + '</span>' : '') + '<button class="big" autofocus data-next>' + (!last ? 'Next recipe' : fresh ? 'Let’s bake!' : 'Got it') + '</button></div>', { dim: true, back: done, frame: () => {
       if (net.guest && game && game.phase !== 'ready' && fresh) return done(); /* the others could not wait any longer */
-      const cv = s.querySelector('.page'), w = Math.round(cv.clientWidth * ratio), v = icons() ? world : null, key = w + ' ' + !!v; if (!w || key === drawn) return; drawn = key;
-      cv.width = w; cv.height = Math.round(w * Guide.height(r) / Guide.WIDE); const c = cv.getContext('2d'); c.scale(w / Guide.WIDE, w / Guide.WIDE); c.imageSmoothingQuality = 'high'; Guide.draw(c, r, { game, world: v, use });
+      const cv = s.querySelector('.page'), w = Math.round(cv.clientWidth * ratio); if (!w || w === drawn) return; drawn = w;
+      cv.width = w; cv.height = Math.round(w * Guide.HIGH / Guide.WIDE); Guide.draw(cv, r, { game, use, head: fresh ? 'A new recipe!' : 'How to make' });
     } });
-    const cv = s.querySelector('.page'); cv.style.setProperty('--shape', Guide.WIDE / Guide.height(r)); cv.setAttribute('aria-label', Guide.words(r, use));
+    const cv = s.querySelector('.page'); cv.setAttribute('aria-label', Guide.words(r, use));
     lock = t + 0.5; /* Grab may still be down from the map */
     on('[data-next]', go); on('[data-prev]', () => turn(i - 1));
   }
@@ -273,7 +276,7 @@
   function results() {
     const g = game, l = g.level, n = g.stars(), best = book().best, old = best[l.id], record = !old || g.score > old.score;
     best[l.id] = { score: Math.max(g.score, old ? old.score : 0), stars: Math.max(n, old ? old.stars : 0) }; if (!net.guest) store(); /* a friend's own saved game stays as it is */
-    Input.playing = false; Audio.music('menu');
+    Input.playing = false; Audio.music(l.stage, true);
     const k = g.index + 1, fresh = L[k] && open(k) && !best[L[k].id], out = () => leave(n);
     show('results', '<h2>' + ['A messy night!', 'Tummies filled!', 'Delicious work!', 'Legends of the night!'][n] + '</h2><div class="stars huge" aria-label="' + n + ' of 3 stars">' + starsHtml(n) + '</div><div class="panel" style="max-width:480px;text-align:center"><div class="score">' + g.score + '</div>' + (record && g.score ? '<div style="color:#d8483b">New best!</div>' : '<div class="muted">Best ' + best[l.id].score + '</div>') + '<table style="margin-top:10px"><tr><td>Dishes served</td><td>' + g.stats.served + '</td></tr><tr><td>Tips</td><td>' + g.stats.tips + '</td></tr><tr><td>Best combo</td><td>x' + g.stats.best + '</td></tr><tr><td>Customers who left</td><td>' + g.stats.expired + '</td></tr></table>' + (n < 3 ? '<p class="muted" style="margin-top:10px">Next star at ' + g.goals[n] + '</p>' : '') + (fresh ? '<p style="margin-top:10px">Next stop: ' + L[k].code + ' ' + L[k].name + '</p>' : '') + '</div>' + (net.guest ? '<p class="light" data-owner></p><div class="row">' + leaveButton + '</div>' : '<div class="row"><button data-a="again">Cook again</button><button class="big" autofocus data-a="out">' + (byBus() ? 'Back to the bus' : 'All kitchens') + '</button></div>'), { dim: true, back: () => { if (t > lock && !net.guest) out(); } });
     if (net.guest) ui.querySelector('[data-owner]').textContent = net.owner + ' chooses what comes next.'; on('[data-leave]', net.leave);
@@ -372,7 +375,7 @@
         const wait = net.guest ? net.live.paused : net.host && net.live.room.waiting.length; if (!wait) acc += dt;
         while (acc >= STEP) { acc -= STEP; if (mode === 'on') world.snapshot(game); if (net.guest) net.step(ui.firstElementChild ? {} : mine()); else if (net.host) net.live.room.step(STEP, inputs()); else game.step(STEP, inputs()); }
         for (const e of game.events) { Audio.play(e.type); Render.onEvent(e, game); if (mode === 'on') world.event(e, game); }
-        game.events.length = 0; Audio.hurry(game.timeLeft < 30 && game.phase === 'play');
+        game.events.length = 0; Audio.clock(game.phase === 'play' ? game.timeLeft : Infinity);
         if (game.phase === 'over' && (finished += dt) > 1.6 && (!ui.firstElementChild || (net.guest && App.screen !== 'results'))) results();
       }
       const o = { chefs: crew(), names: net.live ? net.names : undefined, solo: alone() ? active : undefined, k: acc / STEP, results: App.screen === 'results' };
